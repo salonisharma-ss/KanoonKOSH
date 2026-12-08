@@ -39,4 +39,12 @@ describe("extractTextFromFile", () => {
     const extracted = await extractTextFromFile(file);
     expect(extracted).toBe("Consumer Protection Act 2019");
   });
+
+  it("extracts readable text from .rtf files", async () => {
+    const rtf = "{\\rtf1\\ansi LEGAL NOTICE\\par Vacate premises within 15 days.}";
+    const file = new File([rtf], "notice.rtf", { type: "application/rtf" });
+    const extracted = await extractTextFromFile(file);
+    expect(extracted).toContain("LEGAL NOTICE");
+    expect(extracted).toContain("Vacate premises within 15 days.");
+  });
 });

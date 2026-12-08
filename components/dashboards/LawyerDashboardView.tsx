@@ -525,6 +525,9 @@ function LawyerAssistantPanel() {
   const [followUps, setFollowUps] = useState<string[]>([]);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [attachedDoc, setAttachedDoc] = useState<{ name: string; text: string } | null>(null);
+  const [extractingDoc, setExtractingDoc] = useState(false);
+  const [docStatus, setDocStatus] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
   const [messages, setMessages] = useState<
     { role: string; content: string; authorities?: any[] }[]
   >([
@@ -538,13 +541,26 @@ function LawyerAssistantPanel() {
   async function handleAttach(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const extracted = await extractTextFromFile(file);
-    if (!extracted) {
-      alert(`Could not extract readable text from ${file.name}.`);
-      return;
+    setExtractingDoc(true);
+    setDocError(null);
+    setDocStatus(`Reading ${file.name}...`);
+    try {
+      const extracted = await extractTextFromFile(file, {
+        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+        onStatus: (msg) => setDocStatus(msg),
+      });
+      if (!extracted) {
+        setDocError(`Could not extract readable text from ${file.name}. Try a clearer PDF, DOCX, TXT, or image.`);
+        return;
+      }
+      setAttachedDoc({ name: file.name, text: extracted });
+    } catch {
+      setDocError(`Failed to read ${file.name}. Please try another file.`);
+    } finally {
+      setExtractingDoc(false);
+      setDocStatus(null);
+      e.target.value = "";
     }
-    setAttachedDoc({ name: file.name, text: extracted });
-    e.target.value = "";
   }
 
   function copyReply(idx: number, content: string) {
@@ -554,12 +570,17 @@ function LawyerAssistantPanel() {
   }
 
   async function submitQuery(queryText?: string) {
-    const q = (queryText ?? prompt).trim();
-    if (!q || busy) return;
+    const rawQ = (queryText ?? prompt).trim();
+    const docSnapshot = attachedDoc;
+    if ((!rawQ && !docSnapshot) || busy || extractingDoc) return;
+    const q =
+      rawQ ||
+      (lang === "HI"
+        ? "कृपया संलग्न केस दस्तावेज़ का विश्लेषण करें, प्रमुख कानूनी मुद्दे, धाराएं और रणनीति बताएं।"
+        : "Analyze the attached case filing and identify the key legal issues, statutory provisions, and strategy.");
     setPrompt("");
     setFollowUps([]);
-
-    const docSnapshot = attachedDoc;
+    setDocError(null);
     setAttachedDoc(null);
 
     const history = messages.map((m) => ({ role: m.role, content: m.content }));
@@ -704,6 +725,19 @@ function LawyerAssistantPanel() {
       </div>
 
       <form onSubmit={handleAsk} className="space-y-2 border-t border-slate-100 pt-3">
+        {docStatus && (
+          <div className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+            <span>{docStatus}</span>
+          </div>
+        )}
+        {docError && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+            <span>{docError}</span>
+            <button type="button" onClick={() => setDocError(null)}>
+              <X size={12} />
+            </button>
+          </div>
+        )}
         {attachedDoc && (
           <div className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
             <Paperclip size={12} />
@@ -716,12 +750,12 @@ function LawyerAssistantPanel() {
         <div className="flex items-center gap-2">
           <label
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-            title="Attach PDF, DOCX, or TXT case document"
+            title="Attach PDF, DOCX, TXT, or scanned image"
           >
             <Paperclip size={15} />
             <input
               type="file"
-              accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
               className="hidden"
               onChange={(e) => void handleAttach(e)}
             />
@@ -737,7 +771,11 @@ function LawyerAssistantPanel() {
             disabled={busy}
             onTranscript={(spoken) => setPrompt((p) => (p ? `${p} ${spoken}` : spoken))}
           />
-          <button type="submit" disabled={busy || !prompt.trim()} className="btn-primary h-10 px-4">
+          <button
+            type="submit"
+            disabled={busy || extractingDoc || (!prompt.trim() && !attachedDoc)}
+            className="btn-primary h-10 px-4"
+          >
             <Send size={15} />
           </button>
         </div>
@@ -756,26 +794,55 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
   const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [storageId, setStorageId] = useState<string | undefined>(undefined);
   const [text, setText] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any | null>(null);
 
   async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError(null);
+    setExtracting(true);
+    setStorageId(undefined);
     setFileName(file.name);
+    setExtractNotice(`Reading ${file.name}...`);
     if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ""));
-    const extracted = await extractTextFromFile(file);
-    if (extracted) setText(extracted);
 
-    const url = await generateUploadUrl({});
-    const uploadRes = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": file.type || "application/octet-stream" },
-      body: file,
-    });
-    if (uploadRes.ok) {
-      const json = await uploadRes.json();
-      setStorageId(json.storageId);
+    try {
+      const extracted = await extractTextFromFile(file, {
+        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+        onStatus: (msg) => setExtractNotice(msg),
+      });
+      if (extracted) {
+        setText(extracted);
+        setExtractNotice(`Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`);
+      } else {
+        setExtractNotice(null);
+        setError(`Could not extract readable text from ${file.name}. Please paste the document text below.`);
+      }
+
+      try {
+        const url = await generateUploadUrl({});
+        const uploadRes = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        if (uploadRes.ok) {
+          const json = await uploadRes.json();
+          setStorageId(json.storageId);
+        }
+      } catch {
+        // Optional cloud storage upload failed; text extraction still proceeds.
+      }
+    } catch {
+      setExtractNotice(null);
+      setError(`Could not read ${file.name}. You can paste the document text directly below.`);
+    } finally {
+      setExtracting(false);
+      e.target.value = "";
     }
   }
 
@@ -783,6 +850,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
     e.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
+    setError(null);
     try {
       const res = await analyzeDocument({
         title: title.trim() || fileName || "Case Document",
@@ -793,6 +861,8 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
         language: lang,
       });
       setResult({ ...res, title: title.trim() || fileName || "Case Document" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to summarize case document.");
     } finally {
       setBusy(false);
     }
@@ -824,11 +894,20 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
           />
           <input
             type="file"
-            accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
             className="input text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-blue-700"
             onChange={(e) => void onFileSelect(e)}
           />
         </div>
+
+        {extractNotice && (
+          <p className="text-[11px] font-medium text-blue-700">{extractNotice}</p>
+        )}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+            {error}
+          </div>
+        )}
 
         <textarea
           rows={5}
@@ -839,7 +918,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
           onChange={(e) => setText(e.target.value)}
         />
 
-        <button type="submit" disabled={busy || !text.trim()} className="btn-primary text-xs">
+        <button type="submit" disabled={busy || extracting || !text.trim()} className="btn-primary text-xs">
           <Sparkles size={14} />
           <span>{busy ? "Generating Structured Summary..." : "Analyze Case Document"}</span>
         </button>

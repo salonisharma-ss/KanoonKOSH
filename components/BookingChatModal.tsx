@@ -59,6 +59,7 @@ export default function BookingChatModal({
       setError(err instanceof Error ? err.message : "Could not upload attachment.");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   }
 

@@ -125,6 +125,9 @@ function CitizenPortalContent() {
   const [followUps, setFollowUps] = useState<string[]>([]);
   const [copiedMsgIdx, setCopiedMsgIdx] = useState<number | null>(null);
   const [attachedDoc, setAttachedDoc] = useState<{ name: string; text: string } | null>(null);
+  const [chatDocBusy, setChatDocBusy] = useState(false);
+  const [chatDocStatus, setChatDocStatus] = useState<string | null>(null);
+  const [chatDocError, setChatDocError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [needsLocation, setNeedsLocation] = useState(false);
@@ -203,13 +206,34 @@ function CitizenPortalContent() {
   async function handleChatAttach(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const extracted = await extractTextFromFile(file);
-    if (!extracted) {
-      alert(`Could not extract readable text from ${file.name}. Try a text-based PDF or .txt file.`);
-      return;
+    setChatDocBusy(true);
+    setChatDocError(null);
+    setChatDocStatus(lang === "HI" ? "दस्तावेज़ पढ़ा जा रहा है..." : "Reading document...");
+    try {
+      const extracted = await extractTextFromFile(file, {
+        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+        onStatus: (msg) => setChatDocStatus(msg),
+      });
+      if (!extracted) {
+        setChatDocError(
+          lang === "HI"
+            ? `${file.name} से टेक्स्ट नहीं पढ़ा जा सका। कृपया साफ़ PDF, DOCX, TXT या स्पष्ट फोटो अपलोड करें।`
+            : `Could not extract readable text from ${file.name}. Try a clearer PDF, DOCX, TXT, or photo.`,
+        );
+        return;
+      }
+      setAttachedDoc({ name: file.name, text: extracted });
+    } catch {
+      setChatDocError(
+        lang === "HI"
+          ? `${file.name} पढ़ने में समस्या आई। कृपया दूसरी फ़ाइल या टेक्स्ट चुनें।`
+          : `Failed to read ${file.name}. Please try another file.`,
+      );
+    } finally {
+      setChatDocBusy(false);
+      setChatDocStatus(null);
+      e.target.value = "";
     }
-    setAttachedDoc({ name: file.name, text: extracted });
-    e.target.value = "";
   }
 
   function copyAnswer(idx: number, content: string) {
@@ -219,12 +243,18 @@ function CitizenPortalContent() {
   }
 
   async function send(queryText?: string) {
-    const text = (queryText || input).trim();
-    if (!text || busy) return;
+    const rawText = (queryText || input).trim();
+    const docSnapshot = attachedDoc;
+    if ((!rawText && !docSnapshot) || busy || chatDocBusy) return;
+    const text =
+      rawText ||
+      (lang === "HI"
+        ? "कृपया इस संलग्न कानूनी दस्तावेज़ का विश्लेषण करें और मुख्य बातें व अगले कदम सरल भाषा में समझाएं।"
+        : "Please analyze the attached legal document and explain the key obligations, deadlines, and next steps.");
+
     setInput("");
     setFollowUps([]);
-
-    const docSnapshot = attachedDoc;
+    setChatDocError(null);
     setAttachedDoc(null);
 
     const displayUserMsg = docSnapshot ? `${text}\n\n[Attached: ${docSnapshot.name}]` : text;
@@ -312,34 +342,52 @@ function CitizenPortalContent() {
     const file = e.target.files?.[0];
     if (!file) return;
     setDocError(null);
-    setDocExtractNotice(null);
+    setDocExtractNotice(
+      lang === "HI" ? `${file.name} पढ़ा जा रहा है...` : `Reading ${file.name}...`,
+    );
     setFileName(file.name);
     setSelectedSampleDoc(null);
+    setStorageId(undefined);
     setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
 
     try {
-      const extracted = await extractTextFromFile(file);
+      const extracted = await extractTextFromFile(file, {
+        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+        onStatus: (msg) => setDocExtractNotice(msg),
+      });
       if (extracted) {
         setPastedDocText(extracted);
-        setDocExtractNotice(`Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`);
-      } else {
         setDocExtractNotice(
-          `Uploaded ${file.name}. If this PDF is image-scanned, paste the notice text below.`,
+          `Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`,
+        );
+      } else {
+        setDocExtractNotice(null);
+        setDocError(
+          `Could not detect readable text in ${file.name}. Please paste the notice text below or try a clearer PDF/image.`,
         );
       }
 
-      const uploadUrl = await generateUploadUrl({});
-      const uploadRes = await fetch(uploadUrl, {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      if (uploadRes.ok) {
-        const json = await uploadRes.json();
-        setStorageId(json.storageId);
+      if (me) {
+        try {
+          const uploadUrl = await generateUploadUrl({});
+          const uploadRes = await fetch(uploadUrl, {
+            method: "POST",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          if (uploadRes.ok) {
+            const json = await uploadRes.json();
+            setStorageId(json.storageId);
+          }
+        } catch {
+          // Optional cloud attachment failed; text extraction still proceeds cleanly.
+        }
       }
     } catch {
+      setDocExtractNotice(null);
       setDocError("Could not read file. You can paste the document text directly below.");
+    } finally {
+      e.target.value = "";
     }
   }
 
@@ -924,6 +972,19 @@ function CitizenPortalContent() {
                 </div>
 
                 <div className="border-t border-slate-200 bg-white p-3 sm:p-4">
+                  {chatDocStatus && (
+                    <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                      <span>{chatDocStatus}</span>
+                    </div>
+                  )}
+                  {chatDocError && (
+                    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+                      <span>{chatDocError}</span>
+                      <button type="button" onClick={() => setChatDocError(null)}>
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
                   {attachedDoc && (
                     <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
                       <Paperclip size={13} />
@@ -941,12 +1002,12 @@ function CitizenPortalContent() {
                   <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 focus-within:border-blue-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100">
                     <label
                       className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#081a33]"
-                      title="Attach PDF, DOCX, or TXT legal document"
+                      title="Attach PDF, DOCX, TXT, or scanned image"
                     >
                       <Paperclip size={15} />
                       <input
                         type="file"
-                        accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                        accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
                         className="hidden"
                         onChange={(e) => void handleChatAttach(e)}
                       />
@@ -957,8 +1018,8 @@ function CitizenPortalContent() {
                       rows={1}
                       placeholder={
                         lang === "HI"
-                          ? "भारतीय कानून से जुड़ा कोई भी सवाल पूछें..."
-                          : "Ask any legal question or attach a PDF/notice..."
+                          ? "भारतीय कानून से जुड़ा कोई भी सवाल पूछें या PDF/फोटो संलग्न करें..."
+                          : "Ask any legal question or attach a PDF / DOCX / photo..."
                       }
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
@@ -981,7 +1042,7 @@ function CitizenPortalContent() {
                     <button
                       type="button"
                       className="btn h-10 w-10 shrink-0 rounded-xl p-0 shadow-sm disabled:opacity-40"
-                      disabled={busy || !input.trim()}
+                      disabled={busy || chatDocBusy || (!input.trim() && !attachedDoc)}
                       onClick={() => void send()}
                     >
                       <Send size={15} />
@@ -1045,10 +1106,10 @@ function CitizenPortalContent() {
 
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-3.5 text-xs font-bold text-slate-700 hover:border-blue-400">
                     <Upload size={16} className="text-blue-600" />
-                    <span>{fileName ? `File: ${fileName}` : "Upload .pdf, .docx, .txt, or .md"}</span>
+                    <span>{fileName ? `File: ${fileName}` : "Upload .pdf, .docx, .txt, or photo"}</span>
                     <input
                       type="file"
-                      accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                      accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
                       className="hidden"
                       onChange={(e) => void handleFileUpload(e)}
                     />

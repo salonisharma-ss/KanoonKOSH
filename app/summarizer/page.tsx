@@ -48,6 +48,7 @@ export default function SummarizerPage() {
   const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [storageId, setStorageId] = useState<string | undefined>(undefined);
   const [text, setText] = useState("");
+  const [extracting, setExtracting] = useState(false);
   const [extractNotice, setExtractNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,35 +64,53 @@ export default function SummarizerPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
-    setExtractNotice(null);
+    setExtracting(true);
+    setStorageId(undefined);
+    setExtractNotice(
+      lang === "HI" ? `${file.name} पढ़ा जा रहा है...` : `Reading ${file.name}...`,
+    );
     setFileName(file.name);
     if (!title.trim()) setTitle(file.name.replace(/\.[^/.]+$/, ""));
 
     try {
-      const extracted = await extractTextFromFile(file);
+      const extracted = await extractTextFromFile(file, {
+        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+        onStatus: (msg) => setExtractNotice(msg),
+      });
       if (extracted) {
         setText(extracted);
-        setExtractNotice(`Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`);
-      } else {
         setExtractNotice(
-          `Uploaded ${file.name}. If this PDF is image-scanned, please paste its text below for summarization.`,
+          `Extracted ${extracted.split(/\s+/).length} words from ${file.name}. Ready to summarize.`,
+        );
+      } else {
+        setExtractNotice(null);
+        setError(
+          `Could not detect readable text in ${file.name}. Please paste the document text below or upload a clearer PDF/image.`,
         );
       }
 
       if (me) {
-        const uploadUrl = await generateUploadUrl({});
-        const uploadRes = await fetch(uploadUrl, {
-          method: "POST",
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-          body: file,
-        });
-        if (uploadRes.ok) {
-          const json = await uploadRes.json();
-          setStorageId(json.storageId);
+        try {
+          const uploadUrl = await generateUploadUrl({});
+          const uploadRes = await fetch(uploadUrl, {
+            method: "POST",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          if (uploadRes.ok) {
+            const json = await uploadRes.json();
+            setStorageId(json.storageId);
+          }
+        } catch {
+          // Storage attachment is optional; text extraction already succeeded.
         }
       }
     } catch {
+      setExtractNotice(null);
       setError("Could not read file. You can paste the document text directly below.");
+    } finally {
+      setExtracting(false);
+      e.target.value = "";
     }
   }
 
@@ -232,14 +251,18 @@ export default function SummarizerPage() {
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
                   <Upload size={22} className="text-blue-600 mb-1.5" />
                   <span className="text-xs font-bold text-slate-700">
-                    {fileName ? `Selected: ${fileName}` : "Click to upload .pdf, .docx, .txt, or .md"}
+                    {extracting
+                      ? "Extracting text..."
+                      : fileName
+                        ? `Selected: ${fileName}`
+                        : "Click to upload .pdf, .docx, .txt, or photo"}
                   </span>
                   <span className="mt-0.5 text-[11px] text-slate-400">
                     {me ? "Saved securely to your Convex account" : "Sign in to save summaries to your dashboard"}
                   </span>
                   <input
                     type="file"
-                    accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                    accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
                     className="hidden"
                     onChange={(e) => void handleFileChange(e)}
                   />
