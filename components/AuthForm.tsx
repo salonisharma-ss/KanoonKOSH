@@ -1,153 +1,887 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { LockKeyhole, Mail, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import {
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  UserCheck,
+  Scale,
+  Briefcase,
+  AlertCircle,
+  Check,
+  ArrowRight,
+  User,
+  MapPin,
+  Phone,
+  Award,
+  ChevronDown,
+  Clock,
+  Landmark,
+  FileText,
+  LogOut,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { api } from "@/convex/_generated/api";
+import { useLanguage } from "@/components/LanguageProvider";
 
 function getAuthErrorMessage(error: unknown, flow: "signIn" | "signUp") {
-  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  const raw = error instanceof Error ? error.message : "";
+  const message = raw.toLowerCase();
 
-  if (message.includes("already exists") || message.includes("already registered") || message.includes("account exists")) {
-    return "An account with this email already exists. Switch to Sign in instead.";
+  if (message.includes("role mismatch")) {
+    return raw;
   }
-
+  if (
+    message.includes("already exists") ||
+    message.includes("already registered") ||
+    message.includes("account exists")
+  ) {
+    return "An account with this email already exists. Please switch to Login or use Forgot Password.";
+  }
+  if (message.includes("invalid credentials") || message.includes("invalidsecret")) {
+    return "Invalid email or password. Please check your credentials and try again.";
+  }
   if (message.includes("invalid password") || message.includes("password")) {
     return flow === "signUp"
       ? "Your password must be at least 8 characters long."
-      : "The email or password is incorrect.";
+      : "The email or password entered is incorrect.";
+  }
+  if (
+    message.includes("network") ||
+    message.includes("fetch") ||
+    message.includes("websocket")
+  ) {
+    return "The authentication service could not be reached. Ensure Convex is running and try again.";
   }
 
-  if (message.includes("network") || message.includes("fetch") || message.includes("websocket")) {
-    return "The authentication service could not be reached. Make sure Convex is running and try again.";
-  }
-
-  return flow === "signUp"
-    ? "We could not create your account. Check the email and password, then try again."
-    : "The email or password is incorrect.";
+  return raw && raw.length < 180
+    ? raw
+    : flow === "signUp"
+      ? "Could not create account. Please verify your details and try again."
+      : "Invalid email or password. Please try again.";
 }
 
-export default function AuthForm() {
-  const { signIn } = useAuthActions();
+const CITIZEN_LEGAL_TOPICS = [
+  "Tenancy & Rent Disputes (TPA Sec 106)",
+  "Consumer Rights & Defective Product Claims",
+  "Motor Vehicle Accident (MACT Compensation)",
+  "Cheque Bounce Statutory Notice (Section 138)",
+  "Criminal, Police FIR & Bail Inquiries (BNSS)",
+  "Family, Maintenance & Matrimonial Issues",
+  "Cyber Fraud & Online Banking Scams",
+  "General Legal Consultation",
+];
 
-  const [flow, setFlow] = useState<"signIn" | "signUp">("signUp");
+const ADVOCATE_PRACTICE_AREAS = [
+  "Motor Vehicle & Accident Claims (MACT)",
+  "Consumer Disputes & Product Liability",
+  "Property, Tenancy & Real Estate",
+  "Criminal Law & Bail Proceedings (BNSS)",
+  "Cheque Bounce & Commercial Litigation",
+  "Arbitration & Corporate Disputes",
+  "Constitutional Writs & Civil Matters",
+  "Family & Matrimonial Law",
+  "Cyber Law & Digital Fraud",
+  "Labour & Employment Law",
+];
+
+const STATE_BAR_COUNCILS = [
+  "Bar Council of Delhi",
+  "Bar Council of Maharashtra & Goa",
+  "Bar Council of Uttar Pradesh",
+  "Karnataka State Bar Council",
+  "Bar Council of Tamil Nadu & Puducherry",
+  "Bar Council of West Bengal",
+  "Bar Council of Gujarat",
+  "Bar Council of Rajasthan",
+  "Bar Council of Punjab & Haryana",
+  "Bar Council of Kerala",
+  "Bar Council of Telangana",
+  "Bar Council of Andhra Pradesh",
+  "Bar Council of Madhya Pradesh",
+  "Bar Council of Bihar",
+  "Other State Bar Council",
+];
+
+type PendingPostAuth =
+  | {
+      type: "signUp";
+      payload: {
+        accountType: "citizen" | "advocate";
+        displayName: string;
+        phone?: string;
+        city?: string;
+        legalTopic?: string;
+        bciEnrolmentNo?: string;
+        stateBarCouncil?: string;
+        practiceAreas?: string[];
+        yearsOfExperience?: number;
+        bio?: string;
+      };
+    }
+  | {
+      type: "signIn";
+      expectedRole: "citizen" | "advocate";
+    };
+
+export interface AuthFormProps {
+  defaultFlow?: "signIn" | "signUp";
+  defaultRole?: "citizen" | "advocate";
+}
+
+export default function AuthForm({
+  defaultFlow = "signUp",
+  defaultRole = "citizen",
+}: AuthFormProps) {
+  const { signIn, signOut } = useAuthActions();
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const router = useRouter();
+  const me = useQuery(api.accounts.me);
+  const completeRegistration = useMutation(api.accounts.completeRegistration);
+  const verifyPortalLogin = useMutation(api.accounts.verifyPortalLogin);
+  const { t } = useLanguage();
+
+  const [flow, setFlow] = useState<"signIn" | "signUp">(defaultFlow);
+  const [roleSelection, setRoleSelection] = useState<"citizen" | "advocate">(defaultRole);
+
+  // Common Fields
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Client Fields
+  const [citizenTopic, setCitizenTopic] = useState(CITIZEN_LEGAL_TOPICS[0]);
+
+  // Lawyer Fields
+  const [bciEnrolmentNo, setBciEnrolmentNo] = useState("");
+  const [stateBarCouncil, setStateBarCouncil] = useState(STATE_BAR_COUNCILS[0]);
+  const [selectedSpecializations, setSelectedSpecializations] = useState<string[]>([
+    ADVOCATE_PRACTICE_AREAS[0],
+  ]);
+  const [yearsOfExperience, setYearsOfExperience] = useState("3");
+  const [bio, setBio] = useState("");
+
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Holds the post-signIn Convex mutation until the WebSocket connection finishes authenticating.
+  const [pendingStep, setPendingStep] = useState<PendingPostAuth | null>(null);
+  const runningPostAuthRef = useRef(false);
+
+  const isSignUp = flow === "signUp";
+  const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
+
+  useEffect(() => {
+    if (!pendingStep || authLoading || !isAuthenticated || runningPostAuthRef.current) {
+      return;
+    }
+
+    runningPostAuthRef.current = true;
+    const step = pendingStep;
+
+    void (async () => {
+      try {
+        if (step.type === "signUp") {
+          await completeRegistration(step.payload);
+          setSuccess(
+            step.payload.accountType === "advocate"
+              ? "Lawyer account created! Redirecting to Lawyer Chambers Dashboard..."
+              : "Client account created! Redirecting to your User Dashboard...",
+          );
+          setPendingStep(null);
+          router.push(step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
+        } else {
+          const verified = await verifyPortalLogin({ expectedRole: step.expectedRole });
+          setSuccess("Sign in successful! Redirecting to your dashboard...");
+          setPendingStep(null);
+          router.push(verified.redirectTo);
+        }
+      } catch (caughtError) {
+        setPendingStep(null);
+        if (step.type === "signIn") {
+          await signOut();
+        }
+        setError(getAuthErrorMessage(caughtError, step.type));
+        setBusy(false);
+      } finally {
+        runningPostAuthRef.current = false;
+      }
+    })();
+  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, verifyPortalLogin, signOut, router]);
+
+  function toggleSpecialization(area: string) {
+    setSelectedSpecializations((prev) => {
+      if (prev.includes(area)) {
+        return prev.length > 1 ? prev.filter((a) => a !== area) : prev;
+      }
+      return [...prev, area];
+    });
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    // If the user is already authenticated in Convex Auth but missing their profile row,
+    // complete registration directly without calling signIn("password", { flow: "signUp" }) again.
+    if (needsProfileCompletion) {
+      if (!fullName.trim()) {
+        setError("Please enter your full name.");
+        return;
+      }
+      const digits = phone.replace(/\D/g, "");
+      if (digits.length < 10) {
+        setError("Please enter a valid 10-digit mobile number.");
+        return;
+      }
+      if (roleSelection === "advocate") {
+        if (!bciEnrolmentNo.trim()) {
+          setError("Please enter your Bar Council Enrollment Number.");
+          return;
+        }
+        if (!city.trim()) {
+          setError("Please enter your primary court / chamber city.");
+          return;
+        }
+      }
+
+      setBusy(true);
+      try {
+        await completeRegistration({
+          accountType: roleSelection,
+          displayName: fullName.trim(),
+          phone: phone.trim(),
+          city: city.trim() || undefined,
+          legalTopic: roleSelection === "citizen" ? citizenTopic : undefined,
+          bciEnrolmentNo:
+            roleSelection === "advocate" ? bciEnrolmentNo.trim().toUpperCase() : undefined,
+          stateBarCouncil: roleSelection === "advocate" ? stateBarCouncil : undefined,
+          practiceAreas: roleSelection === "advocate" ? selectedSpecializations : undefined,
+          yearsOfExperience:
+            roleSelection === "advocate" ? Number(yearsOfExperience) || 0 : undefined,
+          bio: roleSelection === "advocate" ? bio.trim() || undefined : undefined,
+        });
+        setSuccess("Profile setup completed! Redirecting...");
+        router.push(roleSelection === "advocate" ? "/dashboard" : "/user-dashboard");
+      } catch (err) {
+        setError(getAuthErrorMessage(err, "signUp"));
+        setBusy(false);
+      }
+      return;
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
 
     if (password.length < 8) {
       setError("Password must be at least 8 characters long.");
       return;
     }
 
+    if (isSignUp) {
+      if (!fullName.trim()) {
+        setError("Please enter your full name.");
+        return;
+      }
+      const digits = phone.replace(/\D/g, "");
+      if (digits.length < 10) {
+        setError("Please enter a valid 10-digit mobile number.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Password and Confirm Password do not match.");
+        return;
+      }
+      if (roleSelection === "advocate") {
+        if (!bciEnrolmentNo.trim()) {
+          setError("Please enter your Bar Council Enrollment Number.");
+          return;
+        }
+        if (!stateBarCouncil.trim()) {
+          setError("Please select your State Bar Council.");
+          return;
+        }
+        if (!city.trim()) {
+          setError("Please enter your primary court / chamber city.");
+          return;
+        }
+        const expNum = Number(yearsOfExperience);
+        if (Number.isNaN(expNum) || expNum < 0 || expNum > 70) {
+          setError("Please enter valid years of experience (0–70).");
+          return;
+        }
+      }
+    }
+
     setBusy(true);
-    setError(null);
 
     try {
-      await signIn("password", {
+      const nextPending: PendingPostAuth = isSignUp
+        ? {
+            type: "signUp",
+            payload: {
+              accountType: roleSelection,
+              displayName: fullName.trim(),
+              phone: phone.trim(),
+              city: city.trim() || undefined,
+              legalTopic: roleSelection === "citizen" ? citizenTopic : undefined,
+              bciEnrolmentNo:
+                roleSelection === "advocate" ? bciEnrolmentNo.trim().toUpperCase() : undefined,
+              stateBarCouncil: roleSelection === "advocate" ? stateBarCouncil : undefined,
+              practiceAreas: roleSelection === "advocate" ? selectedSpecializations : undefined,
+              yearsOfExperience:
+                roleSelection === "advocate" ? Number(yearsOfExperience) || 0 : undefined,
+              bio: roleSelection === "advocate" ? bio.trim() || undefined : undefined,
+            },
+          }
+        : {
+            type: "signIn",
+            expectedRole: roleSelection,
+          };
+
+      // Stage the post-auth mutation BEFORE calling signIn so the useEffect picks it up
+      // right when ConvexProviderWithAuth completes the WebSocket authentication handshake.
+      setPendingStep(nextPending);
+
+      const authRes = await signIn("password", {
         email: normalizedEmail,
         password,
         flow,
+        ...(isSignUp ? { name: fullName.trim(), phone: phone.trim() } : {}),
       });
+
+      if (!authRes.signingIn) {
+        setPendingStep(null);
+        setBusy(false);
+      }
     } catch (caughtError) {
+      setPendingStep(null);
       setError(getAuthErrorMessage(caughtError, flow));
       setBusy(false);
     }
   }
 
-  const isSignUp = flow === "signUp";
-
   return (
-    <form onSubmit={submit} className="card w-full max-w-md border-white/70 p-6 sm:p-7">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-blue/10 text-blue">
-            <ShieldCheck size={23} />
+    <div className="w-full max-w-xl rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+      {/* Header */}
+      <div className="mb-5">
+        <div className="flex items-center justify-between">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5] shadow-inner">
+            <Scale size={24} />
           </div>
-          <p className="section-label">SECURE LEGAL WORKSPACE</p>
-          <h2 className="mt-2 text-2xl font-black tracking-tight text-navy">
-            {isSignUp ? "Create your account" : "Welcome back"}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            {isSignUp
-              ? "Start managing your legal research and matters in one secure workspace."
-              : "Sign in to continue to your NyayaSetu workspace."}
-          </p>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200/60">
+            <ShieldCheck size={14} /> {t.auth.badge}
+          </span>
         </div>
+
+        <h2 className="mt-4 text-2xl font-black tracking-tight text-[#081a33]">
+          {needsProfileCompletion
+            ? t.auth.finishSetupTitle
+            : isSignUp
+              ? roleSelection === "citizen"
+                ? t.auth.clientRegTitle
+                : t.auth.lawyerRegTitle
+              : roleSelection === "citizen"
+                ? t.auth.clientLoginTitle
+                : t.auth.lawyerLoginTitle}
+        </h2>
+        <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
+          {needsProfileCompletion
+            ? "Your credentials are authenticated. Choose your role and complete your profile below."
+            : isSignUp
+              ? roleSelection === "citizen"
+                ? t.auth.clientRegSub
+                : t.auth.lawyerRegSub
+              : roleSelection === "citizen"
+                ? t.auth.clientLoginSub
+                : t.auth.lawyerLoginSub}
+        </p>
       </div>
 
-      <div className="space-y-4">
-        <div>
-          <label className="label" htmlFor="auth-email">Email address</label>
-          <div className="relative">
-            <Mail size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              id="auth-email"
-              className="input pl-10"
-              type="email"
-              placeholder="you@example.com"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="label" htmlFor="auth-password">Password</label>
-          <div className="relative">
-            <LockKeyhole size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              id="auth-password"
-              className="input pl-10"
-              type="password"
-              placeholder="Minimum 8 characters"
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              minLength={8}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-
-      {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700">
-          {error}
+      {needsProfileCompletion && (
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <span>Active session found without a role profile. Complete setup or sign out.</span>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="inline-flex items-center gap-1 font-bold text-red-700 hover:underline shrink-0"
+          >
+            <LogOut size={13} /> {t.nav.signOut}
+          </button>
         </div>
       )}
 
-      <button type="submit" className="btn mt-6 w-full" disabled={busy}>
-        {busy ? "Please wait..." : isSignUp ? "Create secure account" : "Sign in to workspace"}
-      </button>
-
-      <div className="mt-5 flex items-center gap-2 text-xs text-slate-500">
-        <ShieldCheck size={14} className="text-success" />
-        <span>Your legal workspace is protected by secure authentication.</span>
+      {/* Separate Client vs Lawyer Portal Selector */}
+      <div className="mb-5">
+        <label className="label text-xs font-bold text-slate-700">
+          {isSignUp || needsProfileCompletion ? t.auth.registerAs : t.auth.loginPortal}
+        </label>
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5 border border-slate-200">
+          <button
+            type="button"
+            onClick={() => {
+              setRoleSelection("citizen");
+              setError(null);
+            }}
+            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+              roleSelection === "citizen"
+                ? "bg-white text-[#081a33] shadow-sm border border-slate-200"
+                : "text-slate-600 hover:text-[#081a33]"
+            }`}
+          >
+            <UserCheck size={15} className={roleSelection === "citizen" ? "text-blue-600" : ""} />
+            <span>{t.auth.clientTab}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRoleSelection("advocate");
+              setError(null);
+            }}
+            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+              roleSelection === "advocate"
+                ? "bg-white text-[#081a33] shadow-sm border border-slate-200"
+                : "text-slate-600 hover:text-[#081a33]"
+            }`}
+          >
+            <Briefcase size={15} className={roleSelection === "advocate" ? "text-amber-600" : ""} />
+            <span>{t.auth.lawyerTab}</span>
+          </button>
+        </div>
       </div>
 
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-slate-200" />
-        <span className="text-xs text-slate-400">OR</span>
-        <div className="h-px flex-1 bg-slate-200" />
-      </div>
+      {/* Form Fields */}
+      <form onSubmit={submit} className="space-y-4">
+        {(isSignUp || needsProfileCompletion) && (
+          <div>
+            <label className="label" htmlFor="auth-name">
+              {roleSelection === "citizen" ? t.auth.fullName : t.auth.advocateFullName}
+            </label>
+            <div className="relative">
+              <User
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="auth-name"
+                className="input !pl-11"
+                type="text"
+                placeholder={roleSelection === "citizen" ? "e.g. Pooja Sharma" : "e.g. Adv. Rohit Kumar Rai"}
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
 
-      <button
-        type="button"
-        className="w-full text-center text-sm font-semibold text-blue transition hover:text-navy"
-        onClick={() => {
-          setError(null);
-          setFlow(isSignUp ? "signIn" : "signUp");
-        }}
-      >
-        {isSignUp ? "Already have an account? Sign in" : "New to NyayaSetu? Create an account"}
-      </button>
-    </form>
+        {/* Email Address */}
+        {!needsProfileCompletion && (
+          <div>
+            <label className="label" htmlFor="auth-email">
+              {t.auth.email}
+            </label>
+            <div className="relative">
+              <Mail
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="auth-email"
+                className="input !pl-11"
+                type="email"
+                placeholder={roleSelection === "citizen" ? "client@example.com" : "advocate@barcouncil.org"}
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Number & City (Sign Up or Completion) */}
+        {(isSignUp || needsProfileCompletion) && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="auth-phone">
+                {t.auth.mobile}
+              </label>
+              <div className="relative">
+                <Phone
+                  size={17}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  id="auth-phone"
+                  className="input !pl-11 text-xs sm:text-sm"
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="auth-city">
+                {roleSelection === "citizen" ? t.auth.cityClient : t.auth.cityLawyer}
+              </label>
+              <div className="relative">
+                <MapPin
+                  size={17}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  id="auth-city"
+                  className="input !pl-11 text-xs sm:text-sm"
+                  type="text"
+                  required={roleSelection === "advocate"}
+                  placeholder={roleSelection === "citizen" ? "e.g. New Delhi" : "e.g. Delhi / Mumbai"}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Password */}
+        {!needsProfileCompletion && (
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="label" htmlFor="auth-password">
+                {t.auth.password}
+              </label>
+              {!isSignUp ? (
+                <Link
+                  href="/forgot-password"
+                  className="text-[11px] font-bold text-blue-600 hover:underline mb-1.5"
+                >
+                  {t.auth.forgotPassword}
+                </Link>
+              ) : (
+                password.length > 0 && (
+                  <span
+                    className={`text-[11px] font-medium mb-1.5 ${
+                      password.length >= 8 ? "text-emerald-600" : "text-amber-600"
+                    }`}
+                  >
+                    {password.length >= 8 ? "✓ 8+ characters" : "Minimum 8 characters"}
+                  </span>
+                )
+              )}
+            </div>
+            <div className="relative">
+              <LockKeyhole
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="auth-password"
+                className="input !pl-11 !pr-11"
+                type={showPassword ? "text" : "password"}
+                placeholder="••••••••"
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                minLength={8}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Confirm Password (Sign Up) */}
+        {isSignUp && !needsProfileCompletion && (
+          <div>
+            <label className="label" htmlFor="auth-confirm-password">
+              {t.auth.confirmPassword}
+            </label>
+            <div className="relative">
+              <LockKeyhole
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="auth-confirm-password"
+                className="input !pl-11"
+                type={showPassword ? "text" : "password"}
+                placeholder="Re-enter password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Client Specific Field */}
+        {(isSignUp || needsProfileCompletion) && roleSelection === "citizen" && (
+          <div>
+            <label className="label" htmlFor="auth-citizen-topic">
+              {t.auth.primaryInterest}
+            </label>
+            <div className="relative">
+              <select
+                id="auth-citizen-topic"
+                className="input text-xs sm:text-sm appearance-none pr-8 cursor-pointer"
+                value={citizenTopic}
+                onChange={(e) => setCitizenTopic(e.target.value)}
+              >
+                {CITIZEN_LEGAL_TOPICS.map((topic) => (
+                  <option key={topic} value={topic}>
+                    {topic}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Lawyer Specific Fields */}
+        {(isSignUp || needsProfileCompletion) && roleSelection === "advocate" && (
+          <div className="space-y-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+              {t.auth.barSectionTitle}
+            </p>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="auth-bci">
+                  {t.auth.bciNo}
+                </label>
+                <div className="relative">
+                  <Award
+                    size={17}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-600"
+                  />
+                  <input
+                    id="auth-bci"
+                    className="input !pl-11 text-xs sm:text-sm uppercase"
+                    type="text"
+                    placeholder="e.g. D/1482/2019"
+                    required
+                    value={bciEnrolmentNo}
+                    onChange={(e) => setBciEnrolmentNo(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="label" htmlFor="auth-exp">
+                  {t.auth.experience}
+                </label>
+                <div className="relative">
+                  <Clock
+                    size={17}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    id="auth-exp"
+                    className="input !pl-11 text-xs sm:text-sm"
+                    type="number"
+                    min={0}
+                    max={70}
+                    required
+                    value={yearsOfExperience}
+                    onChange={(e) => setYearsOfExperience(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="auth-bar-council">
+                {t.auth.stateBar}
+              </label>
+              <div className="relative">
+                <Landmark
+                  size={17}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <select
+                  id="auth-bar-council"
+                  className="input !pl-11 text-xs sm:text-sm appearance-none pr-8 cursor-pointer"
+                  value={stateBarCouncil}
+                  onChange={(e) => setStateBarCouncil(e.target.value)}
+                >
+                  {STATE_BAR_COUNCILS.map((council) => (
+                    <option key={council} value={council}>
+                      {council}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="label">{t.auth.specializations}</label>
+              <div className="flex flex-wrap gap-1.5">
+                {ADVOCATE_PRACTICE_AREAS.slice(0, 8).map((area) => {
+                  const active = selectedSpecializations.includes(area);
+                  return (
+                    <button
+                      key={area}
+                      type="button"
+                      onClick={() => toggleSpecialization(area)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        active
+                          ? "bg-[#081a33] text-white"
+                          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {active ? "✓ " : ""}
+                      {area}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="auth-bio">
+                {t.auth.bio}
+              </label>
+              <div className="relative">
+                <FileText
+                  size={16}
+                  className="pointer-events-none absolute left-3.5 top-3 text-slate-400"
+                />
+                <textarea
+                  id="auth-bio"
+                  rows={2}
+                  className="input !pl-11 text-xs"
+                  placeholder="Courts practiced, brief chambers overview, qualifications..."
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">
+                {t.auth.verificationNote}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs sm:text-sm text-red-700"
+          >
+            <AlertCircle size={17} className="mt-0.5 shrink-0 text-red-500" />
+            <div>{error}</div>
+          </div>
+        )}
+
+        {success && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-800">
+            <Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />
+            <div>{success}</div>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          className="btn-primary mt-2 w-full py-3 font-bold text-sm shadow-lg shadow-blue-600/20"
+          disabled={busy}
+        >
+          {busy ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              <span>{t.auth.authenticating}</span>
+            </span>
+          ) : needsProfileCompletion ? (
+            <span className="flex items-center justify-center gap-2">
+              <span>{t.auth.completeSetupBtn}</span>
+              <ArrowRight size={16} />
+            </span>
+          ) : isSignUp ? (
+            <span className="flex items-center justify-center gap-2">
+              <span>
+                {roleSelection === "citizen"
+                  ? t.auth.createClientBtn
+                  : t.auth.registerLawyerBtn}
+              </span>
+              <ArrowRight size={16} />
+            </span>
+          ) : (
+            <span className="flex items-center justify-center gap-2">
+              <span>
+                {roleSelection === "citizen"
+                  ? t.auth.loginClientBtn
+                  : t.auth.loginLawyerBtn}
+              </span>
+              <ArrowRight size={16} />
+            </span>
+          )}
+        </button>
+
+        {!needsProfileCompletion && (
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              className="text-xs sm:text-sm font-semibold text-blue-600 transition hover:text-blue-800 hover:underline"
+              onClick={() => {
+                setError(null);
+                setSuccess(null);
+                setFlow(isSignUp ? "signIn" : "signUp");
+              }}
+            >
+              {isSignUp ? t.auth.alreadyHaveAccount : t.auth.newToPlatform}
+            </button>
+          </div>
+        )}
+      </form>
+
+      {/* Trust Cues */}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[11px] text-slate-400">
+          <span className="flex items-center gap-1">
+            <Check size={12} className="text-emerald-500" /> {t.auth.scryptBadge}
+          </span>
+          <span className="flex items-center gap-1">
+            <Check size={12} className="text-emerald-500" /> {t.auth.rbacBadge}
+          </span>
+          <span className="flex items-center gap-1">
+            <Check size={12} className="text-emerald-500" /> {t.auth.otpBadge}
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }

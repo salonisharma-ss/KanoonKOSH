@@ -1,12 +1,18 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { audit, currentUserId, primaryFirm, requireUser } from "./model/access";
+import {
+  audit,
+  currentUserId,
+  getUserProfile,
+  primaryFirm,
+  requireAdvocate,
+} from "./model/access";
 
-/** Called after sign-up: create the user's firm + firm_admin membership (idempotent). */
+/** Called after sign-up: create the advocate's firm + firm_admin membership (idempotent). */
 export const bootstrap = mutation({
   args: { firmName: v.string() },
   handler: async (ctx, { firmName }) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireAdvocate(ctx);
     const existing = await ctx.db
       .query("memberships")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -14,7 +20,7 @@ export const bootstrap = mutation({
     if (existing) return existing.firmId;
 
     const firmId = await ctx.db.insert("firms", {
-      name: firmName || "My Firm",
+      name: firmName.trim() || "My Legal Chambers",
       ownerUserId: userId,
       plan: "basic",
     });
@@ -24,25 +30,32 @@ export const bootstrap = mutation({
   },
 });
 
-/** Current user + their primary firm + role. Drives the app shell. */
+/** Current user + their primary firm + role. Drives the advocate workspace shell. */
 export const me = query({
   args: {},
   handler: async (ctx) => {
     const userId = await currentUserId(ctx);
     if (!userId) return null;
     const user = await ctx.db.get(userId);
+    const profile = await getUserProfile(ctx, userId);
     const membership = await ctx.db
       .query("memberships")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
     const firm = membership ? await ctx.db.get(membership.firmId) : null;
+    const lawyerProfile = await ctx.db
+      .query("lawyerProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
     return {
       userId,
-      email: (user as any)?.email ?? null,
-      name: (user as any)?.name ?? null,
+      email: (user as any)?.email ?? profile?.email ?? null,
+      name: (user as any)?.name ?? profile?.displayName ?? null,
+      accountType: profile?.accountType ?? null,
       firmId: membership?.firmId ?? null,
       firmName: firm?.name ?? null,
       role: membership?.role ?? null,
+      lawyerProfile: lawyerProfile ?? null,
     };
   },
 });

@@ -1,147 +1,266 @@
 "use client";
 
-import { Search, ShieldCheck, MapPin, Languages, IndianRupee } from "lucide-react";
+import {
+  Search,
+  ShieldCheck,
+  MapPin,
+  CheckCircle2,
+  Calendar,
+  X,
+  Scale,
+  Award,
+  Sparkles,
+  Bookmark,
+  Clock,
+  Landmark,
+  Briefcase,
+  AlertCircle,
+} from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import { useLanguage } from "@/components/LanguageProvider";
+
+const POPULAR_PRACTICE_AREAS = [
+  "All",
+  "Motor Vehicle",
+  "Consumer Dispute",
+  "Property / Tenancy",
+  "Family Law",
+  "Criminal Law",
+  "Cyber Law",
+];
 
 export default function MarketplacePage() {
+  const { t } = useLanguage();
+  const me = useQuery(api.accounts.me);
+  const savedLawyers = useQuery(api.marketplace.listSavedLawyers);
+
+  const [searchQuery, setSearchQuery] = useState("");
   const [city, setCity] = useState("");
   const [practiceArea, setPracticeArea] = useState("");
+  const [minExperience, setMinExperience] = useState(0);
+
+  const [selectedAdvocate, setSelectedAdvocate] = useState<any | null>(null);
+  const [modalMode, setModalMode] = useState<"details" | "book">("details");
+
+  const [requestType, setRequestType] = useState<"consultation" | "hiring">("consultation");
+  const [bookingName, setBookingName] = useState("");
+  const [bookingContact, setBookingContact] = useState("");
+  const [bookingDate, setBookingDate] = useState("");
+  const [bookingSubject, setBookingSubject] = useState("");
+  const [bookingMessage, setBookingMessage] = useState("");
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [bookingSuccess, setBookingSuccess] = useState(false);
 
   const seed = useMutation(api.marketplace.seedSampleLawyers);
+  const requestBooking = useMutation(api.marketplace.requestBooking);
+  const toggleSavedLawyer = useMutation(api.marketplace.toggleSavedLawyer);
 
   const results = useQuery(api.marketplace.searchDirectory, {
-    city: city || undefined,
-    practiceArea: practiceArea || undefined,
+    searchQuery: searchQuery.trim() || undefined,
+    city: city.trim() || undefined,
+    practiceArea: practiceArea && practiceArea !== "All" ? practiceArea : undefined,
+    minExperience: minExperience > 0 ? minExperience : undefined,
   });
 
+  const savedIds = new Set((savedLawyers ?? []).map((s: any) => s._id));
+
+  function openModal(profile: any, mode: "details" | "book") {
+    setSelectedAdvocate(profile);
+    setModalMode(mode);
+    setBookingError(null);
+    setBookingSuccess(false);
+    if (me) {
+      if (!bookingName && me.name) setBookingName(me.name);
+      if (!bookingContact && me.phone) setBookingContact(me.phone);
+    }
+  }
+
+  async function handleBookingSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedAdvocate) return;
+    setBookingBusy(true);
+    setBookingError(null);
+
+    try {
+      await requestBooking({
+        lawyerUserId: selectedAdvocate.userId,
+        slot: bookingDate,
+        requestType,
+        subject: bookingSubject.trim() || `${requestType === "hiring" ? "Hiring" : "Consultation"} Request`,
+        message: bookingMessage.trim() || undefined,
+        intakePayload: {
+          name: bookingName.trim() || me?.name || "Client",
+          contact: bookingContact.trim() || me?.phone || "",
+          city: me?.city || city || "",
+        },
+      });
+      setBookingSuccess(true);
+      setTimeout(() => {
+        setBookingSuccess(false);
+        setSelectedAdvocate(null);
+        setBookingDate("");
+        setBookingSubject("");
+        setBookingMessage("");
+      }, 2200);
+    } catch (err) {
+      setBookingError(
+        err instanceof Error ? err.message : "Could not submit request. Ensure you are signed in as a Client.",
+      );
+    } finally {
+      setBookingBusy(false);
+    }
+  }
+
   return (
-    <>
+    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
       <Nav />
 
-      <main className="page-container">
-        {/* Header */}
-        <section className="relative overflow-hidden rounded-[2rem] bg-navy p-6 text-white shadow-2xl sm:p-10">
-          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-blue-500/30 blur-3xl" />
-          <div className="absolute -bottom-24 left-1/3 h-60 w-60 rounded-full bg-amber-400/10 blur-3xl" />
+      <main className="page-container flex-1 py-8">
+        {/* Hero Banner */}
+        <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-10">
+          <Image
+            src="/images/photo-1589578527966-fdac0f44566c.avif"
+            alt="Verified Advocate Network"
+            fill
+            priority
+            className="object-cover opacity-20"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#081a33] via-[#081a33]/80 to-transparent" />
 
-          <div className="relative max-w-3xl">
-            <p className="section-label text-amber-300">LEGAL PROFESSIONAL NETWORK</p>
+          <div className="relative max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-md">
+              <Award size={14} />
+              <span>Bar Council of India Verified Directory</span>
+            </div>
 
-            <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">
-              Find the right advocate for your legal matter
+            <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+              {t.pages.marketplaceHeroTitle}
             </h1>
 
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
-              Search verified advocate listings by city and practice area.
-              Results are shown neutrally so you can choose the professional
-              who is right for your needs.
+            <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
+              Browse verified legal counsel across Indian High Courts and District Courts. Filter neutrally by location, specialization, and experience. Unverified profiles are never listed as verified professionals.
             </p>
           </div>
         </section>
 
-        {/* Search panel */}
-        <section className="card mt-6">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue/10 text-blue">
-              <Search size={20} />
-            </div>
-
-            <div>
-              <h2 className="font-bold text-navy">Search advocates</h2>
-              <p className="text-sm text-slate-500">
-                Filter the directory using your requirement
-              </p>
-            </div>
+        {/* Search & Filter Bar */}
+        <section className="kanoon-card mt-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Search size={18} className="text-[#3157d5]" />
+            <h2 className="text-sm font-black text-[#081a33]">Search Advocate Directory</h2>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input
+              className="input text-xs sm:text-sm"
+              placeholder="Search name, court, or keywords..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+
             <div className="relative">
               <MapPin
-                size={18}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={16}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
-
               <input
-                className="input pl-10"
-                placeholder="Search by city"
+                className="input !pl-10 text-xs sm:text-sm"
+                placeholder="City (e.g. Delhi, Mumbai)"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
               />
             </div>
 
             <input
-              className="input"
-              placeholder="Practice area, e.g. Property"
+              className="input text-xs sm:text-sm"
+              placeholder="Specialization (e.g. Property, Criminal)"
               value={practiceArea}
               onChange={(e) => setPracticeArea(e.target.value)}
             />
 
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                // Convex query automatically updates from filter state.
-                setCity(city.trim());
-                setPracticeArea(practiceArea.trim());
-              }}
+            <select
+              className="input text-xs sm:text-sm"
+              value={minExperience}
+              onChange={(e) => setMinExperience(Number(e.target.value))}
             >
-              Search advocates
-            </button>
+              <option value={0}>Any Experience</option>
+              <option value={3}>3+ Years Experience</option>
+              <option value={5}>5+ Years Experience</option>
+              <option value={10}>10+ Years Experience</option>
+            </select>
           </div>
 
-          {(city || practiceArea) && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500">
-                Active filters:
-              </span>
+          {/* Specialization Filter Pills */}
+          <div className="border-t border-slate-100 pt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+              Specialization:
+            </span>
+            {POPULAR_PRACTICE_AREAS.map((area) => {
+              const isSelected = (area === "All" && !practiceArea) || practiceArea === area;
+              return (
+                <button
+                  key={area}
+                  type="button"
+                  onClick={() => setPracticeArea(area === "All" ? "" : area)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all duration-150 ${
+                    isSelected
+                      ? "bg-[#081a33] text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {area}
+                </button>
+              );
+            })}
 
-              {city && <span className="badge">{city}</span>}
-              {practiceArea && <span className="badge">{practiceArea}</span>}
-
+            {(city || practiceArea || searchQuery || minExperience > 0) && (
               <button
                 type="button"
-                className="text-xs font-semibold text-blue hover:underline"
                 onClick={() => {
+                  setSearchQuery("");
                   setCity("");
                   setPracticeArea("");
+                  setMinExperience(0);
                 }}
+                className="ml-auto text-xs font-bold text-red-600 hover:underline"
               >
-                Clear filters
+                Clear Filters
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </section>
 
-        {/* Directory header */}
-        <section className="mt-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        {/* Directory Results Header */}
+        <section className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <p className="section-label">ADVOCATE DIRECTORY</p>
-            <h2 className="mt-2 text-2xl font-black text-navy">
-              Verified advocates
-            </h2>
+            <p className="section-label">VERIFIED DIRECTORY</p>
+            <h2 className="mt-1 text-2xl font-black text-[#081a33]">Available Legal Counsel</h2>
           </div>
 
-          <p className="text-sm text-slate-500">
+          <p className="text-xs sm:text-sm font-semibold text-slate-500">
             {results === undefined
-              ? "Loading directory..."
-              : `${results.length} advocate${results.length === 1 ? "" : "s"} found`}
+              ? "Loading advocates..."
+              : `${results.length} verified advocate${results.length === 1 ? "" : "s"} listed`}
           </p>
         </section>
 
-        {/* Loading state */}
+        {/* Loading Skeleton */}
         {results === undefined && (
-          <div className="mt-5 grid gap-5 md:grid-cols-2">
-            {[1, 2, 3, 4].map((item) => (
-              <div key={item} className="card animate-pulse">
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="kanoon-card animate-pulse p-6">
                 <div className="flex gap-4">
-                  <div className="h-14 w-14 rounded-2xl bg-slate-200" />
+                  <div className="h-12 w-12 rounded-2xl bg-slate-200" />
                   <div className="flex-1">
-                    <div className="h-4 w-40 rounded bg-slate-200" />
-                    <div className="mt-3 h-3 w-56 rounded bg-slate-100" />
-                    <div className="mt-2 h-3 w-44 rounded bg-slate-100" />
+                    <div className="h-4 w-40 rounded bg-slate-200 mb-2" />
+                    <div className="h-3 w-56 rounded bg-slate-100" />
                   </div>
                 </div>
               </div>
@@ -149,128 +268,358 @@ export default function MarketplacePage() {
           </div>
         )}
 
-        {/* Results */}
+        {/* Advocate Cards */}
         {results && results.length > 0 && (
-          <div className="mt-5 grid gap-5 md:grid-cols-2">
-            {results.map((profile: any) => (
-              <article key={profile._id} className="card card-hover">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-xl font-black text-white">
-                      {profile.displayName?.charAt(0)?.toUpperCase() || "A"}
+          <div className="mt-5 grid gap-6 sm:grid-cols-2">
+            {results.map((profile: any) => {
+              const isSaved = savedIds.has(profile._id);
+              return (
+                <article key={profile._id} className="kanoon-card group flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081a33] text-base font-black text-white shadow-md transition-transform duration-200 group-hover:scale-105">
+                          {profile.displayName?.charAt(0)?.toUpperCase() || "A"}
+                        </div>
+                        <div>
+                          <h3 className="text-base font-black text-[#081a33] transition group-hover:text-[#3157d5]">
+                            {profile.displayName}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            {profile.professionalTitle || "Advocate"} ·{" "}
+                            {profile.yearsOfExperience ?? 0} yrs exp
+                          </p>
+                          <p className="flex items-center gap-1 text-xs text-slate-500 mt-0.5">
+                            <MapPin size={11} className="text-[#3157d5]" />
+                            <span>{profile.city || "Pan-India"}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {profile.verified && (
+                        <span className="badge-success text-[10px] font-bold flex items-center gap-1 shrink-0">
+                          <ShieldCheck size={12} /> BCI Verified
+                        </span>
+                      )}
                     </div>
 
-                    <div>
-                      <h3 className="text-lg font-black text-navy">
-                        {profile.displayName}
-                      </h3>
+                    {profile.bciEnrolmentNo && (
+                      <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px] text-slate-600">
+                        <span className="font-bold text-slate-700">BCI:</span> {profile.bciEnrolmentNo}
+                        {profile.stateBarCouncil ? ` · ${profile.stateBarCouncil}` : ""}
+                      </div>
+                    )}
 
-                      <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                        <MapPin size={13} />
-                        {profile.city || "Location not listed"}
+                    {profile.bio && (
+                      <p className="mt-2.5 text-xs text-slate-600 line-clamp-2">{profile.bio}</p>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {profile.practiceAreas?.map((area: string) => (
+                        <span key={area} className="badge text-[10px] font-semibold">
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">Languages</p>
+                        <p className="font-bold text-slate-700 mt-0.5">
+                          {profile.languages?.join(", ") || "English, Hindi"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">Consultation</p>
+                        <p className="font-bold text-slate-700 mt-0.5">
+                          {profile.feeRange || "Contact for fee"}
+                        </p>
                       </div>
                     </div>
                   </div>
 
-                  {profile.verified && (
-                    <span className="badge-success flex items-center gap-1">
-                      <ShieldCheck size={13} />
-                      Verified
-                    </span>
-                  )}
-                </div>
+                  <div className="mt-5 flex gap-2 border-t border-slate-100 pt-3.5">
+                    <button
+                      type="button"
+                      onClick={() => openModal(profile, "book")}
+                      className="btn flex-1 text-xs py-2.5 flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <Calendar size={13} />
+                      <span>Hire / Consult</span>
+                    </button>
 
-                {profile.bciEnrolmentNo && (
-                  <div className="mt-5 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                    <span className="font-semibold text-slate-700">
-                      BCI enrolment:
-                    </span>{" "}
-                    {profile.bciEnrolmentNo}
+                    <button
+                      type="button"
+                      onClick={() => openModal(profile, "details")}
+                      className="btn-ghost text-xs py-2.5 px-3"
+                    >
+                      Profile
+                    </button>
+
+                    {me?.accountType === "citizen" && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleSavedLawyer({ lawyerProfileId: profile._id })}
+                        className={`btn-ghost text-xs py-2.5 px-3 ${
+                          isSaved ? "border-amber-400 bg-amber-50 text-amber-700" : ""
+                        }`}
+                        title={isSaved ? "Remove from Saved Lawyers" : "Save Lawyer"}
+                      >
+                        <Bookmark size={14} />
+                      </button>
+                    )}
                   </div>
-                )}
-
-                <div className="mt-4">
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Practice areas
-                  </p>
-
-                  <div className="flex flex-wrap gap-2">
-                    {profile.practiceAreas?.map((area: string) => (
-                      <span key={area} className="badge">
-                        {area}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
-                  <div className="flex items-start gap-2">
-                    <Languages size={16} className="mt-0.5 text-blue" />
-                    <div>
-                      <p className="text-xs text-slate-400">Languages</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-700">
-                        {profile.languages?.join(", ") || "Not listed"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2">
-                    <IndianRupee size={16} className="mt-0.5 text-gold" />
-                    <div>
-                      <p className="text-xs text-slate-400">Fee range</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-700">
-                        {profile.feeRange || "Contact advocate"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 flex gap-2">
-                  <button type="button" className="btn flex-1">
-                    Request consultation
-                  </button>
-
-                  <button type="button" className="btn-ghost px-4">
-                    View profile
-                  </button>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
 
-        {/* Empty state */}
+        {/* Empty State */}
         {results && results.length === 0 && (
-          <div className="card mt-5 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue/10 text-2xl">
-              ⚖
-            </div>
-
-            <h3 className="mt-5 text-xl font-black text-navy">
-              No advocates found
+          <div className="kanoon-card mt-6 text-center py-16">
+            <Scale size={36} className="mx-auto text-slate-300" />
+            <h3 className="mt-3 text-lg font-black text-[#081a33]">
+              No Verified Advocates Found with Selected Filters
             </h3>
-
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-              Try a different city or practice area. You can also load sample
-              advocate profiles for the project demonstration.
+            <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
+              Try changing the city or clearing the specialization, or load sample verified advocates for demonstration:
             </p>
-
             <button
               type="button"
-              className="btn mt-5"
+              className="btn mt-5 text-xs py-2.5 px-5"
               onClick={() => void seed()}
             >
-              Load sample advocates
+              <Sparkles size={14} className="mr-1.5 text-amber-300" />
+              <span>Load Sample Advocates</span>
             </button>
           </div>
         )}
 
-        <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-slate-400">
-          Directory search is provided for discovery only. NyayaSetu does not
-          rank advocates or guarantee professional outcomes. Please verify
-          details independently before engaging any professional.
+        <p className="mx-auto mt-10 max-w-xl text-center text-[11px] text-slate-400 leading-relaxed">
+          <strong>BCI Compliance Notice:</strong> In accordance with Bar Council of India Rule 36, advocate listings are neutral and non-promotional. Unverified profiles are never displayed as verified counsel.
         </p>
       </main>
-    </>
+
+      {/* Profile & Booking Modal */}
+      {selectedAdvocate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl sm:p-7 max-h-[90vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedAdvocate(null)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081a33] text-base font-black text-white">
+                {selectedAdvocate.displayName?.charAt(0) || "A"}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-black text-[#081a33]">
+                    {selectedAdvocate.displayName}
+                  </h3>
+                  {selectedAdvocate.verified && (
+                    <span className="badge-success text-[10px]">Verified</span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500">
+                  {selectedAdvocate.professionalTitle || "Advocate"} ·{" "}
+                  {selectedAdvocate.city || "India"} ·{" "}
+                  {selectedAdvocate.yearsOfExperience ?? 0} yrs experience
+                </p>
+              </div>
+            </div>
+
+            {modalMode === "details" ? (
+              <div className="mt-4 space-y-4 text-xs">
+                {selectedAdvocate.bio && (
+                  <div>
+                    <p className="label">Professional Biography</p>
+                    <p className="text-slate-700 leading-relaxed">{selectedAdvocate.bio}</p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Bar Council No.</p>
+                    <p className="font-bold text-slate-800 mt-0.5">
+                      {selectedAdvocate.bciEnrolmentNo || "Verified"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-slate-400">State Bar Council</p>
+                    <p className="font-bold text-slate-800 mt-0.5">
+                      {selectedAdvocate.stateBarCouncil || "State Bar Register"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Availability</p>
+                    <p className="font-bold text-slate-800 mt-0.5">
+                      {selectedAdvocate.availability || "By Appointment"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Fee Range</p>
+                    <p className="font-bold text-slate-800 mt-0.5">
+                      {selectedAdvocate.feeRange || "On Request"}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="label">Specializations</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedAdvocate.practiceAreas?.map((a: string) => (
+                      <span key={a} className="badge text-[10px]">{a}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="label">Languages</p>
+                  <p className="text-slate-700 font-semibold">
+                    {selectedAdvocate.languages?.join(", ")}
+                  </p>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalMode("book")}
+                    className="btn-primary flex-1 py-2.5 text-xs"
+                  >
+                    Send Consultation / Hiring Request
+                  </button>
+                </div>
+              </div>
+            ) : !me ? (
+              <div className="py-6 text-center space-y-3">
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Please sign in with your <strong>Client / User account</strong> to send a consultation or hiring request and track it in your dashboard.
+                </p>
+                <div className="flex justify-center gap-2 pt-2">
+                  <Link href="/login?role=citizen" className="btn-primary text-xs px-5 py-2.5">
+                    Client Login
+                  </Link>
+                  <Link href="/signup?role=citizen" className="btn-outline text-xs px-5 py-2.5">
+                    Create Client Account
+                  </Link>
+                </div>
+              </div>
+            ) : me.accountType !== "citizen" ? (
+              <div className="py-6 text-center space-y-3">
+                <AlertCircle size={28} className="mx-auto text-amber-500" />
+                <p className="text-xs sm:text-sm text-slate-600">
+                  You are signed in as a Lawyer / Advocate. Only Client accounts can submit hiring or consultation requests.
+                </p>
+              </div>
+            ) : !bookingSuccess ? (
+              <form onSubmit={handleBookingSubmit} className="mt-4 space-y-3.5">
+                <div>
+                  <label className="label text-xs">Request Type</label>
+                  <select
+                    className="input text-xs"
+                    value={requestType}
+                    onChange={(e) => setRequestType(e.target.value as any)}
+                  >
+                    <option value="consultation">Consultation Request</option>
+                    <option value="hiring">Legal Representation / Hiring Request</option>
+                  </select>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label text-xs">Your Full Name *</label>
+                    <input
+                      className="input text-xs"
+                      required
+                      value={bookingName}
+                      onChange={(e) => setBookingName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Contact Phone *</label>
+                    <input
+                      className="input text-xs"
+                      required
+                      value={bookingContact}
+                      onChange={(e) => setBookingContact(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="label text-xs">Preferred Date *</label>
+                  <input
+                    type="date"
+                    className="input text-xs"
+                    required
+                    value={bookingDate}
+                    onChange={(e) => setBookingDate(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="label text-xs">Matter Subject *</label>
+                  <input
+                    className="input text-xs"
+                    required
+                    placeholder="e.g. Tenancy Eviction Notice Reply"
+                    value={bookingSubject}
+                    onChange={(e) => setBookingSubject(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="label text-xs">Brief Facts</label>
+                  <textarea
+                    rows={3}
+                    className="input text-xs"
+                    placeholder="Describe your legal issue briefly..."
+                    value={bookingMessage}
+                    onChange={(e) => setBookingMessage(e.target.value)}
+                  />
+                </div>
+
+                {bookingError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                    {bookingError}
+                  </div>
+                )}
+
+                <div className="flex gap-2 pt-1">
+                  <button type="submit" disabled={bookingBusy} className="btn flex-1 text-xs py-2.5">
+                    {bookingBusy ? "Sending..." : "Submit Request"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalMode("details")}
+                    className="btn-ghost text-xs py-2.5"
+                  >
+                    Back
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="py-8 text-center space-y-3">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                  <CheckCircle2 size={32} />
+                </div>
+                <h3 className="text-base font-black text-[#081a33]">Request Submitted!</h3>
+                <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                  Your {requestType} request has been saved and routed to {selectedAdvocate.displayName}. Track its status in your User Dashboard.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <Footer />
+    </div>
   );
 }

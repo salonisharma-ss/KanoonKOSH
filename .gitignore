@@ -9,20 +9,37 @@ out/
 build/
 next-env.d.ts
 
-# convex generated — committed so the repo typechecks/tests/builds on a fresh clone.
-# `npx convex dev` regenerates these with fully-typed function references.
+# convex local backend & temp state
+.convex/
+# convex/_generated is committed so the repo typechecks/tests/builds on a fresh clone.
+# `npx convex dev` / `npx convex deploy` regenerates these with fully-typed function references.
 
-# env
+# env & secrets
 .env
-.env*.local
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# deployment tools
+.vercel/
 
 # misc
 .DS_Store
+Thumbs.db
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 coverage/
 .vitest/
 /data/
+.vscode/*
+!.vscode/extensions.json
+.idea/
 
 # TS incremental build info
 *.tsbuildinfo

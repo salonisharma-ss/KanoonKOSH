@@ -13,6 +13,10 @@ export default {
         muted: "#5f6f85",
         success: "#1f9d67",
       },
+      fontFamily: {
+        serif: ['"Times New Roman"', "Times", "Georgia", "serif"],
+        sans: ['"Times New Roman"', "Times", "Georgia", "serif"],
+      },
     },
   },
   plugins: [],

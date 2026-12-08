@@ -1,9 +1,11 @@
-// Access-control helpers — tenant isolation (§9.4) enforced in every firm-scoped function.
-// Convex has no RLS; instead EVERY read/write of a firm-scoped table goes through these guards,
-// which verify the caller is a member of the firm. Never query a firm-scoped table without one.
+// Access-control helpers — tenant isolation (§9.4) and Role-Based Access Control (RBAC).
+// Convex has no RLS; EVERY read/write of a firm-scoped or role-scoped table goes through
+// these guards, verifying authentication, accountType role, and firm membership.
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { Id } from "../_generated/dataModel";
+import { Doc, Id } from "../_generated/dataModel";
 import { MutationCtx, QueryCtx } from "../_generated/server";
+
+export type AccountRole = "citizen" | "advocate";
 
 export async function requireUser(ctx: QueryCtx | MutationCtx): Promise<Id<"users">> {
   const userId = await getAuthUserId(ctx);
@@ -17,12 +19,51 @@ export async function currentUserId(
   return getAuthUserId(ctx);
 }
 
-/** Assert the caller belongs to `firmId`; returns their role. Throws otherwise. */
+export async function getUserProfile(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">,
+): Promise<Doc<"userProfiles"> | null> {
+  return ctx.db
+    .query("userProfiles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+}
+
+/** Assert the caller is authenticated and holds the required platform accountType. */
+export async function requireRole(
+  ctx: QueryCtx | MutationCtx,
+  expectedRole: AccountRole,
+): Promise<{ userId: Id<"users">; profile: Doc<"userProfiles"> }> {
+  const userId = await requireUser(ctx);
+  const profile = await getUserProfile(ctx, userId);
+  if (!profile) {
+    throw new Error("Account setup incomplete. Please complete registration first.");
+  }
+  if (profile.accountType !== expectedRole) {
+    const label = expectedRole === "advocate" ? "Lawyer / Advocate" : "Client / Citizen";
+    throw new Error(`Forbidden: ${label} access required.`);
+  }
+  return { userId, profile };
+}
+
+export async function requireAdvocate(ctx: QueryCtx | MutationCtx) {
+  return requireRole(ctx, "advocate");
+}
+
+export async function requireCitizen(ctx: QueryCtx | MutationCtx) {
+  return requireRole(ctx, "citizen");
+}
+
+/** Assert the caller belongs to `firmId` and is an advocate/firm member; returns their role. */
 export async function requireFirmMember(
   ctx: QueryCtx | MutationCtx,
   firmId: Id<"firms">,
 ): Promise<{ userId: Id<"users">; role: string }> {
   const userId = await requireUser(ctx);
+  const profile = await getUserProfile(ctx, userId);
+  if (profile && profile.accountType !== "advocate") {
+    throw new Error("Forbidden: advocate account required to access chambers.");
+  }
   const membership = await ctx.db
     .query("memberships")
     .withIndex("by_user_firm", (q) => q.eq("userId", userId).eq("firmId", firmId))
@@ -31,7 +72,7 @@ export async function requireFirmMember(
   return { userId, role: membership.role };
 }
 
-/** The caller's primary firm (first membership). Creates none — see firms.bootstrap. */
+/** The caller's primary firm (first membership). */
 export async function primaryFirm(
   ctx: QueryCtx | MutationCtx,
 ): Promise<Id<"firms"> | null> {
@@ -42,6 +83,27 @@ export async function primaryFirm(
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .first();
   return membership?.firmId ?? null;
+}
+
+export async function createNotification(
+  ctx: MutationCtx,
+  args: {
+    userId: Id<"users">;
+    title: string;
+    message: string;
+    type: "booking" | "case" | "verification" | "system";
+    link?: string;
+  },
+): Promise<Id<"notifications">> {
+  return ctx.db.insert("notifications", {
+    userId: args.userId,
+    title: args.title,
+    message: args.message,
+    type: args.type,
+    link: args.link,
+    read: false,
+    createdAt: Date.now(),
+  });
 }
 
 export async function audit(

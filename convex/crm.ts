@@ -50,6 +50,7 @@ export const createMatter = mutation({
     category: v.string(),
     subcategory: v.string(),
     summaryText: v.string(),
+    nextHearingDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
@@ -62,11 +63,27 @@ export const createMatter = mutation({
       category: args.category,
       subcategory: args.subcategory,
       summaryText: args.summaryText,
+      nextHearingDate: args.nextHearingDate?.trim() || undefined,
       status: "intake",
       createdBy: userId,
     });
     await audit(ctx, "matter.create", `matters/${id}`, args.firmId);
     return id;
+  },
+});
+
+export const updateMatterSchedule = mutation({
+  args: {
+    matterId: v.id("matters"),
+    nextHearingDate: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const matter = await loadMatterScoped(ctx, args.matterId);
+    await ctx.db.patch(args.matterId, {
+      nextHearingDate: args.nextHearingDate?.trim() || undefined,
+    });
+    await audit(ctx, "matter.schedule", `matters/${args.matterId}`, matter.firmId);
+    return { ok: true };
   },
 });
 

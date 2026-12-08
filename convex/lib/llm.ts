@@ -16,8 +16,13 @@ export interface LlmResult {
   trainedOn: boolean;
 }
 
+export interface ChatTurn {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
 const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-flash-latest";
-const GROQ_MODEL = () => process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+const GROQ_MODEL = () => process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   let lastErr: unknown;
@@ -34,16 +39,16 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   throw lastErr;
 }
 
-async function callGroq(apiKey: string, system: string, prompt: string): Promise<string> {
+async function callGroqMessages(
+  apiKey: string,
+  messages: ChatTurn[],
+  temperature = 0.5,
+): Promise<string> {
   return withRetry(async () => {
-    const messages = [
-      ...(system ? [{ role: "system", content: system }] : []),
-      { role: "user", content: prompt },
-    ];
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: GROQ_MODEL(), messages, temperature: 0.2 }),
+      body: JSON.stringify({ model: GROQ_MODEL(), messages, temperature, max_tokens: 1400 }),
     });
     if (!res.ok) {
       const err = new Error(`groq ${res.status}: ${await res.text()}`) as Error & { status: number };
@@ -53,6 +58,14 @@ async function callGroq(apiKey: string, system: string, prompt: string): Promise
     const data = (await res.json()) as any;
     return data?.choices?.[0]?.message?.content ?? "";
   });
+}
+
+async function callGroq(apiKey: string, system: string, prompt: string): Promise<string> {
+  const messages: ChatTurn[] = [
+    ...(system ? [{ role: "system" as const, content: system }] : []),
+    { role: "user" as const, content: prompt },
+  ];
+  return callGroqMessages(apiKey, messages, 0.2);
 }
 
 async function callGemini(apiKey: string, system: string, prompt: string): Promise<string> {
@@ -149,4 +162,29 @@ export async function complete(
     }
   }
   throw new Error(`all LLM providers failed: ${lastErr}`);
+}
+
+export async function completeChat(
+  sensitivity: Sensitivity,
+  messages: ChatTurn[],
+  temperature = 0.55,
+): Promise<LlmResult> {
+  const systemText = messages
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n\n");
+  const convoText = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+    .join("\n");
+
+  if (process.env.GROQ_API_KEY) {
+    try {
+      const text = await callGroqMessages(process.env.GROQ_API_KEY, messages, temperature);
+      return { text, model: GROQ_MODEL(), provider: "groq", trainedOn: false };
+    } catch {
+      // fall through to standard provider chain
+    }
+  }
+  return complete(sensitivity, systemText, convoText);
 }

@@ -1,0 +1,145 @@
+"use client";
+
+import Link from "next/link";
+import { useAction } from "convex/react";
+import { useState } from "react";
+import { Mail, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, KeyRound, ShieldCheck } from "lucide-react";
+import { api } from "@/convex/_generated/api";
+import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import { useLanguage } from "@/components/LanguageProvider";
+
+export default function ForgotPasswordPage() {
+  const { t } = useLanguage();
+  const requestReset = useAction(api.accounts.requestPasswordReset);
+
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    message: string;
+    resetToken?: string;
+    otpCode?: string;
+    expiresInMinutes: number;
+  } | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await requestReset({ email: email.trim().toLowerCase() });
+      setResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not initiate password reset.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900">
+      <Nav />
+
+      <main className="page-container flex-1 py-12 flex items-center justify-center">
+        <div className="w-full max-w-md space-y-5">
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline"
+          >
+            <ArrowLeft size={14} />
+            <span>{t.pages.backToLogin}</span>
+          </Link>
+
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5]">
+                <KeyRound size={24} />
+              </div>
+              <span className="badge text-[11px] font-bold">
+                <ShieldCheck size={12} className="mr-1" /> Secure Recovery
+              </span>
+            </div>
+
+            <h1 className="text-2xl font-black text-[#081a33]">{t.pages.forgotTitle}</h1>
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
+              {t.pages.forgotSub}
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <div>
+                <label className="label" htmlFor="reset-email">
+                  Registered Email Address *
+                </label>
+                <div className="relative">
+                  <Mail
+                    size={17}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    id="reset-email"
+                    type="email"
+                    required
+                    className="input !pl-11"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-primary w-full py-3 text-sm font-bold"
+              >
+                {busy ? "Generating Reset Token..." : "Request Password Reset"}
+              </button>
+            </form>
+
+            {result && (
+              <div className="mt-6 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+                <div className="flex items-start gap-2 font-bold">
+                  <CheckCircle2 size={16} className="mt-0.5 text-emerald-600 shrink-0" />
+                  <span>{result.message}</span>
+                </div>
+
+                {result.resetToken && (
+                  <div className="rounded-xl border border-emerald-200 bg-white p-3 space-y-2 text-slate-700">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Verification Details (Valid {result.expiresInMinutes} mins)
+                    </p>
+                    {result.otpCode && (
+                      <p>
+                        6-Digit Verification Code:{" "}
+                        <strong className="font-mono text-sm text-[#081a33]">{result.otpCode}</strong>
+                      </p>
+                    )}
+                    <Link
+                      href={`/reset-password?email=${encodeURIComponent(
+                        email.trim().toLowerCase(),
+                      )}&token=${encodeURIComponent(result.resetToken)}`}
+                      className="btn-primary w-full py-2 text-xs font-bold mt-2"
+                    >
+                      <span>Proceed to Reset Password</span>
+                      <ArrowRight size={14} />
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

@@ -3,9 +3,8 @@
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
 import { ReactNode } from "react";
+import { LanguageProvider } from "@/components/LanguageProvider";
 
-// Use the local Convex dev deployment by default so local auth works without extra config.
-// If a deployment URL is explicitly provided, prefer that for production/staging.
 const CONVEX_URL = (() => {
   const envValue = process.env.NEXT_PUBLIC_CONVEX_URL?.trim();
   if (envValue) return envValue.replace(/\/+$/, "");
@@ -15,5 +14,9 @@ const CONVEX_URL = (() => {
 const convex = new ConvexReactClient(CONVEX_URL);
 
 export default function ConvexClientProvider({ children }: { children: ReactNode }) {
-  return <ConvexAuthProvider client={convex}>{children}</ConvexAuthProvider>;
+  return (
+    <ConvexAuthProvider client={convex}>
+      <LanguageProvider>{children}</LanguageProvider>
+    </ConvexAuthProvider>
+  );
 }

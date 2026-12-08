@@ -1,356 +1,296 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useEffect, useRef } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { Authenticated, Unauthenticated } from "convex/react";
+import { Authenticated, Unauthenticated, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
-  ChevronDown,
-  FileSearch,
-  Gavel,
-  Menu,
   Scale,
-  Search,
-  ShieldCheck,
+  Menu,
   X,
+  User,
+  Briefcase,
+  LogOut,
+  ArrowRight,
+  ChevronDown,
+  Globe,
+  LayoutDashboard,
 } from "lucide-react";
-
-const citizenLinks = [
-  {
-    href: "/citizen",
-    label: "Ask legal assistant",
-    description: "Explain your legal issue",
-    icon: Scale,
-  },
-  {
-    href: "/citizen",
-    label: "Analyze a document",
-    description: "Understand important details",
-    icon: FileSearch,
-  },
-  {
-    href: "/marketplace",
-    label: "Find an advocate",
-    description: "Explore advocate listings",
-    icon: ShieldCheck,
-  },
-];
-
-const lawyerLinks = [
-  {
-    href: "/dashboard",
-    label: "Lawyer workspace",
-    description: "Manage your practice",
-  },
-  {
-    href: "/dashboard",
-    label: "Research and drafting",
-    description: "Work with legal matters",
-  },
-];
 
 export default function Nav() {
   const { signOut } = useAuthActions();
+  const pathname = usePathname();
+  const router = useRouter();
+  const me = useQuery(api.accounts.me);
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [openMenu, setOpenMenu] = useState<"citizen" | "lawyer" | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const { lang, setLang, t } = useLanguage();
 
-  function closeMenus() {
+  const navItems = [
+    { label: t.nav.home, href: "/" },
+    { label: t.nav.about, href: "/about" },
+    { label: t.nav.services, href: "/services" },
+    { label: t.nav.assistant, href: "/citizen" },
+    { label: t.nav.summarizer, href: "/summarizer" },
+    { label: t.nav.findLawyer, href: "/marketplace" },
+    { label: t.nav.contact, href: "/contact" },
+  ];
+
+  const navRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (navRef.current && !navRef.current.contains(event.target as Node)) {
+        setLangOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 10);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
     setMobileOpen(false);
-    setOpenMenu(null);
+    setLangOpen(false);
+  }, [pathname]);
+
+  const dashboardHref = me?.accountType === "advocate" ? "/dashboard" : "/user-dashboard";
+  const dashboardLabel = me?.accountType === "advocate" ? t.nav.lawyerDashboard : t.nav.userDashboard;
+
+  async function handleSignOut() {
+    await signOut();
+    router.push("/");
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xl">
-      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-5 px-4 sm:px-6 lg:px-8">
+    <header
+      ref={navRef}
+      className={`sticky top-0 z-50 transition-all duration-200 ${
+        scrolled
+          ? "border-b border-white/10 bg-[#06101e]/95 shadow-xl backdrop-blur-md"
+          : "border-b border-white/10 bg-[#06101e] backdrop-blur-sm"
+      }`}
+    >
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
-        <Link
-          href="/"
-          onClick={closeMenus}
-          className="group flex shrink-0 items-center gap-2.5"
-        >
-          <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl bg-navy text-white shadow-lg shadow-navy/20">
-            <span className="absolute inset-0 bg-gradient-to-br from-blue/80 to-transparent" />
-            <Gavel size={21} className="relative" />
-          </span>
-
-          <span>
-            <span className="block text-lg font-black leading-none tracking-tight text-navy">
-              Nyaya<span className="text-blue">Setu</span>
-            </span>
-            <span className="mt-1 hidden text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400 sm:block">
-              Legal intelligence
-            </span>
+        <Link href="/" className="flex items-center gap-2.5 transition shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md">
+            <Scale size={20} className="text-white" />
+          </div>
+          <span className="text-xl font-bold tracking-tight text-white">
+            Nyaya<span className="text-blue-400">Setu</span>
           </span>
         </Link>
 
-        {/* Desktop navigation */}
+        {/* Primary Desktop Navigation */}
         <nav className="hidden items-center gap-1 lg:flex">
-          <Link
-            href="/"
-            className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue"
-          >
-            Home
-          </Link>
-
-          {/* Citizens dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenMenu(openMenu === "citizen" ? null : "citizen")
-              }
-              className="inline-flex items-center gap-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue"
-              aria-expanded={openMenu === "citizen"}
-            >
-              For citizens
-              <ChevronDown
-                size={15}
-                className={`transition-transform ${
-                  openMenu === "citizen" ? "rotate-180" : ""
+          {navItems.map((item) => {
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                  isActive
+                    ? "text-white bg-white/15"
+                    : "text-slate-300 hover:text-white hover:bg-white/5"
                 }`}
-              />
-            </button>
-
-            {openMenu === "citizen" && (
-              <div className="absolute left-0 top-12 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl shadow-navy/10">
-                <div className="border-b border-slate-100 px-3 py-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-                    Legal help center
-                  </p>
-                </div>
-
-                {citizenLinks.map((item) => {
-                  const Icon = item.icon;
-
-                  return (
-                    <Link
-                      key={item.label}
-                      href={item.href}
-                      onClick={closeMenus}
-                      className="flex items-center gap-3 rounded-xl p-3 transition hover:bg-blue-50"
-                    >
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue">
-                        <Icon size={17} />
-                      </span>
-
-                      <span>
-                        <span className="block text-sm font-bold text-navy">
-                          {item.label}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-slate-500">
-                          {item.description}
-                        </span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Lawyers dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenMenu(openMenu === "lawyer" ? null : "lawyer")
-              }
-              className="inline-flex items-center gap-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue"
-              aria-expanded={openMenu === "lawyer"}
-            >
-              For lawyers
-              <ChevronDown
-                size={15}
-                className={`transition-transform ${
-                  openMenu === "lawyer" ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            {openMenu === "lawyer" && (
-              <div className="absolute left-0 top-12 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl shadow-navy/10">
-                <div className="border-b border-slate-100 px-3 py-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-                    Professional workspace
-                  </p>
-                </div>
-
-                {lawyerLinks.map((item) => (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={closeMenus}
-                    className="block rounded-xl p-3 transition hover:bg-blue-50"
-                  >
-                    <span className="block text-sm font-bold text-navy">
-                      {item.label}
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500">
-                      {item.description}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <Link
-            href="/updates"
-            className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue"
-          >
-            Legal updates
-          </Link>
-
-          <Link
-            href="/marketplace"
-            className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue"
-          >
-            Advocate directory
-          </Link>
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Desktop actions */}
-        <div className="hidden items-center gap-2 lg:flex">
-          <button
-            type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-blue"
-            aria-label="Search"
-            onClick={() => {
-              window.location.href = "/updates";
-            }}
-          >
-            <Search size={18} />
-          </button>
+        {/* Right Actions */}
+        <div className="hidden items-center gap-2.5 md:flex shrink-0">
+          {/* Language Selector */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLangOpen(!langOpen)}
+              className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 transition"
+            >
+              <Globe size={13} className="text-amber-400" />
+              <span>{lang}</span>
+              <ChevronDown size={11} className="text-slate-400" />
+            </button>
 
+            {langOpen && (
+              <div className="absolute right-0 top-full mt-2 w-32 rounded-xl border border-slate-700 bg-[#071325] p-1.5 shadow-xl z-50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLang("EN");
+                    setLangOpen(false);
+                  }}
+                  className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                    lang === "EN" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  English (EN)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLang("HI");
+                    setLangOpen(false);
+                  }}
+                  className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                    lang === "HI" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  हिन्दी (Hindi)
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Authenticated Controls */}
           <Authenticated>
-            <Link href="/dashboard" className="btn px-4 py-2.5">
-              Workspace
+            <Link
+              href={dashboardHref}
+              className="btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5 font-bold shadow-md shadow-blue-600/30 whitespace-nowrap"
+            >
+              {me?.accountType === "advocate" ? <Briefcase size={14} /> : <LayoutDashboard size={14} />}
+              <span>{dashboardLabel}</span>
+            </Link>
+
+            <Link
+              href="/profile"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 transition"
+              title={t.nav.profileSettings}
+            >
+              <User size={16} />
             </Link>
 
             <button
               type="button"
-              onClick={() => void signOut()}
-              className="btn-ghost px-3 py-2.5"
+              onClick={() => void handleSignOut()}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-slate-300 hover:bg-red-500/20 hover:text-red-400 transition"
+              title={t.nav.signOut}
             >
-              Sign out
+              <LogOut size={15} />
             </button>
           </Authenticated>
 
+          {/* Unauthenticated Controls */}
           <Unauthenticated>
-            <Link href="/" className="btn px-4 py-2.5">
-              Get started
+            <Link
+              href="/login"
+              className="rounded-xl border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/10 transition whitespace-nowrap"
+            >
+              {t.nav.login}
+            </Link>
+
+            <Link
+              href="/signup"
+              className="btn-primary text-xs px-3.5 py-2 font-bold shadow-md shadow-blue-600/25 whitespace-nowrap"
+            >
+              <span>{t.nav.signUp}</span>
+              <ArrowRight size={13} />
             </Link>
           </Unauthenticated>
         </div>
 
-        {/* Mobile menu button */}
+        {/* Mobile menu trigger */}
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-navy lg:hidden"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen((open) => !open)}
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white lg:hidden"
+          onClick={() => setMobileOpen(!mobileOpen)}
+          aria-label="Toggle navigation"
         >
-          {mobileOpen ? <X size={21} /> : <Menu size={21} />}
+          {mobileOpen ? <X size={18} /> : <Menu size={18} />}
         </button>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-lg lg:hidden">
-          <nav className="mx-auto flex max-w-7xl flex-col gap-1">
-            <Link
-              href="/"
-              onClick={closeMenus}
-              className="rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Home
-            </Link>
-
-            <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-              For citizens
-            </p>
-
-            {citizenLinks.map((item) => {
-              const Icon = item.icon;
-
+        <div className="border-t border-white/10 bg-[#06101e] px-4 py-5 lg:hidden max-h-[85vh] overflow-y-auto shadow-2xl">
+          <nav className="flex flex-col gap-1.5 text-sm text-slate-200">
+            {navItems.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
-                  key={item.label}
+                  key={item.href}
                   href={item.href}
-                  onClick={closeMenus}
-                  className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-blue-50"
+                  onClick={() => setMobileOpen(false)}
+                  className={`rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                    isActive
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-200 hover:bg-white/10"
+                  }`}
                 >
-                  <Icon size={17} className="text-blue" />
-                  <span className="text-sm font-semibold text-slate-700">
-                    {item.label}
-                  </span>
+                  {item.label}
                 </Link>
               );
             })}
 
-            <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-              For lawyers
-            </p>
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <Authenticated>
+                <div className="flex flex-col gap-2">
+                  <Link
+                    href={dashboardHref}
+                    onClick={() => setMobileOpen(false)}
+                    className="btn-primary w-full justify-center text-xs py-2.5"
+                  >
+                    {dashboardLabel}
+                  </Link>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    className="btn-outline-dark w-full justify-center text-xs py-2"
+                  >
+                    {t.nav.profileSettings}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      void handleSignOut();
+                    }}
+                    className="btn-outline-dark w-full justify-center text-xs py-2 text-red-400 hover:bg-red-500/10"
+                  >
+                    {t.nav.signOut}
+                  </button>
+                </div>
+              </Authenticated>
 
-            {lawyerLinks.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                onClick={closeMenus}
-                className="rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-blue-50"
-              >
-                {item.label}
-              </Link>
-            ))}
-
-            <Link
-              href="/updates"
-              onClick={closeMenus}
-              className="mt-2 rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Legal updates
-            </Link>
-
-            <Link
-              href="/marketplace"
-              onClick={closeMenus}
-              className="rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Advocate directory
-            </Link>
-
-            <Authenticated>
-              <Link
-                href="/dashboard"
-                onClick={closeMenus}
-                className="btn mt-3 w-full"
-              >
-                Open workspace
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => {
-                  closeMenus();
-                  void signOut();
-                }}
-                className="btn-ghost mt-2 w-full"
-              >
-                Sign out
-              </button>
-            </Authenticated>
-
-            <Unauthenticated>
-              <Link
-                href="/"
-                onClick={closeMenus}
-                className="btn mt-3 w-full"
-              >
-                Get started
-              </Link>
-            </Unauthenticated>
+              <Unauthenticated>
+                <div className="flex flex-col gap-2">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="btn-outline-dark w-full justify-center text-xs py-2"
+                  >
+                    {t.nav.login}
+                  </Link>
+                  <Link
+                    href="/signup"
+                    onClick={() => setMobileOpen(false)}
+                    className="btn-primary w-full justify-center text-xs py-2.5"
+                  >
+                    {t.nav.signUpFree}
+                  </Link>
+                </div>
+              </Unauthenticated>
+            </div>
           </nav>
         </div>
       )}

@@ -1,20 +1,19 @@
-# ⚖️ Intelligent Legal Analytics & Legal Practice Management System
+# ⚖️ NyayaSetu — Indian LegalTech & Practice Management Platform
 
-### AI-Powered Legal Intelligence • Judgment Summarization • RAG • Legal Practice Automation
+### Bilingual AI Legal Intelligence • Document Summarization • Chambers CRM • Advocate Marketplace
 
 <p align="center">
-  <strong>An AI-driven LegalTech platform for intelligent legal document analysis, contextual retrieval, legal insights, and digital practice management.</strong>
+  <strong>A production-ready LegalTech platform for grounded Indian legal guidance, PDF/DOCX notice analysis, client–advocate live consultations, and chambers practice management.</strong>
 </p>
 
 <p align="center">
 
-![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
-![React](https://img.shields.io/badge/React.js-18+-61DAFB?logo=react&logoColor=black)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-Deep%20Learning-EE4C2C?logo=pytorch&logoColor=white)
-![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C)
-![License](https://img.shields.io/badge/Project-Academic%20%7C%20Research-blue)
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
+![Convex](https://img.shields.io/badge/Convex-Backend%20%26%20RAG-EE342F)
+![TailwindCSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-Tested-6E9F18?logo=vitest&logoColor=white)
 
 </p>
 
@@ -86,3 +85,88 @@ flowchart LR
 
     L --> M[Explainable Output]
     M --> N[Web Dashboard]
+```
+
+---
+
+## 📁 Project Architecture & Directory Structure
+
+```
+Nayasetu-prod/
+├── app/                          # Next.js 15 App Router (Pages & Dynamic Routes)
+│   ├── layout.tsx                # Root layout with responsive styling & providers
+│   ├── page.tsx                  # Kanoon-AI style legal homepage & bento grid
+│   ├── about/                    # Academic project overview & team profiles
+│   ├── advocate/                 # BCI registration & verified advocate portal
+│   ├── auth/                     # Dedicated dual-role Citizen & Advocate auth
+│   ├── citizen/                  # Plain-language AI Legal Assistant & Notice Summarizer
+│   ├── dashboard/                # Lawyer Chambers Suite, CRM & Matter Briefs
+│   │   ├── leads/                # Client matter intake & inquiry workflow
+│   │   └── matter/[id]/          # Case brief & statutory evidentiary checklist
+│   ├── marketplace/              # Bar Council verified advocate directory
+│   ├── privacy/                  # DPDP Act 2023 compliance & PII redaction policy
+│   ├── profile/                  # Interactive user profile & settings
+│   └── updates/                  # Curated Supreme Court rulings & Gazette feed
+├── components/                   # Reusable UI & Layout Components
+│   ├── AuthForm.tsx              # Role-aware authentication form with BCI validation
+│   ├── Nav.tsx                   # Solid 2-column dropdown navigation bar
+│   └── Footer.tsx                # Statutory legal notice & project team footer
+├── lib/                          # Shared Utility Functions & Legal Constants
+│   ├── utils.ts                  # Client helpers, date formatting, and PII masking
+│   └── constants.ts              # Indian courts, new criminal codes & practice areas
+├── types/                        # Core TypeScript Interfaces & Data Models
+│   └── index.ts                  # Matter, Precedent, Notice, Profile & Query types
+├── convex/                       # Backend Cloud Functions & Real-time Services
+│   ├── schema.ts                 # Database schema with validation & indexes
+│   ├── auth.ts                   # Password & token authentication handlers
+│   ├── chat.ts                   # Grounded AI assistant conversation endpoints
+│   ├── drafting.ts               # Assisted legal pleading & petition generation
+│   ├── intake.ts                 # Case matter intake & client CRM actions
+│   ├── marketplace.ts            # Verified advocate directory queries & mutations
+│   └── updates.ts                # Real-time legal gazette & judgment updates
+├── public/                       # Static Assets & Curated Legal Imagery
+└── scripts/                      # Deployment and Environment Setup Scripts
+```
+
+---
+
+## 🚀 Quick Start & Deployment
+
+### Local Development
+1. Install dependencies:
+   ```bash
+   npm ci
+   ```
+2. Copy `.env.example` to `.env.local` and configure your Convex URL (`npx convex dev` sets this automatically).
+3. Start Next.js + Convex dev servers:
+   ```bash
+   npm run dev
+   ```
+4. Verify checks:
+   ```bash
+   npm run typecheck && npm run typecheck:convex && npm test && npm run build
+   ```
+
+### Production Deployment (Convex + Vercel)
+1. Deploy the Convex production backend:
+   ```bash
+   npx convex deploy
+   ```
+2. Set production secrets in Convex (never commit `.env.local`):
+   ```bash
+   npx convex env set --prod GROQ_API_KEY "<your-key>"
+   npx convex env set --prod ADMIN_ACCESS_KEY "<your-admin-passphrase>"
+   npx convex env set --prod ADMIN_EMAILS "admin@yourdomain.com"
+   ```
+3. Import this GitHub repository in **Vercel** (`vercel.json` is pre-configured) and add:
+   - `NEXT_PUBLIC_CONVEX_URL` (your production Convex `.convex.cloud` URL)
+   - `NEXT_PUBLIC_CONVEX_SITE_URL` (your production Convex `.convex.site` URL)
+
+---
+
+## 👥 Project Team
+
+- **Saloni Sharma** — *Project Lead & AI Engineer*
+- **Raman** — *Legal NLP & Grounding Lead*
+- **Rohit Kumar Rai** — *Full-Stack & Systems Architect*
+- **Priyanshu Yadav** — *Frontend Engineer & UI/UX*

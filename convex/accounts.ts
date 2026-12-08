@@ -1,6 +1,43 @@
+import { invalidateSessions, modifyAccountCredentials } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { currentUserId, requireUser } from "./model/access";
+import { internal } from "./_generated/api";
+import { Id } from "./_generated/dataModel";
+import {
+  action,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
+import {
+  audit,
+  createNotification,
+  currentUserId,
+  getUserProfile,
+  requireUser,
+} from "./model/access";
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function generateSecureToken(bytesLen = 24): string {
+  const bytes = new Uint8Array(bytesLen);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function generateSixDigitOtp(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
+}
 
 export const ensureProfile = mutation({
   args: {
@@ -8,33 +45,36 @@ export const ensureProfile = mutation({
   },
   handler: async (ctx, { accountType }) => {
     const userId = await requireUser(ctx);
-    const existing = await ctx.db
-      .query("userProfiles")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
+    const existing = await getUserProfile(ctx, userId);
 
     if (existing) {
       if (existing.accountType !== accountType) {
         throw new Error(
-          `This email is already registered as a ${existing.accountType}. Sign in using that account type.`,
+          `This email is already registered as a ${
+            existing.accountType === "advocate" ? "Lawyer / Advocate" : "Client / Citizen"
+          }. Sign in using that portal.`,
         );
       }
       return existing;
     }
 
+    const user = await ctx.db.get(userId);
     const profileId = await ctx.db.insert("userProfiles", {
       userId,
       accountType,
-      displayName: undefined,
-      phone: undefined,
+      displayName: user?.name ?? undefined,
+      email: user?.email ?? undefined,
+      phone: user?.phone ?? undefined,
       city: undefined,
+      emailVerified: false,
+      mobileVerified: false,
       onboardingComplete: false,
       createdAt: Date.now(),
     });
 
     if (accountType === "advocate") {
       const firmId = await ctx.db.insert("firms", {
-        name: "My Legal Practice",
+        name: user?.name ? `Chambers of ${user.name}` : "My Legal Practice",
         ownerUserId: userId,
         plan: "basic",
       });
@@ -45,16 +85,216 @@ export const ensureProfile = mutation({
   },
 });
 
+export const completeRegistration = mutation({
+  args: {
+    accountType: v.union(v.literal("citizen"), v.literal("advocate")),
+    displayName: v.string(),
+    phone: v.optional(v.string()),
+    city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    preferredLanguage: v.optional(v.string()),
+    legalTopic: v.optional(v.string()),
+    // Lawyer-specific fields
+    bciEnrolmentNo: v.optional(v.string()),
+    stateBarCouncil: v.optional(v.string()),
+    practiceAreas: v.optional(v.array(v.string())),
+    yearsOfExperience: v.optional(v.number()),
+    bio: v.optional(v.string()),
+    feeRange: v.optional(v.string()),
+    professionalTitle: v.optional(v.string()),
+    languages: v.optional(v.array(v.string())),
+    availability: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const user = await ctx.db.get(userId);
+    const existing = await getUserProfile(ctx, userId);
+
+    if (existing && existing.accountType !== args.accountType) {
+      throw new Error(
+        `This email is already registered as a ${
+          existing.accountType === "advocate" ? "Lawyer / Advocate" : "Client / Citizen"
+        }. Please sign in through the ${
+          existing.accountType === "advocate" ? "Lawyer" : "Client"
+        } login portal.`,
+      );
+    }
+
+    const cleanName = args.displayName.trim();
+    const cleanPhone = args.phone?.trim() || undefined;
+    const cleanCity = args.city?.trim() || undefined;
+    const cleanState = args.state?.trim() || undefined;
+
+    if (!cleanName) throw new Error("Full name is required.");
+
+    if (args.accountType === "advocate") {
+      if (!args.bciEnrolmentNo?.trim()) {
+        throw new Error("Bar Council Enrollment Number is required for lawyer accounts.");
+      }
+      if (!args.stateBarCouncil?.trim()) {
+        throw new Error("State Bar Council is required for lawyer accounts.");
+      }
+    }
+
+    await ctx.db.patch(userId, {
+      name: cleanName,
+      ...(cleanPhone ? { phone: cleanPhone } : {}),
+    });
+
+    let profileId: Id<"userProfiles">;
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        displayName: cleanName,
+        email: user?.email ?? existing.email,
+        phone: cleanPhone,
+        city: cleanCity,
+        state: cleanState,
+        preferredLanguage: args.preferredLanguage?.trim() || existing.preferredLanguage || "English",
+        legalTopic: args.legalTopic?.trim() || existing.legalTopic,
+        onboardingComplete: true,
+      });
+      profileId = existing._id;
+    } else {
+      profileId = await ctx.db.insert("userProfiles", {
+        userId,
+        accountType: args.accountType,
+        displayName: cleanName,
+        email: user?.email ?? undefined,
+        phone: cleanPhone,
+        city: cleanCity,
+        state: cleanState,
+        preferredLanguage: args.preferredLanguage?.trim() || "English",
+        legalTopic: args.legalTopic?.trim() || undefined,
+        emailVerified: false,
+        mobileVerified: false,
+        notificationPrefs: {
+          emailAlerts: true,
+          appointmentAlerts: true,
+          caseUpdates: true,
+        },
+        onboardingComplete: true,
+        createdAt: Date.now(),
+      });
+    }
+
+    if (args.accountType === "advocate") {
+      const existingMembership = await ctx.db
+        .query("memberships")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .first();
+
+      if (!existingMembership) {
+        const firmId = await ctx.db.insert("firms", {
+          name: `Chambers of ${cleanName}`,
+          ownerUserId: userId,
+          plan: "basic",
+        });
+        await ctx.db.insert("memberships", { userId, firmId, role: "firm_admin" });
+      }
+
+      const existingLawyer = await ctx.db
+        .query("lawyerProfiles")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+
+      const lawyerFields = {
+        userId,
+        displayName: cleanName,
+        professionalTitle: args.professionalTitle?.trim() || "Advocate",
+        bciEnrolmentNo: args.bciEnrolmentNo?.trim().toUpperCase(),
+        stateBarCouncil: args.stateBarCouncil?.trim(),
+        yearsOfExperience: args.yearsOfExperience ?? 0,
+        bio: args.bio?.trim() || undefined,
+        availability: args.availability?.trim() || "Mon–Sat, 10:00 AM – 6:00 PM",
+        phone: cleanPhone,
+        practiceAreas:
+          args.practiceAreas && args.practiceAreas.length > 0
+            ? args.practiceAreas
+            : ["General Legal Practice"],
+        languages:
+          args.languages && args.languages.length > 0 ? args.languages : ["English", "Hindi"],
+        city: cleanCity,
+        feeRange: args.feeRange?.trim() || "Discretionary / On Request",
+        listed: true,
+        // Verification is ALWAYS reviewed/approved externally — never self-verified.
+        verified: existingLawyer?.verified ?? false,
+        verificationStatus: existingLawyer?.verificationStatus ?? ("pending" as const),
+      };
+
+      if (existingLawyer) {
+        await ctx.db.patch(existingLawyer._id, lawyerFields);
+      } else {
+        await ctx.db.insert("lawyerProfiles", lawyerFields);
+      }
+
+      await createNotification(ctx, {
+        userId,
+        title: "Advocate Account Registered (Verification Pending)",
+        message:
+          "Your chambers workspace is active. Your Bar Council credentials are queued for verification before appearing in the verified public directory.",
+        type: "verification",
+        link: "/dashboard",
+      });
+    } else {
+      await createNotification(ctx, {
+        userId,
+        title: "Welcome to NyayaSetu",
+        message:
+          "Your client account is ready. Use the AI Legal Assistant, Document Summarizer, or Find a Verified Lawyer.",
+        type: "system",
+        link: "/user-dashboard",
+      });
+    }
+
+    await audit(ctx, "account.register", `userProfiles/${profileId}`, undefined, {
+      accountType: args.accountType,
+    });
+
+    return {
+      profileId,
+      accountType: args.accountType,
+    };
+  },
+});
+
+/** Verify after password sign-in that the user's accountType matches the portal they signed in from. */
+export const verifyPortalLogin = mutation({
+  args: {
+    expectedRole: v.union(v.literal("citizen"), v.literal("advocate")),
+  },
+  handler: async (ctx, { expectedRole }) => {
+    const userId = await requireUser(ctx);
+    const profile = await getUserProfile(ctx, userId);
+
+    if (!profile) {
+      throw new Error(
+        "No user profile found for this account. Please sign up first to choose your role.",
+      );
+    }
+
+    if (profile.accountType !== expectedRole) {
+      const registeredLabel =
+        profile.accountType === "advocate" ? "Lawyer / Advocate" : "Client / Citizen";
+      const targetLabel = expectedRole === "advocate" ? "Lawyer" : "Client";
+      throw new Error(
+        `Role mismatch: This email is registered as a ${registeredLabel}, not a ${targetLabel} account. Please switch to the ${registeredLabel} Login tab.`,
+      );
+    }
+
+    return {
+      accountType: profile.accountType,
+      redirectTo: profile.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
+    };
+  },
+});
+
 export const me = query({
   args: {},
   handler: async (ctx) => {
     const userId = await currentUserId(ctx);
     if (!userId) return null;
     const user = await ctx.db.get(userId);
-    const profile = await ctx.db
-      .query("userProfiles")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
+    const profile = await getUserProfile(ctx, userId);
     if (!profile) return null;
 
     const membership = await ctx.db
@@ -69,14 +309,27 @@ export const me = query({
 
     return {
       userId,
-      email: user?.email ?? null,
+      email: user?.email ?? profile.email ?? null,
       name: user?.name ?? profile.displayName ?? null,
       phone: user?.phone ?? profile.phone ?? null,
+      city: profile.city ?? null,
+      state: profile.state ?? null,
+      address: profile.address ?? null,
+      preferredLanguage: profile.preferredLanguage ?? "English",
+      legalTopic: profile.legalTopic ?? null,
+      emailVerified: profile.emailVerified ?? false,
+      mobileVerified: profile.mobileVerified ?? false,
+      notificationPrefs: profile.notificationPrefs ?? {
+        emailAlerts: true,
+        appointmentAlerts: true,
+        caseUpdates: true,
+      },
       accountType: profile.accountType,
       onboardingComplete: profile.onboardingComplete,
       firmId: membership?.firmId ?? null,
       role: membership?.role ?? null,
       lawyerProfileId: lawyerProfile?._id ?? null,
+      lawyerProfile: lawyerProfile ?? null,
     };
   },
 });
@@ -86,25 +339,225 @@ export const updateProfile = mutation({
     displayName: v.string(),
     phone: v.optional(v.string()),
     city: v.optional(v.string()),
+    state: v.optional(v.string()),
+    address: v.optional(v.string()),
+    preferredLanguage: v.optional(v.string()),
+    legalTopic: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
-    const profile = await ctx.db
-      .query("userProfiles")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
+    const profile = await getUserProfile(ctx, userId);
     if (!profile) throw new Error("Complete account setup before editing your profile.");
 
+    const cleanName = args.displayName.trim();
+    if (!cleanName) throw new Error("Full name cannot be empty.");
+
     await ctx.db.patch(profile._id, {
-      displayName: args.displayName.trim(),
+      displayName: cleanName,
       phone: args.phone?.trim() || undefined,
       city: args.city?.trim() || undefined,
+      state: args.state?.trim() || undefined,
+      address: args.address?.trim() || undefined,
+      preferredLanguage: args.preferredLanguage?.trim() || profile.preferredLanguage,
+      legalTopic: args.legalTopic?.trim() || profile.legalTopic,
       onboardingComplete: true,
     });
     await ctx.db.patch(userId, {
-      name: args.displayName.trim(),
+      name: cleanName,
       phone: args.phone?.trim() || undefined,
     });
     return profile._id;
+  },
+});
+
+export const updateNotificationPrefs = mutation({
+  args: {
+    emailAlerts: v.boolean(),
+    appointmentAlerts: v.boolean(),
+    caseUpdates: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const profile = await getUserProfile(ctx, userId);
+    if (!profile) throw new Error("Profile not found.");
+    await ctx.db.patch(profile._id, { notificationPrefs: args });
+    return { ok: true };
+  },
+});
+
+// ── Forgot Password / Reset Password (OTP-Ready Architecture) ────────────────
+
+export const findPasswordAccountByEmail = internalQuery({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    const account = await ctx.db
+      .query("authAccounts")
+      .withIndex("providerAndAccountId", (q) =>
+        q.eq("provider", "password").eq("providerAccountId", email),
+      )
+      .unique();
+    if (!account) return null;
+    const profile = await getUserProfile(ctx, account.userId);
+    return {
+      userId: account.userId,
+      accountType: profile?.accountType ?? "citizen",
+    };
+  },
+});
+
+export const storeResetToken = internalMutation({
+  args: {
+    userId: v.id("users"),
+    email: v.string(),
+    tokenHash: v.string(),
+    otpCodeHash: v.string(),
+    expiresAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    return ctx.db.insert("passwordResetTokens", {
+      userId: args.userId,
+      email: args.email,
+      tokenHash: args.tokenHash,
+      otpCodeHash: args.otpCodeHash,
+      channel: "token",
+      expiresAt: args.expiresAt,
+      createdAt: Date.now(),
+    });
+  },
+});
+
+export const verifyAndConsumeResetToken = internalMutation({
+  args: {
+    email: v.string(),
+    tokenHash: v.optional(v.string()),
+    otpCodeHash: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const candidates = await ctx.db
+      .query("passwordResetTokens")
+      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .order("desc")
+      .take(10);
+
+    const match = candidates.find((row) => {
+      if (row.usedAt !== undefined) return false;
+      if (row.expiresAt < now) return false;
+      if (args.tokenHash && row.tokenHash === args.tokenHash) return true;
+      if (args.otpCodeHash && row.otpCodeHash === args.otpCodeHash) return true;
+      return false;
+    });
+
+    if (!match) {
+      throw new Error("Invalid or expired password reset token/code. Please request a new reset.");
+    }
+
+    await ctx.db.patch(match._id, { usedAt: now });
+    await createNotification(ctx, {
+      userId: match.userId,
+      title: "Password Reset Completed",
+      message: "Your NyayaSetu account password was successfully updated and prior sessions invalidated.",
+      type: "system",
+    });
+
+    return { userId: match.userId };
+  },
+});
+
+export const requestPasswordReset = action({
+  args: {
+    email: v.string(),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    ok: boolean;
+    message: string;
+    resetToken?: string;
+    otpCode?: string;
+    expiresInMinutes: number;
+  }> => {
+    const email = args.email.trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      throw new Error("Please enter a valid registered email address.");
+    }
+
+    const found = await ctx.runQuery(internal.accounts.findPasswordAccountByEmail, {
+      email,
+    });
+
+    // Always respond cleanly without leaking account existence in production mode.
+    if (!found) {
+      return {
+        ok: true,
+        message:
+          "If an account exists for this email, a password reset link and verification code have been generated.",
+        expiresInMinutes: 15,
+      };
+    }
+
+    const rawToken = generateSecureToken(24);
+    const otpCode = generateSixDigitOtp();
+    const tokenHash = await sha256Hex(rawToken);
+    const otpCodeHash = await sha256Hex(otpCode);
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+
+    await ctx.runMutation(internal.accounts.storeResetToken, {
+      userId: found.userId,
+      email,
+      tokenHash,
+      otpCodeHash,
+      expiresAt,
+    });
+
+    // OTP-Ready Hook: When an external email/SMS provider is configured via env vars,
+    // dispatch `rawToken` / `otpCode` via that provider and omit them from the client payload.
+    const externalOtpConfigured = process.env.OTP_PROVIDER_ENABLED === "true";
+
+    return {
+      ok: true,
+      message: externalOtpConfigured
+        ? "Password reset instructions have been sent to your registered email."
+        : "Password reset token generated. Use the reset link or 6-digit code below (OTP service ready for production integration).",
+      ...(externalOtpConfigured ? {} : { resetToken: rawToken, otpCode }),
+      expiresInMinutes: 15,
+    };
+  },
+});
+
+export const resetPassword = action({
+  args: {
+    email: v.string(),
+    tokenOrCode: v.string(),
+    newPassword: v.string(),
+  },
+  handler: async (ctx, args): Promise<{ ok: boolean }> => {
+    const email = args.email.trim().toLowerCase();
+    const tokenOrCode = args.tokenOrCode.trim();
+    const newPassword = args.newPassword;
+
+    if (!email || !tokenOrCode) {
+      throw new Error("Email and reset token/code are required.");
+    }
+    if (newPassword.length < 8) {
+      throw new Error("New password must be at least 8 characters long.");
+    }
+
+    const hash = await sha256Hex(tokenOrCode);
+    const { userId } = await ctx.runMutation(internal.accounts.verifyAndConsumeResetToken, {
+      email,
+      tokenHash: hash,
+      otpCodeHash: hash,
+    });
+
+    await modifyAccountCredentials(ctx, {
+      provider: "password",
+      account: { id: email, secret: newPassword },
+    });
+
+    await invalidateSessions(ctx, { userId });
+
+    return { ok: true };
   },
 });

@@ -1,0 +1,444 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+import {
+  ShieldCheck,
+  KeyRound,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  XCircle,
+  Inbox,
+  Activity,
+  Users,
+  Search,
+} from "lucide-react";
+import { api } from "@/convex/_generated/api";
+import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import { useLanguage } from "@/components/LanguageProvider";
+
+type AdminTab = "lawyers" | "contacts" | "audit";
+
+export default function AdminVerificationPage() {
+  const { lang } = useLanguage();
+  const [adminKeyInput, setAdminKeyInput] = useState("");
+  const [activeKey, setActiveKey] = useState("");
+  const [emailMode, setEmailMode] = useState(false);
+  const [activeTab, setActiveTab] = useState<AdminTab>("lawyers");
+  const [lawyerFilter, setLawyerFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
+
+  const keyArg = activeKey ? { adminKey: activeKey } : emailMode ? {} : "skip";
+
+  const overview = useQuery(api.admin.getAdminOverview, keyArg as any);
+  const lawyers = useQuery(api.admin.listLawyersForReview, keyArg as any);
+  const contacts = useQuery(api.admin.listContactMessages, keyArg as any);
+
+  const reviewLawyer = useMutation(api.admin.reviewLawyerProfile);
+  const updateContactStatus = useMutation(api.admin.updateContactMessageStatus);
+
+  const unlocked = Boolean(activeKey || emailMode);
+
+  async function handleDecision(
+    lawyerProfileId: any,
+    decision: "approved" | "rejected" | "pending",
+  ) {
+    setActionError(null);
+    try {
+      await reviewLawyer({
+        ...(activeKey ? { adminKey: activeKey } : {}),
+        lawyerProfileId,
+        decision,
+      });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update verification status.");
+    }
+  }
+
+  async function handleContactDecision(
+    messageId: any,
+    status: "new" | "reviewed" | "resolved",
+  ) {
+    setActionError(null);
+    try {
+      await updateContactStatus({
+        ...(activeKey ? { adminKey: activeKey } : {}),
+        messageId,
+        status,
+        adminNotes: noteInputs[messageId],
+      });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update inquiry.");
+    }
+  }
+
+  const filteredLawyers = (lawyers ?? []).filter((lp: any) => {
+    const status = lp.verificationStatus ?? (lp.verified ? "approved" : "pending");
+    if (lawyerFilter !== "all" && status !== lawyerFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (lp.displayName || "").toLowerCase().includes(q) ||
+      (lp.bciEnrolmentNo || "").toLowerCase().includes(q) ||
+      (lp.city || "").toLowerCase().includes(q) ||
+      (lp.email || "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+      <Nav />
+
+      <main className="page-container flex-1 py-10 max-w-6xl space-y-6">
+        <div className="rounded-3xl bg-[#081a33] p-6 sm:p-8 text-white shadow-xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
+            <ShieldCheck size={14} />
+            <span>{lang === "HI" ? "बार काउंसिल सत्यापन और एडमिन कंसोल" : "Bar Council Verification & Admin Console"}</span>
+          </div>
+          <h1 className="mt-3 text-2xl sm:text-3xl font-black">
+            {lang === "HI" ? "वकील सत्यापन और सहायता प्रबंधन" : "Lawyer Verification & Operations Console"}
+          </h1>
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-300">
+            {lang === "HI"
+              ? "बार काउंसिल नामांकन संख्या सत्यापित करें, संपर्क संदेश देखें और ऑडिट लॉग ट्रैक करें।"
+              : "Review State Bar Council enrolment numbers, manage contact inquiries, and monitor audit activity."}
+          </p>
+        </div>
+
+        {!unlocked ? (
+          <div className="kanoon-card max-w-md mx-auto space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setActiveKey(adminKeyInput.trim());
+              }}
+              className="space-y-4"
+            >
+              <div className="flex items-center gap-2 text-sm font-black text-[#081a33]">
+                <KeyRound size={18} className="text-blue-600" />
+                <span>{lang === "HI" ? "एडमिन सत्यापन कुंजी दर्ज करें" : "Enter Admin Verification Key"}</span>
+              </div>
+              <p className="text-xs text-slate-500">
+                Validated server-side against <code>ADMIN_ACCESS_KEY</code> (or signed-in email in <code>ADMIN_EMAILS</code>).
+              </p>
+              <input
+                type="password"
+                required
+                className="input text-xs sm:text-sm"
+                placeholder="Enter ADMIN_ACCESS_KEY"
+                value={adminKeyInput}
+                onChange={(e) => setAdminKeyInput(e.target.value)}
+              />
+              <button type="submit" className="btn-primary w-full py-2.5 text-xs font-bold">
+                {lang === "HI" ? "एडमिन कंसोल खोलें" : "Unlock Admin Console"}
+              </button>
+            </form>
+            <div className="border-t border-slate-100 pt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setEmailMode(true)}
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                {lang === "HI"
+                  ? "या अधिकृत एडमिन ईमेल से जारी रखें →"
+                  : "Or sign in via allowlisted Admin Email →"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Overview Metrics */}
+            {overview && (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="kanoon-card">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">
+                    {lang === "HI" ? "सत्यापन लंबित" : "Pending Lawyers"}
+                  </p>
+                  <p className="mt-1 text-2xl font-black text-amber-600">{overview.lawyersPending}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {overview.lawyersApproved} approved · {overview.lawyersRejected} rejected
+                  </p>
+                </div>
+                <div className="kanoon-card">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">
+                    {lang === "HI" ? "कुल क्लाइंट" : "Registered Clients"}
+                  </p>
+                  <p className="mt-1 text-2xl font-black text-[#081a33]">{overview.clientsTotal}</p>
+                  <p className="text-[11px] text-slate-500">{overview.lawyersTotal} advocates total</p>
+                </div>
+                <div className="kanoon-card">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">
+                    {lang === "HI" ? "नए संपर्क संदेश" : "New Inquiries"}
+                  </p>
+                  <p className="mt-1 text-2xl font-black text-blue-600">{overview.contactsNew}</p>
+                  <p className="text-[11px] text-slate-500">{overview.contactsTotal} total messages</p>
+                </div>
+                <div className="kanoon-card">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">
+                    {lang === "HI" ? "कुल परामर्श बुकिंग" : "Consultations"}
+                  </p>
+                  <p className="mt-1 text-2xl font-black text-emerald-700">{overview.bookingsTotal}</p>
+                  <p className="text-[11px] text-slate-500">Role-scoped bookings</p>
+                </div>
+              </div>
+            )}
+
+            {/* Tabs + Lock */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("lawyers")}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    activeTab === "lawyers"
+                      ? "bg-[#081a33] text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Users size={14} />
+                  <span>{lang === "HI" ? "वकील सत्यापन" : "Verification Queue"} ({lawyers?.length ?? 0})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("contacts")}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    activeTab === "contacts"
+                      ? "bg-[#081a33] text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Inbox size={14} />
+                  <span>{lang === "HI" ? "संपर्क इनबॉक्स" : "Contact Inbox"} ({contacts?.length ?? 0})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("audit")}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    activeTab === "audit"
+                      ? "bg-[#081a33] text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Activity size={14} />
+                  <span>{lang === "HI" ? "ऑडिट लॉग्स" : "Audit Logs"}</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveKey("");
+                  setEmailMode(false);
+                  setAdminKeyInput("");
+                }}
+                className="btn-outline text-xs py-1.5 px-3"
+              >
+                {lang === "HI" ? "कंसोल लॉक करें" : "Lock Console"}
+              </button>
+            </div>
+
+            {actionError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-center gap-2">
+                <AlertCircle size={16} />
+                <span>{actionError}</span>
+              </div>
+            )}
+
+            {/* Tab 1: Lawyer Verification Queue */}
+            {activeTab === "lawyers" && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                  <div className="relative flex-1 max-w-md">
+                    <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      className="input !pl-9 text-xs"
+                      placeholder="Search by advocate name, BCI No., city, or email..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["all", "pending", "approved", "rejected"] as const).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setLawyerFilter(status)}
+                        className={`rounded-lg px-3 py-1.5 text-[11px] font-bold capitalize transition ${
+                          lawyerFilter === status
+                            ? "bg-blue-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {status}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {filteredLawyers.map((lp: any) => (
+                    <div key={lp._id} className="kanoon-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-black text-[#081a33]">{lp.displayName}</h3>
+                          {lp.verified ? (
+                            <span className="badge-success text-[10px]">
+                              <CheckCircle2 size={11} className="mr-1" /> Approved / Verified
+                            </span>
+                          ) : lp.verificationStatus === "rejected" ? (
+                            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700 inline-flex items-center gap-1">
+                              <XCircle size={11} /> Rejected
+                            </span>
+                          ) : (
+                            <span className="badge-gold text-[10px]">
+                              <Clock size={11} className="mr-1" /> Pending Review
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          BCI: <strong>{lp.bciEnrolmentNo || "—"}</strong> ·{" "}
+                          {lp.stateBarCouncil || "State Bar N/A"} · {lp.yearsOfExperience ?? 0} yrs exp ·{" "}
+                          {lp.city || "City N/A"}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {lp.email} {lp.phone ? `· ${lp.phone}` : ""}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleDecision(lp._id, "approved")}
+                          className="btn-primary text-xs py-2 px-3.5"
+                        >
+                          Approve & Verify
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDecision(lp._id, "pending")}
+                          className="btn-outline text-xs py-2 px-3"
+                        >
+                          Pending
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDecision(lp._id, "rejected")}
+                          className="btn-outline text-xs py-2 px-3.5 text-red-600"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredLawyers.length === 0 && (
+                    <div className="kanoon-card py-10 text-center text-xs text-slate-500">
+                      No matching lawyer profiles found.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tab 2: Contact Inquiries Inbox */}
+            {activeTab === "contacts" && (
+              <div className="space-y-3">
+                {(contacts ?? []).length === 0 ? (
+                  <div className="kanoon-card py-10 text-center text-xs text-slate-500">
+                    No contact form inquiries received yet.
+                  </div>
+                ) : (
+                  (contacts ?? []).map((msg: any) => {
+                    const st = msg.status ?? "new";
+                    return (
+                      <div key={msg._id} className="kanoon-card space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-sm font-black text-[#081a33]">{msg.subject}</h3>
+                              <span className="badge text-[10px] uppercase">{msg.userType}</span>
+                              <span
+                                className={`text-[10px] font-bold uppercase ${
+                                  st === "resolved"
+                                    ? "badge-success"
+                                    : st === "reviewed"
+                                      ? "badge"
+                                      : "badge-gold"
+                                }`}
+                              >
+                                {st}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {msg.name} · {msg.email} {msg.phone ? `· ${msg.phone}` : ""} ·{" "}
+                              {new Date(msg.createdAt).toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 border border-slate-100">
+                          {msg.message}
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            className="input text-xs flex-1"
+                            placeholder="Internal admin resolution note..."
+                            value={noteInputs[msg._id] ?? msg.adminNotes ?? ""}
+                            onChange={(e) =>
+                              setNoteInputs({ ...noteInputs, [msg._id]: e.target.value })
+                            }
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleContactDecision(msg._id, "reviewed")}
+                            className="btn-outline text-xs py-2 px-3"
+                          >
+                            Mark Reviewed
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleContactDecision(msg._id, "resolved")}
+                            className="btn-primary text-xs py-2 px-3"
+                          >
+                            Mark Resolved
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* Tab 3: Audit Logs */}
+            {activeTab === "audit" && (
+              <div className="kanoon-card space-y-3">
+                <h2 className="text-sm font-black text-[#081a33]">Recent Platform Audit Events</h2>
+                <div className="divide-y divide-slate-100">
+                  {(overview?.recentAudits ?? []).map((log: any) => (
+                    <div key={log._id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                      <div>
+                        <span className="font-bold text-[#081a33]">{log.action}</span>{" "}
+                        <span className="text-slate-500">on {log.resource}</span>
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(log._creationTime).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  ))}
+                  {(overview?.recentAudits ?? []).length === 0 && (
+                    <p className="py-6 text-center text-xs text-slate-500">No audit events recorded yet.</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

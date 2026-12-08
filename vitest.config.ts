@@ -5,6 +5,6 @@ export default defineConfig({
   test: {
     environment: "edge-runtime",
     server: { deps: { inline: ["convex-test"] } },
-    include: ["convex/**/*.test.ts", "convex/**/*.spec.ts"],
+    include: ["convex/**/*.test.ts", "convex/**/*.spec.ts", "lib/**/*.test.ts"],
   },
 });

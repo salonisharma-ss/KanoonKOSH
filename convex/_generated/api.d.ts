@@ -8,10 +8,15 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
+import type * as admin from "../admin.js";
 import type * as advocates from "../advocates.js";
 import type * as auth from "../auth.js";
+import type * as bookingMessages from "../bookingMessages.js";
 import type * as chat from "../chat.js";
 import type * as citizen from "../citizen.js";
+import type * as citizenCases from "../citizenCases.js";
+import type * as contact from "../contact.js";
 import type * as crm from "../crm.js";
 import type * as crons from "../crons.js";
 import type * as drafting from "../drafting.js";
@@ -20,6 +25,7 @@ import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as ingestBulk from "../ingestBulk.js";
 import type * as intake from "../intake.js";
+import type * as lawyerAssistant from "../lawyerAssistant.js";
 import type * as lib_chunk from "../lib/chunk.js";
 import type * as lib_citation from "../lib/citation.js";
 import type * as lib_clean from "../lib/clean.js";
@@ -29,13 +35,16 @@ import type * as lib_embeddings from "../lib/embeddings.js";
 import type * as lib_hash from "../lib/hash.js";
 import type * as lib_llm from "../lib/llm.js";
 import type * as lib_pii from "../lib/pii.js";
+import type * as lib_sanitizeReply from "../lib/sanitizeReply.js";
 import type * as lib_taxonomy from "../lib/taxonomy.js";
 import type * as lib_text from "../lib/text.js";
 import type * as marketplace from "../marketplace.js";
 import type * as model_access from "../model/access.js";
 import type * as model_corpus from "../model/corpus.js";
+import type * as notifications from "../notifications.js";
 import type * as research from "../research.js";
 import type * as seed from "../seed.js";
+import type * as summarizer from "../summarizer.js";
 import type * as updates from "../updates.js";
 import type * as verify from "../verify.js";
 
@@ -46,10 +55,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
+  admin: typeof admin;
   advocates: typeof advocates;
   auth: typeof auth;
+  bookingMessages: typeof bookingMessages;
   chat: typeof chat;
   citizen: typeof citizen;
+  citizenCases: typeof citizenCases;
+  contact: typeof contact;
   crm: typeof crm;
   crons: typeof crons;
   drafting: typeof drafting;
@@ -58,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   ingest: typeof ingest;
   ingestBulk: typeof ingestBulk;
   intake: typeof intake;
+  lawyerAssistant: typeof lawyerAssistant;
   "lib/chunk": typeof lib_chunk;
   "lib/citation": typeof lib_citation;
   "lib/clean": typeof lib_clean;
@@ -67,13 +82,16 @@ declare const fullApi: ApiFromModules<{
   "lib/hash": typeof lib_hash;
   "lib/llm": typeof lib_llm;
   "lib/pii": typeof lib_pii;
+  "lib/sanitizeReply": typeof lib_sanitizeReply;
   "lib/taxonomy": typeof lib_taxonomy;
   "lib/text": typeof lib_text;
   marketplace: typeof marketplace;
   "model/access": typeof model_access;
   "model/corpus": typeof model_corpus;
+  notifications: typeof notifications;
   research: typeof research;
   seed: typeof seed;
+  summarizer: typeof summarizer;
   updates: typeof updates;
   verify: typeof verify;
 }>;

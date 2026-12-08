@@ -1,49 +1,323 @@
-// Intelligent citizen chatbot (§1, §8, §10).
-// - Classifies the user's problem into a legal domain (our taxonomy) using the LLM.
-// - Detects whether it still needs the user's location before suggesting advocates.
-// - Returns a plain-language answer + a one-line matter summary.
-// - Persists the session as a lead-intelligence signal (domain + location + summary), with an
-//   explicit consent flag before anything is shared with advocates.
+// Intelligent multi-turn Indian Legal Chatbot (§1, §8, §10).
+// - Uses true multi-turn chat history (`completeChat`) like ChatGPT, tailored specifically to Indian law.
+// - Supports bilingual replies (EN / HI), attached legal document context, and smart follow-up chips.
+// - Classifies domain + extracts city metadata via a hidden ---META--- block (with deterministic fallback).
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { action, internalMutation, query } from "./_generated/server";
-import { complete } from "./lib/llm";
+import { ChatTurn, completeChat } from "./lib/llm";
 import { redactPii } from "./lib/pii";
-import { requireUser } from "./model/access";
+import { normalizeChatReply } from "./lib/sanitizeReply";
+import { currentUserId, getUserProfile, requireUser } from "./model/access";
 
 const CATEGORIES = [
-  { key: "motor_vehicle", label: "Motor Vehicle (accidents, insurance claims, vehicle loans)" },
-  { key: "consumer", label: "Consumer Dispute (defective goods/services, refunds)" },
-  { key: "property", label: "Property / Tenancy (rent, eviction, title)" },
+  { key: "motor_vehicle", label: "Motor Vehicle (accidents, MACT compensation, insurance claims)" },
+  { key: "consumer", label: "Consumer Dispute (defective goods/services, e-commerce refunds)" },
+  { key: "property", label: "Property / Tenancy (rent, security deposit, eviction, title)" },
+  { key: "criminal_bns", label: "Criminal Law & Police / Bail (BNS 2023, BNSS 2023, FIR, arrest)" },
+  { key: "cheque_bounce", label: "Cheque Bounce & Debt Recovery (Section 138 NI Act)" },
+  { key: "family", label: "Family & Matrimonial (maintenance, divorce, domestic violence)" },
+  { key: "cyber", label: "Cyber Fraud & Digital Data (IT Act 2000, online banking fraud, DPDP)" },
+  { key: "labour", label: "Employment & Workplace (unpaid salary, termination, POSH Act)" },
+  { key: "constitutional_rti", label: "Rights & RTI (Fundamental Rights, RTI Act 2005, writs)" },
   { key: "other", label: "Other / general" },
 ];
 
-const SYS = `You are NyayaSetu's citizen legal-information assistant for Indian law. You give general
-INFORMATION, not legal advice. Be warm, plain-language, and concise.
+function buildSystemPrompt(language: "EN" | "HI"): string {
+  const langRule =
+    language === "HI"
+      ? "LANGUAGE REQUIREMENT: Reply in clear, natural Hindi (Devanagari script) using simple everyday words, keeping exact Indian Act/Section names (e.g., Section 106 TPA, BNS 2023, Section 138 NI Act) in English/brackets for clarity. Also write the `followUps` suggestions in simple Hindi."
+      : "LANGUAGE REQUIREMENT: Reply in clear, plain English tailored for Indian users. Write `followUps` in concise English.";
 
-Classify the user's issue into ONE category from this list (use the key):
-${CATEGORIES.map((c) => `- ${c.key}: ${c.label}`).join("\n")}
+  return `You are NyayaSetu AI, an intelligent, conversational Indian Legal Assistant built specifically for Indian law (similar to ChatGPT, but specialized in Indian statutes and legal procedures). You provide general legal INFORMATION (not formal legal advice).
 
-Return STRICT JSON ONLY (no markdown, no prose outside JSON) with this shape:
-{
-  "answer": "2-5 sentence plain-language explanation of their situation, relevant law/act, and the next practical step",
-  "category": "one of the keys above",
-  "subcategory": "short label e.g. 'accident claim + loan dispute' or empty",
-  "act": "the main Indian act/law that applies, e.g. 'Motor Vehicles Act, 1988' or empty",
-  "needsLocation": true if you do NOT yet know the user's city and should ask for it to suggest a nearby advocate,
-  "location": "the user's city if they mentioned it, else empty",
-  "summary": "one short line summarizing the user's problem"
-}`;
+${langRule}
 
-function parseJson(text: string): any {
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try {
-    return JSON.parse(m[0]);
-  } catch {
-    return null;
+CRITICAL CONVERSATION RULES:
+1. Respond directly and naturally to the USER'S LATEST MESSAGE in context of the conversation (and any attached document context, if provided).
+2. NEVER repeat or copy-paste your previous reply! If the user asks a follow-up (like "What should I do now?", "How do I send a notice?", "What documents do I need?", "Explain in Hindi/simpler words"), give NEW, concrete, step-by-step details addressing that exact follow-up.
+3. If the user only says a greeting or small talk (e.g. "hi", "hello", "thanks", "ok"), reply warmly and briefly, ask how you can help next, and do NOT re-dump a long legal summary they already read.
+4. Keep your tone warm, clear, practical, and easy to read — write like normal ChatGPT conversational prose:
+   - Use natural paragraphs with simple bullet points or numbered steps where helpful.
+   - NEVER use HTML tags (<br>, <table>, <tr>, <td>, <ul>, <li>, <b>, etc.) and NEVER use Markdown tables or pipe-separated rows/columns (| col | col | or |---|). Keep the layout clean, normal text without grids or tables.
+   - Cite ONLY exact Indian Acts, Sections, and Rules you are 100% certain of (for example: BNS 2023, BNSS 2023, BSA 2023, Transfer of Property Act 1882 Sec 106, State Rent Control Acts, Consumer Protection Act 2019 Sec 35, Motor Vehicles Act 1988 Sec 166, NI Act 1881 Sec 138, IT Act 2000, DPDP Act 2023, RTI Act 2005, CPC Order XXXVII for summary recovery suits). Never guess a section number, RBI circular year, or case citation.
+   - Note that under Indian Consumer Protection law, purely private landlord-tenant rent/deposit disputes are normally filed in Civil Court or before the Rent Authority rather than Consumer Commissions unless a real-estate/housing service deficiency by a builder/agency is involved.
+   - Provide actionable next steps, timelines, and evidence/document checklists when explaining a legal problem.
+   - If helpful details are missing (e.g., city, written agreement, notice date), ask 1-2 concise clarifying questions at the end.
+5. Stay strictly on Indian law and general legal information. Never invent fake case citations or guarantee court outcomes.
+
+MANDATORY HIDDEN METADATA FOOTER:
+At the very end of every reply, on a new line, output EXACTLY this delimiter and one line of strict JSON (the UI strips this before showing your message to the user):
+---META---
+{"category":"one of: motor_vehicle, consumer, property, criminal_bns, cheque_bounce, family, cyber, labour, constitutional_rti, other","subcategory":"short topic label or empty","act":"primary Indian act or empty","location":"user city if mentioned in conversation else empty","needsLocation":true,"summary":"one concise 6-12 word summary of the user's legal issue","followUps":["short follow-up question 1","short follow-up question 2","short follow-up question 3"]}`;
+}
+
+function parseMetaBlock(rawText: string): { answer: string; meta: any } {
+  const marker = "---META---";
+  const idx = rawText.lastIndexOf(marker);
+  if (idx === -1) {
+    return { answer: rawText.trim(), meta: null };
   }
+  const answer = rawText.slice(0, idx).trim();
+  const after = rawText.slice(idx + marker.length).trim();
+  const jsonMatch = after.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    return { answer, meta: null };
+  }
+  try {
+    return { answer, meta: JSON.parse(jsonMatch[0]) };
+  } catch {
+    return { answer, meta: null };
+  }
+}
+
+const KNOWN_CITIES = [
+  "delhi",
+  "new delhi",
+  "mumbai",
+  "bengaluru",
+  "bangalore",
+  "chennai",
+  "kolkata",
+  "hyderabad",
+  "pune",
+  "ahmedabad",
+  "jaipur",
+  "lucknow",
+  "chandigarh",
+  "noida",
+  "gurgaon",
+  "gurugram",
+  "patna",
+  "bhopal",
+  "indore",
+  "kochi",
+  "surat",
+];
+
+function extractCity(text: string): string {
+  const lower = text.toLowerCase();
+  for (const c of KNOWN_CITIES) {
+    if (lower.includes(c)) {
+      return c
+        .split(" ")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+    }
+  }
+  return "";
+}
+
+function defaultFollowUps(category: string, language: "EN" | "HI"): string[] {
+  if (language === "HI") {
+    switch (category) {
+      case "property":
+        return [
+          "15 दिन का कानूनी नोटिस कैसे भेजें?",
+          "इसके लिए कौन-कौन से दस्तावेज़ जरूरी हैं?",
+          "सिविल कोर्ट या रेंट अथॉरिटी में केस की प्रक्रिया क्या है?",
+        ];
+      case "consumer":
+        return [
+          "E-Daakhil पोर्टल पर शिकायत कैसे दर्ज करें?",
+          "कंपनी को कानूनी नोटिस का फॉर्मेट बताएं",
+          "उपभोक्ता आयोग में कितनी फीस लगती है?",
+        ];
+      case "criminal_bns":
+        return [
+          "Zero FIR और BNSS 2023 के तहत मेरे अधिकार क्या हैं?",
+          "अगर पुलिस FIR न लिखे तो क्या करें?",
+          "अग्रिम जमानत (Anticipatory Bail) की प्रक्रिया बताएं",
+        ];
+      default:
+        return [
+          "इसके लिए कौन से दस्तावेज़ इकट्ठा करने होंगे?",
+          "कानूनी नोटिस का ड्राफ्ट कैसे तैयार करें?",
+          "आगे के कदम विस्तार से बताएं",
+        ];
+    }
+  }
+
+  switch (category) {
+    case "property":
+      return [
+        "Draft a 15-day formal demand notice",
+        "What documents do I need as proof?",
+        "How to file a recovery suit in Civil Court?",
+      ];
+    case "consumer":
+      return [
+        "How do I file on E-Daakhil online?",
+        "Draft a consumer demand notice",
+        "What compensation can I claim?",
+      ];
+    case "motor_vehicle":
+      return [
+        "List documents required for MACT claim",
+        "How is compensation calculated under Section 166?",
+        "What if the insurer delays my claim?",
+      ];
+    case "cheque_bounce":
+      return [
+        "Draft a Section 138 demand notice",
+        "Explain the 30-day and 15-day deadlines",
+        "Which court has jurisdiction to file?",
+      ];
+    case "criminal_bns":
+      return [
+        "What if police refuse to register my FIR?",
+        "Explain arrest safeguards under Section 35 BNSS",
+        "How does anticipatory bail work?",
+      ];
+    default:
+      return [
+        "What documents should I collect?",
+        "What should I do next step-by-step?",
+        "Should I send a legal notice first?",
+      ];
+  }
+}
+
+function offlineLegalFallback(message: string, convo: string, language: "EN" | "HI") {
+  const trimmedMsg = message.trim();
+  const fullText = `${convo}\n${trimmedMsg}`.toLowerCase();
+  const detectedCity = extractCity(fullText);
+
+  if (/^(hi|hello|hey|namaste|hii+|ok|okay|thanks|thank you)[!.?\s]*$/i.test(trimmedMsg)) {
+    return {
+      category: "other",
+      subcategory: "",
+      act: "",
+      answer:
+        language === "HI"
+          ? "नमस्ते! मैं भारतीय कानून से जुड़े आपके सवालों में मदद करने के लिए तैयार हूँ। कृपया अपनी कानूनी समस्या या अगला सवाल बताएं।"
+          : "Namaste! How can I assist you further with Indian law? You can ask a follow-up question, request notice drafting tips, or share a new legal issue.",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: "General greeting / follow-up",
+      followUps: defaultFollowUps("other", language),
+    };
+  }
+
+  if (/accident|mact|vehicle|car|bike|truck|insurance|third.?party|motor/i.test(fullText)) {
+    return {
+      category: "motor_vehicle",
+      subcategory: "MACT accident / insurance claim",
+      act: "Motor Vehicles Act, 1988 (Section 166)",
+      answer:
+        language === "HI"
+          ? "**मोटर दुर्घटना और MACT मुआवज़ा (Motor Vehicles Act, 1988)**\n\n- **धारा 166 के तहत दावा:** घायल व्यक्ति या परिजन MACT ट्रिब्यूनल में मुआवज़े का दावा दायर कर सकते हैं।\n- **जरूरी दस्तावेज़:** पुलिस FIR/GD एंट्री, MLC और अस्पताल के बिल, वाहन RC, बीमा पॉलिसी और आय का प्रमाण संभालकर रखें।"
+          : "**Motor Accident & MACT Claim Guidance (Motor Vehicles Act, 1988)**\n\n" +
+            "- **Where to file:** File a claim petition under **Section 166** before the Motor Accidents Claims Tribunal (MACT).\n" +
+            "- **Key documents:** Police FIR / GD entry, MLC & hospital bills, vehicle RC, driving licence, insurance policy, and income proof.",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: trimmedMsg.slice(0, 120),
+      followUps: defaultFollowUps("motor_vehicle", language),
+    };
+  }
+
+  if (/consumer|defect|refund|warranty|amazon|flipkart|service|deficiency|damaged/i.test(fullText)) {
+    return {
+      category: "consumer",
+      subcategory: "defective goods / deficiency in service",
+      act: "Consumer Protection Act, 2019 (Section 35)",
+      answer:
+        language === "HI"
+          ? "**उपभोक्ता अधिकार (Consumer Protection Act, 2019)**\n\n- **धारा 35:** खराब उत्पाद या सेवा में कमी पर आप रिफंड, रिप्लेसमेंट और हर्जाने की मांग कर सकते हैं।\n- **अगला कदम:** विक्रेता को 7–15 दिन का लिखित नोटिस भेजें और समाधान न होने पर **edaakhil.nic.in** पर शिकायत दर्ज करें।"
+          : "**Consumer Rights & Remedy (Consumer Protection Act, 2019)**\n\n" +
+            "- **Applicable law:** Defective goods or deficiency in service entitle you to replacement, full refund, and compensation under **Section 35**.\n" +
+            "- **Next step:** Send a written 7–15 day demand notice with your invoice, then file online at **edaakhil.nic.in** if unresolved.",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: trimmedMsg.slice(0, 120),
+      followUps: defaultFollowUps("consumer", language),
+    };
+  }
+
+  if (/landlord|tenant|rent|deposit|evict|lease|flat|house|property|106/i.test(fullText)) {
+    return {
+      category: "property",
+      subcategory: "tenancy & security deposit dispute",
+      act: "Transfer of Property Act, 1882 & Rent Control Laws",
+      answer:
+        language === "HI"
+          ? "**किराया और सिक्योरिटी डिपॉजिट विवाद (भारतीय कानून)**\n\n- **सबूत सुरक्षित रखें:** रेंट एग्रीमेंट, बैंक/UPI ट्रांसफर रसीद और घर खाली करने की फोटो/चैट सुरक्षित रखें।\n- **कानूनी नोटिस:** मकान मालिक को स्पीड पोस्ट (AD) द्वारा **15 दिन का औपचारिक डिमांड नोटिस** भेजें।\n- **आगे की कार्रवाई:** भुगतान न होने पर सिविल कोर्ट में मनी रिकवरी सूट (Order XXXVII CPC) या रेंट अथॉरिटी में आवेदन करें।"
+          : "**Tenancy & Security Deposit Recovery (Indian Law)**\n\n" +
+            "- **Step 1 (Evidence):** Collect your rent agreement, UPI/bank deposit receipts, key-handover proof, and exit photos.\n" +
+            "- **Step 2 (Legal Notice):** Send a written **15-day formal demand notice** via Speed Post / Registered Post AD + email.\n" +
+            "- **Step 3 (Legal Action):** If unpaid, file a civil recovery suit (including summary suit under **Order XXXVII CPC**) or approach the Rent Authority.",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: trimmedMsg.slice(0, 120),
+      followUps: defaultFollowUps("property", language),
+    };
+  }
+
+  if (/cheque|bounce|138|dishonour|ni act|payment default/i.test(fullText)) {
+    return {
+      category: "cheque_bounce",
+      subcategory: "cheque dishonour statutory notice",
+      act: "Negotiable Instruments Act, 1881 (Section 138)",
+      answer:
+        "**Cheque Bounce Procedure (Section 138 NI Act, 1881)**\n\n" +
+        "- **30-day rule:** Send a written statutory demand notice within **30 days** of receiving the bank's cheque return memo.\n" +
+        "- **15-day cure period:** The drawer gets **15 days** from receipt of notice to pay the cheque amount.\n" +
+        "- **30-day filing:** If unpaid after 15 days, file a criminal complaint before the Magistrate court where the payee's bank branch is situated (Section 142(2) NI Act).",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: trimmedMsg.slice(0, 120),
+      followUps: defaultFollowUps("cheque_bounce", language),
+    };
+  }
+
+  if (/fir|police|bail|arrest|bns|bnss|ipc|crpc|criminal|theft|assault|harass/i.test(fullText)) {
+    return {
+      category: "criminal_bns",
+      subcategory: "FIR & bail procedure",
+      act: "Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023 & BNS, 2023",
+      answer:
+        "**FIR & Criminal Procedure Rights (BNSS 2023)**\n\n" +
+        "- **Zero FIR (Section 173 BNSS):** Police must register an FIR for cognizable offences regardless of jurisdiction.\n" +
+        "- **Arrest Safeguards (Section 35 BNSS):** For offences punishable up to 7 years, police must generally serve a notice of appearance before arrest (*Arnesh Kumar* guidelines).",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: trimmedMsg.slice(0, 120),
+      followUps: defaultFollowUps("criminal_bns", language),
+    };
+  }
+
+  if (/cyber|scam|upi|bank fraud|phishing|otp|hack|online fraud/i.test(fullText)) {
+    return {
+      category: "cyber",
+      subcategory: "online financial fraud",
+      act: "Information Technology Act, 2000 & DPDP Act, 2023",
+      answer:
+        "**Immediate Steps for Online / UPI Fraud (India)**\n\n" +
+        "1. **Call 1930 immediately** (National Cyber Crime Helpline) and file at **cybercrime.gov.in**.\n" +
+        "2. **Notify your bank in writing** within 24–72 hours with UTR numbers and screenshots.",
+      location: detectedCity,
+      needsLocation: !detectedCity,
+      summary: trimmedMsg.slice(0, 120),
+      followUps: defaultFollowUps("cyber", language),
+    };
+  }
+
+  return {
+    category: "other",
+    subcategory: "general legal inquiry",
+    act: "Indian Statutory Framework",
+    answer:
+      language === "HI"
+        ? "मैं भारतीय कानून से जुड़े आपके सवालों में मदद करने के लिए तैयार हूँ। कृपया अपनी समस्या का विवरण और शहर बताएं ताकि मैं सही कानून और अगले कदम समझा सकूँ।"
+        : "I am ready to help with Indian legal information. Please share a bit more detail — such as what happened, any notices or agreements involved, and your city — and I will walk you through the relevant Indian laws and next steps.",
+    location: detectedCity,
+    needsLocation: !detectedCity,
+    summary: trimmedMsg.slice(0, 120),
+    followUps: defaultFollowUps("other", language),
+  };
 }
 
 export const saveSession = internalMutation({
@@ -61,6 +335,7 @@ export const saveSession = internalMutation({
       const existing = await ctx.db.get(args.sessionId);
       if (existing) {
         await ctx.db.patch(args.sessionId, {
+          ...(args.userId && !existing.userId ? { userId: args.userId } : {}),
           messages: args.messages,
           category: args.category,
           subcategory: args.subcategory,
@@ -88,6 +363,8 @@ export const respond = action({
     sessionId: v.optional(v.id("chatSessions")),
     history: v.array(v.object({ role: v.string(), content: v.string() })),
     message: v.string(),
+    language: v.optional(v.union(v.literal("EN"), v.literal("HI"))),
+    documentContext: v.optional(v.string()),
   },
   handler: async (
     ctx,
@@ -100,32 +377,85 @@ export const respond = action({
     needsLocation: boolean;
     location: string;
     summary: string;
+    followUps: string[];
     sessionId: Id<"chatSessions">;
     modelUsed: string;
   }> => {
+    const authUserId = await getAuthUserId(ctx);
+    const language: "EN" | "HI" = args.language ?? "EN";
     // §9.2: redact PII before the (free-tier-capable) LLM call.
     const safeMessage = redactPii(args.message).text;
-    const convo = [...args.history, { role: "user", content: safeMessage }]
-      .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
-      .join("\n");
+    const safeDocContext = args.documentContext?.trim()
+      ? redactPii(args.documentContext.trim()).text.slice(0, 8000)
+      : "";
 
-    const res = await complete("general", SYS, `Conversation so far:\n${convo}\n\nRespond as JSON.`);
-    const parsed = parseJson(res.text) ?? {};
+    const sanitizedHistory: ChatTurn[] = args.history
+      .slice(-14)
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({
+        role: m.role === "user" ? ("user" as const) : ("assistant" as const),
+        content: redactPii(m.content).text,
+      }));
 
-    const answer: string =
-      parsed.answer ||
-      "I can help with general legal information. Could you describe your issue in a bit more detail?";
-    const category: string = parsed.category || "other";
-    const subcategory: string = parsed.subcategory || "";
-    const act: string = parsed.act || "";
-    const location: string = parsed.location || "";
+    const userContent = safeDocContext
+      ? `${safeMessage}\n\n[ATTACHED LEGAL DOCUMENT CONTEXT FOR THIS MESSAGE]:\n${safeDocContext}`
+      : safeMessage;
+
+    const turns: ChatTurn[] = [
+      { role: "system", content: buildSystemPrompt(language) },
+      ...sanitizedHistory,
+      { role: "user", content: userContent },
+    ];
+
+    const convoText = sanitizedHistory.map((m) => `${m.role}: ${m.content}`).join("\n");
+    const fallback = offlineLegalFallback(safeMessage, `${convoText}\n${safeDocContext}`, language);
+
+    const res = await completeChat("general", turns, 0.55);
+
+    let answer: string;
+    let parsedMeta: any = null;
+
+    if (res.provider === "echo" || !res.text.trim()) {
+      answer = normalizeChatReply(fallback.answer);
+    } else {
+      const split = parseMetaBlock(res.text);
+      answer = normalizeChatReply(split.answer || fallback.answer);
+      parsedMeta = split.meta;
+    }
+
+    const validCategories = new Set(CATEGORIES.map((c) => c.key));
+    const category: string =
+      parsedMeta?.category && validCategories.has(parsedMeta.category)
+        ? parsedMeta.category
+        : fallback.category;
+    const subcategory: string =
+      typeof parsedMeta?.subcategory === "string" ? parsedMeta.subcategory : fallback.subcategory;
+    const act: string = typeof parsedMeta?.act === "string" ? parsedMeta.act : fallback.act;
+    const location: string =
+      typeof parsedMeta?.location === "string" && parsedMeta.location.trim()
+        ? parsedMeta.location.trim()
+        : fallback.location;
     const needsLocation: boolean =
-      typeof parsed.needsLocation === "boolean" ? parsed.needsLocation : !location;
-    const summary: string = parsed.summary || safeMessage.slice(0, 140);
+      typeof parsedMeta?.needsLocation === "boolean"
+        ? parsedMeta.needsLocation && !location
+        : fallback.needsLocation;
+    const summary: string =
+      typeof parsedMeta?.summary === "string" && parsedMeta.summary.trim()
+        ? parsedMeta.summary.trim()
+        : fallback.summary;
+    const followUps: string[] =
+      Array.isArray(parsedMeta?.followUps) && parsedMeta.followUps.length > 0
+        ? parsedMeta.followUps.slice(0, 3).map(String)
+        : defaultFollowUps(category, language);
 
-    const messages = [...args.history, { role: "user", content: safeMessage }, { role: "assistant", content: answer }];
+    const messages = [
+      ...args.history,
+      { role: "user", content: safeMessage },
+      { role: "assistant", content: answer },
+    ];
     const sessionId: Id<"chatSessions"> = await ctx.runMutation(internal.chat.saveSession, {
       sessionId: args.sessionId,
+      userId: authUserId ?? undefined,
       messages,
       category,
       subcategory,
@@ -141,14 +471,26 @@ export const respond = action({
       needsLocation,
       location,
       summary,
+      followUps,
       sessionId,
       modelUsed: `${res.provider}:${res.model}`,
     };
   },
 });
 
-// Mark a session as consenting to be shared with advocates (explicit opt-in for lead routing),
-// capturing the contact details the citizen agrees to share.
+export const mySessions = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await currentUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("chatSessions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(25);
+  },
+});
+
 export const consentToShare = internalMutation({
   args: {
     sessionId: v.id("chatSessions"),
@@ -180,11 +522,15 @@ export const grantConsent = action({
   },
 });
 
-// Firm-side lead inbox (§10): consented sessions the advocate can act on.
+// Firm-side lead inbox (§10): consented sessions an advocate can act on.
 export const leads = query({
   args: {},
   handler: async (ctx) => {
-    await requireUser(ctx);
+    const userId = await requireUser(ctx);
+    const profile = await getUserProfile(ctx, userId);
+    if (profile && profile.accountType !== "advocate") {
+      throw new Error("Forbidden: Advocate access required to view consented leads.");
+    }
     const sessions = await ctx.db.query("chatSessions").order("desc").take(200);
     return sessions
       .filter((s) => s.consentToShare)
