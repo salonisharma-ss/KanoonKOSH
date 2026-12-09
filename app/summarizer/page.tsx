@@ -433,7 +433,7 @@ export default function SummarizerPage() {
                     </div>
                   </div>
                   <h2 className="mt-3 text-lg font-black text-[#081a33]">{result.title}</h2>
-                  <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-700">
+                  <p className="mt-2 whitespace-pre-line text-xs sm:text-sm leading-relaxed text-slate-700">
                     {result.summary}
                   </p>
                 </div>

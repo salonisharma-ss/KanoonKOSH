@@ -1175,7 +1175,7 @@ function CitizenPortalContent() {
                       <h3 className="mt-3 text-base font-black text-[#081a33]">
                         {customDocAnalysis.title}
                       </h3>
-                      <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-700">
+                      <p className="mt-2 whitespace-pre-line text-xs sm:text-sm leading-relaxed text-slate-700">
                         {customDocAnalysis.summary}
                       </p>
                     </div>

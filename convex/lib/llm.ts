@@ -43,12 +43,13 @@ async function callGroqMessages(
   apiKey: string,
   messages: ChatTurn[],
   temperature = 0.5,
+  maxTokens = 1800,
 ): Promise<string> {
   return withRetry(async () => {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: GROQ_MODEL(), messages, temperature, max_tokens: 1400 }),
+      body: JSON.stringify({ model: GROQ_MODEL(), messages, temperature, max_tokens: maxTokens }),
     });
     if (!res.ok) {
       const err = new Error(`groq ${res.status}: ${await res.text()}`) as Error & { status: number };
@@ -60,12 +61,17 @@ async function callGroqMessages(
   });
 }
 
-async function callGroq(apiKey: string, system: string, prompt: string): Promise<string> {
+async function callGroq(
+  apiKey: string,
+  system: string,
+  prompt: string,
+  maxTokens = 2600,
+): Promise<string> {
   const messages: ChatTurn[] = [
     ...(system ? [{ role: "system" as const, content: system }] : []),
     { role: "user" as const, content: prompt },
   ];
-  return callGroqMessages(apiKey, messages, 0.2);
+  return callGroqMessages(apiKey, messages, 0.25, maxTokens);
 }
 
 async function callGemini(apiKey: string, system: string, prompt: string): Promise<string> {
@@ -108,14 +114,19 @@ interface Provider {
   name: string;
   trainedOn: boolean;
   model: string;
-  run: (system: string, prompt: string) => Promise<string>;
+  run: (system: string, prompt: string, maxTokens?: number) => Promise<string>;
 }
 
 function privilegedChain(): Provider[] {
   const chain: Provider[] = [];
   if (process.env.GROQ_API_KEY) {
     const key = process.env.GROQ_API_KEY;
-    chain.push({ name: "groq", trainedOn: false, model: GROQ_MODEL(), run: (s, p) => callGroq(key, s, p) });
+    chain.push({
+      name: "groq",
+      trainedOn: false,
+      model: GROQ_MODEL(),
+      run: (s, p, maxTokens) => callGroq(key, s, p, maxTokens),
+    });
   }
   const paid =
     process.env.GEMINI_PAID_API_KEY ||
@@ -131,7 +142,12 @@ function generalChain(): Provider[] {
   const chain: Provider[] = [];
   if (process.env.GROQ_API_KEY) {
     const key = process.env.GROQ_API_KEY;
-    chain.push({ name: "groq", trainedOn: false, model: GROQ_MODEL(), run: (s, p) => callGroq(key, s, p) });
+    chain.push({
+      name: "groq",
+      trainedOn: false,
+      model: GROQ_MODEL(),
+      run: (s, p, maxTokens) => callGroq(key, s, p, maxTokens),
+    });
   }
   const gkey = process.env.GEMINI_FREE_API_KEY || process.env.GEMINI_API_KEY;
   if (gkey) {
@@ -146,6 +162,7 @@ export async function complete(
   sensitivity: Sensitivity,
   system: string,
   prompt: string,
+  options?: { maxTokens?: number },
 ): Promise<LlmResult> {
   const chain = sensitivity === "privileged" ? privilegedChain() : generalChain();
   // Invariant: privileged chain must contain no training-enabled provider.
@@ -155,7 +172,7 @@ export async function complete(
   let lastErr: unknown;
   for (const p of chain) {
     try {
-      const text = await p.run(system, prompt);
+      const text = await p.run(system, prompt, options?.maxTokens);
       return { text, model: p.model, provider: p.name, trainedOn: p.trainedOn };
     } catch (e) {
       lastErr = e;
