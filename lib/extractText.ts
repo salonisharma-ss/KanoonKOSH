@@ -1,6 +1,6 @@
 /**
  * Client-side text extraction helper for uploaded legal documents
- * (.pdf, .docx, .txt, .md, .csv, .rtf, and scanned images .png/.jpg/.webp).
+ * (.pdf up to 1,000 pages, .docx, .txt, .md, .csv, .rtf, and scanned images .png/.jpg/.webp).
  * - PDF: Uses `pdfjs-dist` (with self-hosted worker, CMaps, and standard fonts), falls back to
  *        pure-JS stream parser and stateless `/api/extract-document` server extraction, then runs
  *        timeout-guarded Tesseract OCR for scanned PDFs.
@@ -14,13 +14,21 @@ import {
   type InflateFn,
 } from "./docParsers";
 
+export const MAX_PDF_PAGES = 1000;
+
 export interface ExtractOptions {
   ocrLang?: string;
   onStatus?: (message: string) => void;
 }
 
+export interface ExtractedDocumentResult {
+  text: string;
+  pageCount?: number;
+}
+
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif)$/i;
 const OCR_TIMEOUT_MS = 20_000;
+const SERVER_EXTRACT_MAX_BYTES = 4 * 1024 * 1024;
 
 const browserInflate: InflateFn = async (
   bytes,
@@ -63,12 +71,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 
 async function serverExtractFallback(file: File): Promise<string> {
   if (typeof window === "undefined" || typeof fetch === "undefined") return "";
+  if (file.size > SERVER_EXTRACT_MAX_BYTES) return "";
   try {
     const formData = new FormData();
     formData.append("file", file);
     const res = await withTimeout(
       fetch("/api/extract-document", { method: "POST", body: formData }),
-      15_000,
+      20_000,
       "Server extraction",
     );
     if (!res.ok) return "";
@@ -103,10 +112,11 @@ async function extractPdfInBrowser(
   file: File,
   rawBytes: Uint8Array,
   options?: ExtractOptions,
-): Promise<string> {
-  options?.onStatus?.("Reading PDF document...");
+): Promise<ExtractedDocumentResult> {
+  options?.onStatus?.("Opening PDF document...");
   let pdf: any = null;
   let extractedText = "";
+  let totalPages = 0;
 
   try {
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -121,10 +131,19 @@ async function extractPdfInBrowser(
     });
 
     pdf = await loadingTask.promise;
-    const maxTextPages = Math.min(pdf.numPages, 40);
-    const pages: string[] = [];
+    totalPages = Number(pdf.numPages) || 0;
+    if (totalPages > MAX_PDF_PAGES) {
+      throw new Error(
+        `This PDF has ${totalPages} pages. Please upload a PDF of up to ${MAX_PDF_PAGES} pages.`,
+      );
+    }
 
-    for (let p = 1; p <= maxTextPages; p++) {
+    const pages: string[] = [];
+    for (let p = 1; p <= totalPages; p++) {
+      if (p === 1 || p % 10 === 0 || p === totalPages) {
+        options?.onStatus?.(`Extracting page ${p} of ${totalPages}...`);
+        await new Promise((r) => setTimeout(r, 0));
+      }
       const page = await pdf.getPage(p);
       const content = await page.getTextContent();
       let pageText = "";
@@ -151,26 +170,28 @@ async function extractPdfInBrowser(
 
     extractedText = pages.join("\n\n").replace(/[ \t]+\n/g, "\n").trim();
     if (extractedText.length >= 40) {
-      return extractedText;
+      return { text: extractedText, pageCount: totalPages };
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("pages. Please upload")) {
+      throw err;
+    }
     // Worker or pdf.js failed in this browser environment; try fallbacks below.
   }
 
-  // Fast pure-JS stream parser fallback (0ms)
   const legacyText = await extractPdfLegacy(rawBytes, browserInflate);
   if (legacyText.length >= 40) {
-    return legacyText;
+    return { text: legacyText, pageCount: totalPages || undefined };
   }
 
-  // Stateless Node server fallback if browser worker/CMaps failed
-  options?.onStatus?.("Verifying PDF on server parser...");
-  const serverText = await serverExtractFallback(file);
-  if (serverText.length >= 40) {
-    return serverText;
+  if (file.size <= SERVER_EXTRACT_MAX_BYTES) {
+    options?.onStatus?.("Verifying PDF on backend parser...");
+    const serverText = await serverExtractFallback(file);
+    if (serverText.length >= 40) {
+      return { text: serverText, pageCount: totalPages || undefined };
+    }
   }
 
-  // Scanned / image-based PDF fallback via timeout-guarded Tesseract OCR (first 3 pages)
   if (pdf && typeof document !== "undefined") {
     try {
       const ocrPages = Math.min(pdf.numPages, 3);
@@ -208,20 +229,20 @@ async function extractPdfInBrowser(
 
       const combinedOcr = ocrTexts.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
       if (combinedOcr) {
-        return combinedOcr;
+        return { text: combinedOcr, pageCount: totalPages || ocrPages };
       }
     } catch {
       // Preserve any short extracted text rather than failing completely
     }
   }
 
-  return serverText || extractedText || legacyText;
+  return { text: extractedText || legacyText, pageCount: totalPages || undefined };
 }
 
-export async function extractTextFromFile(
+export async function extractDocumentInfo(
   file: File,
   options?: ExtractOptions,
-): Promise<string> {
+): Promise<ExtractedDocumentResult> {
   const lower = file.name.toLowerCase();
 
   if (
@@ -232,11 +253,11 @@ export async function extractTextFromFile(
     lower.endsWith(".log") ||
     file.type.startsWith("text/")
   ) {
-    return (await file.text()).trim();
+    return { text: (await file.text()).trim(), pageCount: 1 };
   }
 
   if (lower.endsWith(".rtf") || file.type === "application/rtf") {
-    return extractRtfText(await file.text());
+    return { text: extractRtfText(await file.text()), pageCount: 1 };
   }
 
   if (lower.endsWith(".doc") && !lower.endsWith(".docx")) {
@@ -252,8 +273,8 @@ export async function extractTextFromFile(
     options?.onStatus?.("Reading Word (.docx) document...");
     const buffer = await file.arrayBuffer();
     const extracted = await extractDocxText(new Uint8Array(buffer), browserInflate);
-    if (extracted) return extracted;
-    return serverExtractFallback(file);
+    if (extracted) return { text: extracted };
+    return { text: await serverExtractFallback(file) };
   }
 
   if (lower.endsWith(".pdf") || file.type === "application/pdf") {
@@ -264,15 +285,23 @@ export async function extractTextFromFile(
       return extractPdfInBrowser(file, rawBytes, options);
     }
 
-    return extractPdfLegacy(rawBytes, browserInflate);
+    return { text: await extractPdfLegacy(rawBytes, browserInflate) };
   }
 
   if (IMAGE_EXT_RE.test(lower) || file.type.startsWith("image/")) {
     if (typeof window !== "undefined") {
       options?.onStatus?.("Scanning image document (OCR)...");
-      return runOcrOnImageSource(file, "eng");
+      return { text: await runOcrOnImageSource(file, "eng"), pageCount: 1 };
     }
   }
 
-  return "";
+  return { text: "" };
+}
+
+export async function extractTextFromFile(
+  file: File,
+  options?: ExtractOptions,
+): Promise<string> {
+  const res = await extractDocumentInfo(file, options);
+  return res.text;
 }

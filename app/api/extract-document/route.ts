@@ -74,7 +74,13 @@ export async function POST(req: NextRequest) {
           useSystemFonts: true,
         });
         const pdf = await loadingTask.promise;
-        const maxPages = Math.min(pdf.numPages, 40);
+        if (pdf.numPages > 1000) {
+          return NextResponse.json(
+            { error: "PDF exceeds maximum 1,000-page limit." },
+            { status: 400 },
+          );
+        }
+        const maxPages = Math.min(pdf.numPages, 1000);
         const pages: string[] = [];
 
         for (let p = 1; p <= maxPages; p++) {

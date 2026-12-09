@@ -1,7 +1,8 @@
 "use client";
 
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   FileSearch,
@@ -17,13 +18,15 @@ import {
   Trash2,
   BookOpen,
   Loader2,
+  X,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
-import { extractTextFromFile } from "@/lib/extractText";
+import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
+import { exportSummaryDocx } from "@/lib/wordExport";
 
 const SAMPLE_DOCS = [
   {
@@ -37,6 +40,8 @@ const SAMPLE_DOCS = [
 ];
 
 export default function SummarizerPage() {
+  const router = useRouter();
+  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
   const { lang, t } = useLanguage();
   const me = useQuery(api.accounts.me);
   const myAnalyses = useQuery(api.summarizer.listMyAnalyses);
@@ -44,11 +49,10 @@ export default function SummarizerPage() {
   const analyzeDocument = useAction(api.summarizer.analyzeDocument);
   const deleteAnalysis = useMutation(api.summarizer.deleteAnalysis);
 
-  const [mode, setMode] = useState<"citizen" | "advocate">("citizen");
   const [title, setTitle] = useState("");
-  const [fileName, setFileName] = useState<string | undefined>(undefined);
-  const [storageId, setStorageId] = useState<string | undefined>(undefined);
-  const [text, setText] = useState("");
+  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
+  const [showManualPaste, setShowManualPaste] = useState(false);
+  const [manualText, setManualText] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [extractNotice, setExtractNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,64 +60,71 @@ export default function SummarizerPage() {
   const [result, setResult] = useState<any | null>(null);
 
   useEffect(() => {
-    if (me?.accountType === "advocate") {
-      setMode("advocate");
+    if (!authLoading && !isAuthenticated) {
+      router.replace("/signup");
     }
-  }, [me?.accountType]);
+  }, [authLoading, isAuthenticated, router]);
+
+  if (authLoading || !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+        <Nav />
+        <main className="page-container flex-1 flex items-center justify-center py-16">
+          <div className="kanoon-card max-w-md w-full text-center py-10 space-y-3">
+            <Loader2 size={28} className="mx-auto animate-spin text-blue-600" />
+            <h1 className="text-lg font-black text-[#081a33]">
+              {lang === "HI" ? "साइन अप पृष्ठ पर जा रहे हैं..." : "Sign Up Required"}
+            </h1>
+            <p className="text-xs text-slate-500">
+              {lang === "HI"
+                ? "AI Legal Summarizer का उपयोग करने के लिए कृपया खाता बनाएं या लॉग इन करें।"
+                : "Please create an account or sign in to access the AI Legal Document Summarizer."}
+            </p>
+            <Link href="/signup" className="btn-primary text-xs px-5 py-2.5 inline-flex">
+              {lang === "HI" ? "साइन अप पर जाएं" : "Continue to Sign Up"}
+            </Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const mode: "citizen" | "advocate" = me?.accountType === "advocate" ? "advocate" : "citizen";
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
     setExtracting(true);
-    setStorageId(undefined);
+    setPreparedDoc(null);
     setExtractNotice(
-      lang === "HI" ? `${file.name} पढ़ा जा रहा है...` : `Reading ${file.name}...`,
+      lang === "HI" ? `${file.name} प्रोसेस हो रहा है...` : `Reading ${file.name}...`,
     );
-    setFileName(file.name);
     if (!title.trim()) setTitle(file.name.replace(/\.[^/.]+$/, ""));
 
     try {
-      const extracted = await extractTextFromFile(file, {
-        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+      const prepared = await prepareDocumentForBackend(file, {
+        ocrLang: "eng",
         onStatus: (msg) => setExtractNotice(msg),
+        generateUploadUrl,
       });
-      if (extracted) {
-        setText(extracted);
-        setExtractNotice(
-          `Extracted ${extracted.split(/\s+/).length} words from ${file.name}. Ready to summarize.`,
-        );
-      } else {
-        setText("");
-        setExtractNotice(null);
-        setError(
-          `Could not detect readable text in ${file.name}. Please paste the document text below or upload a clearer PDF/image.`,
-        );
-      }
-
-      if (me) {
-        try {
-          const uploadUrl = await generateUploadUrl({});
-          const uploadRes = await fetch(uploadUrl, {
-            method: "POST",
-            headers: { "Content-Type": file.type || "application/octet-stream" },
-            body: file,
-          });
-          if (uploadRes.ok) {
-            const json = await uploadRes.json();
-            setStorageId(json.storageId);
-          }
-        } catch {
-          // Storage attachment is optional; text extraction already succeeded.
-        }
-      }
+      setPreparedDoc(prepared);
+      setShowManualPaste(false);
+      setManualText("");
+      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
+      setExtractNotice(
+        lang === "HI"
+          ? `${prepared.fileName} (${pagesLabel}बैकएंड में सुरक्षित) — सारांश के लिए तैयार।`
+          : `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready to summarize.`,
+      );
     } catch (err) {
-      setText("");
+      setPreparedDoc(null);
       setExtractNotice(null);
       setError(
         err instanceof Error
           ? err.message
-          : "Could not read file. You can paste the document text directly below.",
+          : "Could not read file. Try a clearer PDF (up to 1,000 pages), DOCX, TXT, or photo.",
       );
     } finally {
       setExtracting(false);
@@ -123,26 +134,29 @@ export default function SummarizerPage() {
 
   async function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) {
+    if (!preparedDoc && !manualText.trim()) {
       setError(
         lang === "HI"
-          ? "सारांश बनाने के लिए पहले दस्तावेज़ का टेक्स्ट पेस्ट करें या साफ़ PDF/DOCX/TXT अपलोड करें।"
-          : "No readable text found yet. Please paste the document text above or upload a clearer PDF/DOCX/TXT.",
+          ? "सारांश बनाने के लिए पहले PDF/DOCX/फोटो अपलोड करें या टेक्स्ट पेस्ट करें।"
+          : "Please upload a document (up to 1,000 pages) or paste text manually first.",
       );
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      const resolvedTitle = title.trim() || preparedDoc?.title || "Legal Document Summary";
       const res = await analyzeDocument({
-        title: title.trim() || fileName || "Legal Document Summary",
-        fileName,
-        storageId: storageId as any,
-        text,
+        title: resolvedTitle,
+        fileName: preparedDoc?.fileName,
+        storageId: preparedDoc?.storageId,
+        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
+        pageCount: preparedDoc?.pageCount,
+        text: preparedDoc ? preparedDoc.inlineText : manualText.trim(),
         mode,
         language: lang,
       });
-      setResult({ ...res, title: title.trim() || fileName || "Legal Document Summary" });
+      setResult({ ...res, title: resolvedTitle });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to summarize document.");
     } finally {
@@ -150,38 +164,49 @@ export default function SummarizerPage() {
     }
   }
 
-  function downloadSummary(item: any) {
-    const lines = [
-      `NYAYASETU LEGAL DOCUMENT SUMMARY (${mode === "advocate" ? "ADVOCATE MODE" : "CITIZEN MODE"})`,
-      `Title: ${item.title || "Legal Document"}`,
-      `Risk / Exposure: ${item.riskLevel}`,
-      "",
-      "SUMMARY:",
-      item.summary,
-      "",
-      "IMPORTANT POINTS:",
-      ...(item.importantPoints || []).map((p: string) => `- ${p}`),
-      "",
-      "KEY CLAUSES:",
-      ...(item.keyClauses || []).map((c: string) => `- ${c}`),
-      "",
-      ...(mode === "advocate" && item.legalProvisions?.length
-        ? ["LEGAL PROVISIONS:", ...item.legalProvisions.map((l: string) => `- ${l}`), ""]
+  function buildSections(item: any) {
+    const itemMode = item.role === "advocate" || mode === "advocate" ? "advocate" : "citizen";
+    return [
+      {
+        heading: itemMode === "advocate" ? "Case / Statutory Brief" : "Plain-Language Summary",
+        body: item.summary,
+      },
+      { heading: "Important Points", items: item.importantPoints },
+      ...(itemMode === "advocate" && item.legalProvisions?.length
+        ? [{ heading: "Applicable Acts & Legal Provisions", items: item.legalProvisions }]
         : []),
-      ...(mode === "advocate" && item.factsAndArguments?.length
-        ? ["KEY FACTS & ARGUMENTS:", ...item.factsAndArguments.map((f: string) => `- ${f}`), ""]
+      ...(itemMode === "advocate" && item.factsAndArguments?.length
+        ? [{ heading: "Material Facts & Legal Arguments", items: item.factsAndArguments }]
         : []),
-      "DEADLINES & OBLIGATIONS:",
-      item.deadlinesAndObligations,
+      { heading: "Key Clauses", items: item.keyClauses },
+      { heading: "Deadlines & Obligations", body: item.deadlinesAndObligations },
     ];
+  }
 
-    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(item.title || "legal-summary").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  function handleDownloadPdf(item: any) {
+    const itemMode = item.role === "advocate" || mode === "advocate" ? "advocate" : "citizen";
+    exportFormattedPdf({
+      title: item.title || "Legal Document Summary",
+      badge: item.riskLevel,
+      subtitle:
+        itemMode === "advocate"
+          ? "Advocate Statutory & Case Intelligence Brief"
+          : "Client Plain-Language Legal Summary",
+      sections: buildSections(item),
+    });
+  }
+
+  function handleDownloadWord(item: any) {
+    const itemMode = item.role === "advocate" || mode === "advocate" ? "advocate" : "citizen";
+    exportSummaryDocx({
+      title: item.title || "Legal Document Summary",
+      badge: item.riskLevel,
+      subtitle:
+        itemMode === "advocate"
+          ? "Advocate Statutory & Case Intelligence Brief"
+          : "Client Plain-Language Legal Summary",
+      sections: buildSections(item),
+    });
   }
 
   return (
@@ -195,7 +220,7 @@ export default function SummarizerPage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
                 <FileSearch size={14} />
-                <span>AI Legal Document Summarizer</span>
+                <span>AI Legal Document Summarizer · Up to 1,000 Pages</span>
               </div>
               <h1 className="mt-3 text-2xl sm:text-3xl font-black">
                 {mode === "advocate"
@@ -204,35 +229,17 @@ export default function SummarizerPage() {
               </h1>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-300 max-w-2xl">
                 {mode === "advocate"
-                  ? "Extract statutory provisions, key facts & arguments, material clauses, and procedural deadlines from pleadings and case files."
-                  : "Upload PDFs or paste legal notices and contracts to get plain-English explanations, key obligations, and downloadable summaries."}
+                  ? "Advocate Statutory Mode: Extract specific Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, clauses, and limitation windows — download as PDF or Word."
+                  : "Client Simplified Mode: Upload legal notices or contracts (up to 1,000 pages) and get everyday plain-language guidance — download as PDF or Word."}
               </p>
             </div>
 
-            {/* Mode Switcher */}
-            <div className="flex items-center gap-1 rounded-2xl bg-white/10 p-1.5 border border-white/15 self-start">
-              <button
-                type="button"
-                onClick={() => setMode("citizen")}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  mode === "citizen"
-                    ? "bg-white text-[#081a33]"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                Client / Simplified Mode
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("advocate")}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  mode === "advocate"
-                    ? "bg-amber-400 text-[#081a33]"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                Lawyer / Case Mode
-              </button>
+            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold self-start">
+              {mode === "advocate" ? (
+                <span className="text-amber-300">Advocate Mode · Acts &amp; Sections</span>
+              ) : (
+                <span className="text-emerald-300">Client Mode · Simple Terms</span>
+              )}
             </div>
           </div>
         </section>
@@ -242,10 +249,10 @@ export default function SummarizerPage() {
           <form onSubmit={handleAnalyze} className="space-y-4 lg:col-span-5">
             <div className="kanoon-card space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-black text-[#081a33]">Upload or Paste Document</h2>
+                <h2 className="text-sm font-black text-[#081a33]">Upload Legal Document</h2>
                 <span className="badge text-[10px]">
                   <ShieldCheck size={11} className="mr-1" />
-                  {mode === "citizen" ? "PII Masked" : "Privileged"}
+                  {mode === "citizen" ? "Backend Privacy Masked" : "Privileged Chambers"}
                 </span>
               </div>
 
@@ -261,22 +268,22 @@ export default function SummarizerPage() {
               </div>
 
               <div>
-                <label className="label">Upload PDF or Text File</label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
+                <label className="label">Upload PDF (up to 1,000 pages), DOCX, or Photo</label>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
                   {extracting ? (
-                    <Loader2 size={22} className="animate-spin text-blue-600 mb-1.5" />
+                    <Loader2 size={24} className="animate-spin text-blue-600 mb-2" />
                   ) : (
-                    <Upload size={22} className="text-blue-600 mb-1.5" />
+                    <Upload size={24} className="text-blue-600 mb-2" />
                   )}
                   <span className="text-xs font-bold text-slate-700">
                     {extracting
-                      ? "Extracting text..."
-                      : fileName
-                        ? `Selected: ${fileName}`
-                        : "Click to upload .pdf, .docx, .txt, or photo"}
+                      ? "Processing document in backend..."
+                      : preparedDoc
+                        ? `Ready: ${preparedDoc.fileName}`
+                        : "Click to upload .pdf (up to 1,000 pages), .docx, .txt, or photo"}
                   </span>
-                  <span className="mt-0.5 text-[11px] text-slate-400">
-                    {me ? "Saved securely to your Convex account" : "Sign in to save summaries to your dashboard"}
+                  <span className="mt-1 text-[11px] text-slate-400">
+                    Extracted text stays hidden &amp; encrypted in Convex backend
                   </span>
                   <input
                     type="file"
@@ -286,38 +293,77 @@ export default function SummarizerPage() {
                     onChange={(e) => void handleFileChange(e)}
                   />
                 </label>
-                {extractNotice && (
+
+                {preparedDoc && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                      <span className="truncate font-semibold">
+                        {preparedDoc.fileName}
+                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored in backend
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreparedDoc(null);
+                        setExtractNotice(null);
+                      }}
+                      className="text-emerald-700 hover:text-red-600 shrink-0"
+                      title="Remove document"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
+                {extractNotice && !preparedDoc && (
                   <p className="mt-1.5 text-[11px] font-medium text-blue-700">{extractNotice}</p>
                 )}
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="label mb-0" htmlFor="doc-text">Document Text *</label>
-                  <div className="flex gap-1.5">
+              <div className="border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setShowManualPaste((v) => !v)}
+                    className="text-[11px] font-bold text-blue-600 hover:underline"
+                  >
+                    {showManualPaste ? "Hide manual text box" : "Or paste notice text manually"}
+                  </button>
+                  <div className="flex gap-2">
                     {SAMPLE_DOCS.map((s, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => {
+                          setPreparedDoc(null);
+                          setExtractNotice(null);
+                          setShowManualPaste(true);
                           setTitle(s.title);
-                          setText(s.text);
+                          setManualText(s.text);
                         }}
-                        className="text-[10px] font-bold text-blue-600 hover:underline"
+                        className="text-[10px] font-bold text-slate-500 hover:text-blue-600 hover:underline"
                       >
                         Sample {idx + 1}
                       </button>
                     ))}
                   </div>
                 </div>
-                <textarea
-                  id="doc-text"
-                  rows={8}
-                  className="input text-xs leading-relaxed"
-                  placeholder="Paste legal notice, contract, FIR, or court order text here..."
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                />
+
+                {showManualPaste && (
+                  <textarea
+                    id="doc-text"
+                    rows={6}
+                    className="input mt-2.5 text-xs leading-relaxed"
+                    placeholder="Paste legal notice or contract text manually..."
+                    value={manualText}
+                    onChange={(e) => {
+                      setPreparedDoc(null);
+                      setManualText(e.target.value);
+                    }}
+                  />
+                )}
               </div>
 
               {error && (
@@ -334,11 +380,11 @@ export default function SummarizerPage() {
                 <Sparkles size={15} />
                 <span>
                   {extracting
-                    ? "Extracting Document Text..."
+                    ? "Processing Document..."
                     : busy
                       ? "Summarizing with AI..."
                       : mode === "advocate"
-                        ? "Generate Structured Case Summary"
+                        ? "Generate Statutory Case Summary"
                         : "Generate Plain-Language Summary"}
                 </span>
               </button>
@@ -354,49 +400,31 @@ export default function SummarizerPage() {
                   Ready to Summarize Your Legal Document
                 </h3>
                 <p className="mx-auto mt-1.5 max-w-md text-xs text-slate-500">
-                  Upload a PDF/text file or load one of the sample notices on the left to extract important points, clauses, deadlines, and statutory provisions.
+                  Upload any PDF (up to 1,000 pages), DOCX, or image notice. Extracted text is stored securely in the backend, and you can download the final summary as PDF or Word (.docx).
                 </p>
-                {!me && (
-                  <p className="mt-4 text-xs text-slate-500">
-                    <Link href="/login" className="font-bold text-blue-600 hover:underline">
-                      Sign in
-                    </Link>{" "}
-                    to persist your uploaded documents and summaries in your dashboard.
-                  </p>
-                )}
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="kanoon-card border-blue-200 bg-gradient-to-br from-white to-blue-50/40">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="badge text-[10px] font-bold">
-                      {mode === "advocate" ? "Lawyer Structured Summary" : "Simplified Explanation"}
+                      {mode === "advocate"
+                        ? "Advocate Statutory Brief"
+                        : "Client Plain-Language Summary"}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="badge-gold text-[10px] font-bold">{result.riskLevel}</span>
                       <button
                         type="button"
-                        onClick={() => downloadSummary(result)}
+                        onClick={() => handleDownloadWord(result)}
                         className="btn-outline py-1.5 px-3 text-[11px]"
                       >
                         <Download size={13} />
-                        <span>.TXT</span>
+                        <span>Word (.docx)</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          exportFormattedPdf({
-                            title: result.title || "Legal Document Summary",
-                            badge: result.riskLevel,
-                            subtitle: mode === "advocate" ? "Advocate Structured Brief" : "Plain-Language Citizen Summary",
-                            sections: [
-                              { heading: "Executive Summary", body: result.summary },
-                              { heading: "Important Points", items: result.importantPoints },
-                              { heading: "Key Clauses", items: result.keyClauses },
-                              { heading: "Deadlines & Obligations", body: result.deadlinesAndObligations },
-                            ],
-                          })
-                        }
+                        onClick={() => handleDownloadPdf(result)}
                         className="btn-primary py-1.5 px-3 text-[11px]"
                       >
                         <FileText size={13} />
@@ -429,7 +457,7 @@ export default function SummarizerPage() {
                   <div className="kanoon-card">
                     <div className="flex items-center gap-2 text-xs font-bold text-[#081a33]">
                       <Clock size={16} className="text-amber-600" />
-                      <span>Important Dates & Obligations</span>
+                      <span>Important Dates &amp; Obligations</span>
                     </div>
                     <p className="mt-3 text-xs leading-relaxed text-slate-700">
                       {result.deadlinesAndObligations}
@@ -456,7 +484,7 @@ export default function SummarizerPage() {
                     <div className="kanoon-card">
                       <div className="flex items-center gap-2 text-xs font-bold text-[#081a33]">
                         <BookOpen size={16} className="text-blue-600" />
-                        <span>Important Legal Provisions</span>
+                        <span>Applicable Acts &amp; Sections</span>
                       </div>
                       <ul className="mt-3 space-y-1.5 text-xs text-slate-700">
                         {result.legalProvisions?.map((lp: string, i: number) => (
@@ -471,7 +499,7 @@ export default function SummarizerPage() {
                     <div className="kanoon-card">
                       <div className="flex items-center gap-2 text-xs font-bold text-[#081a33]">
                         <AlertTriangle size={16} className="text-amber-600" />
-                        <span>Key Facts & Arguments</span>
+                        <span>Key Facts &amp; Arguments</span>
                       </div>
                       <ul className="mt-3 space-y-1.5 text-xs text-slate-700">
                         {result.factsAndArguments?.map((fa: string, i: number) => (
@@ -506,17 +534,26 @@ export default function SummarizerPage() {
                           <p className="text-xs font-bold truncate">{item.title}</p>
                           <p className="text-[10px] text-slate-400">
                             {new Date(item.createdAt).toLocaleDateString("en-IN")} · {item.role}
+                            {item.pageCount ? ` · ${item.pageCount} pages` : ""}
                           </p>
                         </div>
                       </button>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => downloadSummary(item)}
-                          className="p-1.5 text-slate-500 hover:text-blue-600"
-                          title="Download Summary"
+                          onClick={() => handleDownloadWord(item)}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:text-blue-700"
+                          title="Download Word (.docx)"
                         >
-                          <Download size={14} />
+                          DOCX
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(item)}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:text-blue-700"
+                          title="Download PDF"
+                        >
+                          PDF
                         </button>
                         <button
                           type="button"

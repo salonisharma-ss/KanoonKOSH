@@ -2,6 +2,7 @@
 
 import { useAction, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Briefcase,
@@ -38,11 +39,13 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
+import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
+import { exportSummaryDocx } from "@/lib/wordExport";
 
 type LawyerTab =
   | "overview"
@@ -67,12 +70,32 @@ const LAWYER_TABS: { id: LawyerTab; label: string; icon: any }[] = [
 
 export default function LawyerDashboardView() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const me = useQuery(api.firms.me);
   const bookings = useQuery(api.marketplace.myBookingsAsLawyer);
   const notifications = useQuery(api.notifications.listMine);
   const analyses = useQuery(api.summarizer.listMyAnalyses);
 
   const [activeTab, setActiveTab] = useState<LawyerTab>("overview");
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab") as LawyerTab | null;
+    if (
+      tabParam &&
+      [
+        "overview",
+        "requests",
+        "practice",
+        "assistant",
+        "summarizer",
+        "availability",
+        "profile",
+        "notifications",
+      ].includes(tabParam)
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
 
   const lawyerTabs: { id: LawyerTab; label: string; icon: any }[] = [
     { id: "overview", label: t.dashboards.lawyerTabs.overview, icon: LayoutDashboard },
@@ -801,9 +824,9 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
   const deleteAnalysis = useMutation(api.summarizer.deleteAnalysis);
 
   const [title, setTitle] = useState("");
-  const [fileName, setFileName] = useState<string | undefined>(undefined);
-  const [storageId, setStorageId] = useState<string | undefined>(undefined);
-  const [text, setText] = useState("");
+  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
+  const [showManualPaste, setShowManualPaste] = useState(false);
+  const [manualText, setManualText] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [extractNotice, setExtractNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -815,46 +838,30 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
     if (!file) return;
     setError(null);
     setExtracting(true);
-    setStorageId(undefined);
-    setFileName(file.name);
+    setPreparedDoc(null);
     setExtractNotice(`Reading ${file.name}...`);
     if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ""));
 
     try {
-      const extracted = await extractTextFromFile(file, {
-        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+      const prepared = await prepareDocumentForBackend(file, {
+        ocrLang: "eng",
         onStatus: (msg) => setExtractNotice(msg),
+        generateUploadUrl,
       });
-      if (extracted) {
-        setText(extracted);
-        setExtractNotice(`Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`);
-      } else {
-        setText("");
-        setExtractNotice(null);
-        setError(`Could not extract readable text from ${file.name}. Please paste the document text below.`);
-      }
-
-      try {
-        const url = await generateUploadUrl({});
-        const uploadRes = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-          body: file,
-        });
-        if (uploadRes.ok) {
-          const json = await uploadRes.json();
-          setStorageId(json.storageId);
-        }
-      } catch {
-        // Optional cloud storage upload failed; text extraction still proceeds.
-      }
+      setPreparedDoc(prepared);
+      setShowManualPaste(false);
+      setManualText("");
+      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
+      setExtractNotice(
+        `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready for statutory analysis.`,
+      );
     } catch (err) {
-      setText("");
+      setPreparedDoc(null);
       setExtractNotice(null);
       setError(
         err instanceof Error
           ? err.message
-          : `Could not read ${file.name}. You can paste the document text directly below.`,
+          : `Could not read ${file.name}. Try a clearer PDF (up to 1,000 pages) or paste text manually.`,
       );
     } finally {
       setExtracting(false);
@@ -864,27 +871,40 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
 
   async function runAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) {
-      setError("No readable text found yet. Please paste case text above or upload a clearer file.");
+    if (!preparedDoc && !manualText.trim()) {
+      setError("Please upload a case filing (up to 1,000 pages) or paste text manually first.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      const resolvedTitle = title.trim() || preparedDoc?.title || "Case Document";
       const res = await analyzeDocument({
-        title: title.trim() || fileName || "Case Document",
-        fileName,
-        storageId: storageId as any,
-        text,
+        title: resolvedTitle,
+        fileName: preparedDoc?.fileName,
+        storageId: preparedDoc?.storageId,
+        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
+        pageCount: preparedDoc?.pageCount,
+        text: preparedDoc ? preparedDoc.inlineText : manualText.trim(),
         mode: "advocate",
         language: lang,
       });
-      setResult({ ...res, title: title.trim() || fileName || "Case Document" });
+      setResult({ ...res, title: resolvedTitle });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to summarize case document.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function buildAdvocateSections(item: any) {
+    return [
+      { heading: "Case & Statutory Brief", body: item.summary },
+      { heading: "Applicable Acts & Statutory Provisions", items: item.legalProvisions },
+      { heading: "Material Facts & Legal Arguments", items: item.factsAndArguments },
+      { heading: "Key Clauses & Prayers", items: item.keyClauses },
+      { heading: "Limitation, Deadlines & Exposure", body: item.deadlinesAndObligations },
+    ];
   }
 
   return (
@@ -893,10 +913,10 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-black text-[#081a33]">
-              Legal Document Management & Summarizer (Advocate Mode)
+              Advocate Statutory &amp; Case Summarizer (Up to 1,000 Pages)
             </h2>
             <p className="text-xs text-slate-500">
-              Extract legal provisions, key facts & arguments, clauses, and case risks.
+              Extracts Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, and limitation exposure. Raw text stays hidden in Convex backend.
             </p>
           </div>
           <Link href="/summarizer" className="text-xs font-bold text-blue-600 hover:underline">
@@ -915,11 +935,31 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
             type="file"
             accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
             className="input text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-blue-700"
+            disabled={extracting}
             onChange={(e) => void onFileSelect(e)}
           />
         </div>
 
-        {extractNotice && (
+        {preparedDoc && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+            <span className="truncate font-semibold">
+              {preparedDoc.fileName}
+              {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored securely in backend
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setPreparedDoc(null);
+                setExtractNotice(null);
+              }}
+              className="text-emerald-700 hover:text-red-600 shrink-0"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
+        {extractNotice && !preparedDoc && (
           <p className="text-[11px] font-medium text-blue-700">{extractNotice}</p>
         )}
         {error && (
@@ -928,21 +968,35 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
           </div>
         )}
 
-        <textarea
-          rows={5}
-          className="input text-xs"
-          placeholder="Paste judgment, plaint, written statement, or legal notice text..."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowManualPaste((v) => !v)}
+            className="text-[11px] font-bold text-blue-600 hover:underline"
+          >
+            {showManualPaste ? "Hide manual text box" : "Or paste case text manually"}
+          </button>
+          {showManualPaste && (
+            <textarea
+              rows={5}
+              className="input mt-2 text-xs"
+              placeholder="Paste judgment, plaint, written statement, or legal notice text..."
+              value={manualText}
+              onChange={(e) => {
+                setPreparedDoc(null);
+                setManualText(e.target.value);
+              }}
+            />
+          )}
+        </div>
 
         <button type="submit" disabled={busy || extracting} className="btn-primary text-xs">
           <Sparkles size={14} />
           <span>
             {extracting
-              ? "Reading Case Document..."
+              ? "Processing Case Document..."
               : busy
-                ? "Generating Structured Summary..."
+                ? "Generating Statutory Brief..."
                 : "Analyze Case Document"}
           </span>
         </button>
@@ -952,22 +1006,31 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
         <div className="kanoon-card space-y-3 border-blue-200">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-black text-[#081a33]">{result.title}</h3>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="badge-gold text-[10px]">{result.riskLevel}</span>
+              <button
+                type="button"
+                onClick={() =>
+                  exportSummaryDocx({
+                    title: result.title || "Case Document Analysis",
+                    badge: result.riskLevel,
+                    subtitle: "Advocate Statutory & Case Intelligence Brief",
+                    sections: buildAdvocateSections(result),
+                  })
+                }
+                className="btn-outline py-1 px-2.5 text-[11px]"
+              >
+                <Download size={12} />
+                <span>Word (.docx)</span>
+              </button>
               <button
                 type="button"
                 onClick={() =>
                   exportFormattedPdf({
                     title: result.title || "Case Document Analysis",
                     badge: result.riskLevel,
-                    subtitle: "Advocate Case Intelligence Brief",
-                    sections: [
-                      { heading: "Case Summary", body: result.summary },
-                      { heading: "Statutory Provisions", items: result.legalProvisions },
-                      { heading: "Facts & Arguments", items: result.factsAndArguments },
-                      { heading: "Key Clauses", items: result.keyClauses },
-                      { heading: "Deadlines & Exposure", body: result.deadlinesAndObligations },
-                    ],
+                    subtitle: "Advocate Statutory & Case Intelligence Brief",
+                    sections: buildAdvocateSections(result),
                   })
                 }
                 className="btn-primary py-1 px-2.5 text-[11px]"

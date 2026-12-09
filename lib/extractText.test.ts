@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractTextFromFile } from "./extractText";
+import { buildDocxBytes } from "./wordExport";
 
 function makeStoredZipDocx(xmlText: string): File {
   const fileName = new TextEncoder().encode("word/document.xml");
@@ -46,5 +47,25 @@ describe("extractTextFromFile", () => {
     const extracted = await extractTextFromFile(file);
     expect(extracted).toContain("LEGAL NOTICE");
     expect(extracted).toContain("Vacate premises within 15 days.");
+  });
+
+  it("round-trips exported .docx summary through extractTextFromFile", async () => {
+    const docxBytes = buildDocxBytes({
+      title: "Section 106 Eviction Summary",
+      badge: "Moderate",
+      sections: [
+        { heading: "Summary", body: "Tenant must vacate within 15 days." },
+        { heading: "Important Points", items: ["Clear INR 60,000 rent arrears."] },
+      ],
+    });
+    const copy = new Uint8Array(docxBytes.byteLength);
+    copy.set(docxBytes);
+    const file = new File([copy], "summary.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    const extracted = await extractTextFromFile(file);
+    expect(extracted).toContain("Section 106 Eviction Summary");
+    expect(extracted).toContain("Tenant must vacate within 15 days.");
+    expect(extracted).toContain("Clear INR 60,000 rent arrears.");
   });
 });

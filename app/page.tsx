@@ -4,6 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import {
   ArrowRight,
   ArrowUp,
@@ -285,6 +287,8 @@ const SEARCH_PLACEHOLDERS = [
 
 export default function Home() {
   const router = useRouter();
+  const { isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.accounts.me);
   const { lang, t } = useLanguage();
   const homeData = HOME_CONTENT[lang];
   const localizedPillars = homeData.pillars.map((p, i) => ({
@@ -324,13 +328,44 @@ export default function Home() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  function gatePortalHref(target: string): string {
+    if (
+      !isAuthenticated &&
+      (target.startsWith("/citizen") ||
+        target.startsWith("/summarizer") ||
+        target.startsWith("/dashboard"))
+    ) {
+      return target.startsWith("/dashboard") ? "/signup?role=advocate" : "/signup";
+    }
+    if (isAuthenticated && me?.accountType === "advocate" && target.startsWith("/citizen")) {
+      return "/dashboard?tab=assistant";
+    }
+    return target;
+  }
+
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!searchQuery.trim()) return;
+    if (!isAuthenticated) {
+      router.push("/signup");
+      return;
+    }
+    if (me?.accountType === "advocate") {
+      router.push("/dashboard?tab=assistant");
+      return;
+    }
     router.push(`/citizen?q=${encodeURIComponent(searchQuery.trim())}`);
   }
 
   function handlePillClick(query: string) {
+    if (!isAuthenticated) {
+      router.push("/signup");
+      return;
+    }
+    if (me?.accountType === "advocate") {
+      router.push("/dashboard?tab=assistant");
+      return;
+    }
     router.push(`/citizen?q=${encodeURIComponent(query)}`);
   }
 
@@ -431,7 +466,7 @@ export default function Home() {
             {/* CTAs */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/citizen"
+                href={gatePortalHref("/citizen")}
                 className="btn-primary text-sm px-6 py-3 font-bold"
               >
                 <span>{t.home.getStartedFree}</span>
@@ -493,7 +528,7 @@ export default function Home() {
                     </div>
 
                     <Link
-                      href="/citizen"
+                      href={gatePortalHref("/citizen")}
                       className="mt-3 sm:mt-0 shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500 transition shadow-md"
                     >
                       <span>{t.home.tryCitizenAi}</span>
@@ -524,7 +559,7 @@ export default function Home() {
               return (
                 <Link
                   key={pillar.title}
-                  href={pillar.link}
+                  href={gatePortalHref(pillar.link)}
                   className="kanoon-card group flex flex-col justify-between !p-0 overflow-hidden border border-slate-200/90 bg-white transition-all duration-300 hover:-translate-y-2 hover:border-blue-400 hover:shadow-2xl"
                 >
                   <div>
@@ -639,7 +674,7 @@ export default function Home() {
 
                   <div className="mt-8">
                     <Link
-                      href={localizedPersonas[activePersona].actionLink}
+                      href={gatePortalHref(localizedPersonas[activePersona].actionLink)}
                       className="btn-primary text-xs sm:text-sm px-6 py-3 font-bold"
                     >
                       <span>{localizedPersonas[activePersona].actionText}</span>

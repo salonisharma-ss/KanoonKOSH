@@ -266,6 +266,8 @@ export default defineSchema({
     title: v.string(),
     fileName: v.optional(v.string()),
     storageId: v.optional(v.id("_storage")),
+    extractedTextStorageId: v.optional(v.id("_storage")),
+    pageCount: v.optional(v.number()),
     extractedText: v.string(),
     summary: v.string(),
     importantPoints: v.array(v.string()),

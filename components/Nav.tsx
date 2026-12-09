@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { Authenticated, Unauthenticated, useQuery } from "convex/react";
+import { Authenticated, Unauthenticated, useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
@@ -24,6 +24,7 @@ export default function Nav() {
   const { signOut } = useAuthActions();
   const pathname = usePathname();
   const router = useRouter();
+  const { isAuthenticated } = useConvexAuth();
   const me = useQuery(api.accounts.me);
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -31,14 +32,21 @@ export default function Nav() {
   const [langOpen, setLangOpen] = useState(false);
   const { lang, setLang, t } = useLanguage();
 
+  const assistantHref = !isAuthenticated
+    ? "/signup"
+    : me?.accountType === "advocate"
+      ? "/dashboard?tab=assistant"
+      : "/citizen";
+  const summarizerHref = !isAuthenticated ? "/signup" : "/summarizer";
+
   const navItems = [
-    { label: t.nav.home, href: "/" },
-    { label: t.nav.about, href: "/about" },
-    { label: t.nav.services, href: "/services" },
-    { label: t.nav.assistant, href: "/citizen" },
-    { label: t.nav.summarizer, href: "/summarizer" },
-    { label: t.nav.findLawyer, href: "/marketplace" },
-    { label: t.nav.contact, href: "/contact" },
+    { label: t.nav.home, href: "/", key: "home" },
+    { label: t.nav.about, href: "/about", key: "about" },
+    { label: t.nav.services, href: "/services", key: "services" },
+    { label: t.nav.assistant, href: assistantHref, key: "assistant" },
+    { label: t.nav.summarizer, href: summarizerHref, key: "summarizer" },
+    { label: t.nav.findLawyer, href: "/marketplace", key: "marketplace" },
+    { label: t.nav.contact, href: "/contact", key: "contact" },
   ];
 
   const navRef = useRef<HTMLDivElement>(null);
@@ -95,13 +103,15 @@ export default function Nav() {
         {/* Primary Desktop Navigation */}
         <nav className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => {
+            const baseHref = item.href.split("?")[0];
             const isActive =
-              item.href === "/"
+              item.key === "home"
                 ? pathname === "/"
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                : item.href !== "/signup" &&
+                  (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
             return (
               <Link
-                key={item.href}
+                key={item.key}
                 href={item.href}
                 className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isActive
@@ -222,13 +232,15 @@ export default function Nav() {
         <div className="border-t border-white/10 bg-[#06101e] px-4 py-5 lg:hidden max-h-[85vh] overflow-y-auto shadow-2xl">
           <nav className="flex flex-col gap-1.5 text-sm text-slate-200">
             {navItems.map((item) => {
+              const baseHref = item.href.split("?")[0];
               const isActive =
-                item.href === "/"
+                item.key === "home"
                   ? pathname === "/"
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  : item.href !== "/signup" &&
+                    (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
               return (
                 <Link
-                  key={item.href}
+                  key={item.key}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={`rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${

@@ -1,18 +1,20 @@
 "use client";
 
-import { useAction, useMutation, useQuery, Authenticated, Unauthenticated } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery, Authenticated, Unauthenticated } from "convex/react";
 import { useEffect, useRef, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
+import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
+import { exportSummaryDocx } from "@/lib/wordExport";
 import {
   Scale,
   ShieldCheck,
@@ -96,6 +98,8 @@ export default function CitizenPage() {
 }
 
 function CitizenPortalContent() {
+  const router = useRouter();
+  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
 
@@ -141,17 +145,29 @@ function CitizenPortalContent() {
   const [consentDone, setConsentDone] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Document Summarizer State (Real Convex Backend)
-  const [selectedSampleDoc, setSelectedSampleDoc] = useState<number | null>(0);
-  const [docTitle, setDocTitle] = useState(SAMPLE_DOCS[0].title);
-  const [pastedDocText, setPastedDocText] = useState(SAMPLE_DOCS[0].snippet);
-  const [fileName, setFileName] = useState<string | undefined>(undefined);
-  const [storageId, setStorageId] = useState<string | undefined>(undefined);
+  // Document Summarizer State (Real Convex Backend — extracted text hidden from UI, stored in backend)
+  const [selectedSampleDoc, setSelectedSampleDoc] = useState<number | null>(null);
+  const [docTitle, setDocTitle] = useState("");
+  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
+  const [showManualPaste, setShowManualPaste] = useState(false);
+  const [pastedDocText, setPastedDocText] = useState("");
   const [docBusy, setDocBusy] = useState(false);
   const [docExtracting, setDocExtracting] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
   const [docExtractNotice, setDocExtractNotice] = useState<string | null>(null);
   const [customDocAnalysis, setCustomDocAnalysis] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.replace("/signup?role=citizen");
+    }
+  }, [authLoading, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (isAuthenticated && me?.accountType === "advocate") {
+      router.replace(activeTab === "document" ? "/summarizer" : "/dashboard?tab=assistant");
+    }
+  }, [isAuthenticated, me?.accountType, activeTab, router]);
 
   useEffect(() => {
     if (initialQuery && messages.length === 1 && !busy && me) {
@@ -347,55 +363,33 @@ function CitizenPortalContent() {
     if (!file) return;
     setDocError(null);
     setDocExtracting(true);
+    setPreparedDoc(null);
     setDocExtractNotice(
-      lang === "HI" ? `${file.name} पढ़ा जा रहा है...` : `Reading ${file.name}...`,
+      lang === "HI" ? `${file.name} प्रोसेस हो रहा है...` : `Reading ${file.name}...`,
     );
-    setFileName(file.name);
     setSelectedSampleDoc(null);
-    setStorageId(undefined);
-    setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
+    if (!docTitle.trim()) setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
 
     try {
-      const extracted = await extractTextFromFile(file, {
-        ocrLang: lang === "HI" ? "eng+hin" : "eng",
+      const prepared = await prepareDocumentForBackend(file, {
+        ocrLang: "eng",
         onStatus: (msg) => setDocExtractNotice(msg),
+        generateUploadUrl,
       });
-      if (extracted) {
-        setPastedDocText(extracted);
-        setDocExtractNotice(
-          `Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`,
-        );
-      } else {
-        setPastedDocText("");
-        setDocExtractNotice(null);
-        setDocError(
-          `Could not detect readable text in ${file.name}. Please paste the notice text below or try a clearer PDF/image.`,
-        );
-      }
-
-      if (me) {
-        try {
-          const uploadUrl = await generateUploadUrl({});
-          const uploadRes = await fetch(uploadUrl, {
-            method: "POST",
-            headers: { "Content-Type": file.type || "application/octet-stream" },
-            body: file,
-          });
-          if (uploadRes.ok) {
-            const json = await uploadRes.json();
-            setStorageId(json.storageId);
-          }
-        } catch {
-          // Optional cloud attachment failed; text extraction still proceeds cleanly.
-        }
-      }
-    } catch (err) {
+      setPreparedDoc(prepared);
+      setShowManualPaste(false);
       setPastedDocText("");
+      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
+      setDocExtractNotice(
+        `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready to summarize.`,
+      );
+    } catch (err) {
+      setPreparedDoc(null);
       setDocExtractNotice(null);
       setDocError(
         err instanceof Error
           ? err.message
-          : "Could not read file. You can paste the document text directly below.",
+          : "Could not read file. You can paste the document text manually or try a clearer PDF (up to 1,000 pages).",
       );
     } finally {
       setDocExtracting(false);
@@ -404,11 +398,11 @@ function CitizenPortalContent() {
   }
 
   async function analyzeCustomDocument() {
-    if (!pastedDocText.trim()) {
+    if (!preparedDoc && !pastedDocText.trim()) {
       setDocError(
         lang === "HI"
-          ? "कृपया पहले दस्तावेज़ का टेक्स्ट पेस्ट करें या साफ़ PDF/DOCX/TXT अपलोड करें।"
-          : "No readable text found yet. Please paste the document text above or upload a clearer PDF/DOCX/TXT.",
+          ? "कृपया पहले PDF/DOCX/फोटो अपलोड करें या टेक्स्ट पेस्ट करें।"
+          : "Please upload a document (up to 1,000 pages) or paste notice text first.",
       );
       return;
     }
@@ -416,16 +410,19 @@ function CitizenPortalContent() {
     setDocError(null);
 
     try {
+      const resolvedTitle = docTitle.trim() || preparedDoc?.title || "Legal Notice Summary";
       const res = await analyzeDocument({
-        title: docTitle.trim() || fileName || "Legal Notice Summary",
-        fileName,
-        storageId: storageId as any,
-        text: pastedDocText,
+        title: resolvedTitle,
+        fileName: preparedDoc?.fileName,
+        storageId: preparedDoc?.storageId,
+        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
+        pageCount: preparedDoc?.pageCount,
+        text: preparedDoc ? preparedDoc.inlineText : pastedDocText.trim(),
         mode: "citizen",
         language: lang,
       });
       setCustomDocAnalysis({
-        title: docTitle.trim() || fileName || "Legal Notice Summary",
+        title: resolvedTitle,
         summary: res.summary,
         importantPoints: res.importantPoints,
         keyClauses: res.keyClauses,
@@ -439,148 +436,44 @@ function CitizenPortalContent() {
     }
   }
 
-  function downloadSummary(item: any) {
-    const content = [
-      `NYAYASETU DOCUMENT SUMMARY: ${item.title}`,
-      `Risk Level: ${item.riskLevel}`,
-      "",
-      "PLAIN-LANGUAGE EXPLANATION:",
-      item.summary,
-      "",
-      "IMPORTANT POINTS:",
-      ...(item.importantPoints || []).map((p: string) => `- ${p}`),
-      "",
-      "KEY CLAUSES:",
-      ...(item.keyClauses || []).map((c: string) => `- ${c}`),
-      "",
-      "DEADLINES & OBLIGATIONS:",
-      item.deadlinesAndObligations,
-    ].join("\n");
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(item.title || "notice-summary").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  function downloadSummaryWord(item: any) {
+    exportSummaryDocx({
+      title: item.title || "Legal Notice Summary",
+      badge: item.riskLevel,
+      subtitle: "Client Plain-Language Summary",
+      sections: [
+        { heading: "Summary", body: item.summary },
+        { heading: "Important Points", items: item.importantPoints },
+        { heading: "Key Clauses", items: item.keyClauses },
+        { heading: "Deadlines & Obligations", body: item.deadlinesAndObligations },
+      ],
+    });
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
       <Nav />
 
-      {/* Gated Experience for Unauthenticated Visitors */}
+      {/* Redirecting Unauthenticated Visitors to Sign Up */}
       <Unauthenticated>
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 sm:px-6">
-          <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl grid lg:grid-cols-12">
-            <div className="relative min-h-[380px] lg:col-span-5 flex flex-col justify-between overflow-hidden bg-[#0b1728] p-8 text-white">
-              <Image
-                src="/images/citizen-help.jpg.avif"
-                alt="NyayaSetu Citizen Legal Consultation"
-                fill
-                priority
-                className="object-cover opacity-35"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-[#0b1728]/75 to-transparent" />
-
-              <div className="relative z-10">
-                <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/20 px-3.5 py-1 text-xs font-bold text-cyan-200 backdrop-blur-md">
-                  <Scale size={14} />
-                  <span>Citizen Legal AI & Protection</span>
-                </div>
-
-                <h2 className="mt-5 text-2xl sm:text-3xl font-black text-white leading-snug">
-                  Your Rights in Everyday Plain Words
-                </h2>
-                <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                  Understand legal demand notices, tenancy disputes, consumer claims, and motor accidents without paying fees just to decipher a letter.
-                </p>
-              </div>
-
-              <div className="relative z-10 space-y-2.5 pt-6 border-t border-white/10 text-xs">
-                <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/10 p-2.5 backdrop-blur-md">
-                  <ShieldCheck size={16} className="text-emerald-400 shrink-0" />
-                  <span className="text-slate-200">DPDP Act Compliant: Automatic identity masking</span>
-                </div>
-                <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/10 p-2.5 backdrop-blur-md">
-                  <CheckCircle2 size={16} className="text-amber-400 shrink-0" />
-                  <span className="text-slate-200">100% Free for Citizens & Litigants</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between bg-white">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-800 border border-blue-200">
-                    Client Account Required
-                  </span>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <Lock size={13} /> Secure Access
-                  </span>
-                </div>
-
-                <h3 className="mt-4 text-2xl font-black text-[#081a33]">
-                  Sign In to Start Your Legal Consultation
-                </h3>
-                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">
-                  Sign in with your client account to ask legal questions, save chat history, and upload notices for real AI summarization.
-                </p>
-
-                <div className="mt-6 space-y-2.5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    What you can access once signed in:
-                  </p>
-                  <div className="space-y-2">
-                    <div className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-xs text-slate-700">
-                      <Sparkles size={16} className="text-blue-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-slate-900">Tenancy & Eviction Notices:</span>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Know your rights under Section 106 TPA before vacating or paying disputed arrears.</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-xs text-slate-700">
-                      <Sparkles size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-slate-900">Consumer Protection Claims:</span>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Defective products, service denial, and filing steps before District Consumer Commissions.</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-xs text-slate-700">
-                      <Sparkles size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-slate-900">Motor Accident & Cheque Bounce:</span>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Claim compensation under MACT Section 166 or respond to 15-day Section 138 demand notices.</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
-                <Link
-                  href="/login?role=citizen"
-                  className="btn-primary flex-1 flex items-center justify-center gap-2 py-3.5 px-5 text-xs sm:text-sm font-bold shadow-lg shadow-blue-600/20"
-                >
-                  <UserCheck size={16} />
-                  <span>Sign In as Client</span>
-                  <ArrowRight size={14} />
-                </Link>
-
-                <Link
-                  href="/signup?role=citizen"
-                  className="btn-outline flex-1 flex items-center justify-center gap-2 py-3.5 px-5 text-xs sm:text-sm font-bold"
-                >
-                  <span>Create Free Client Account</span>
-                </Link>
-              </div>
-
-              <p className="mt-3 text-center text-[11px] text-slate-400">
-                Are you an advocate?{" "}
-                <Link href="/signup?role=advocate" className="text-blue-600 hover:underline font-semibold">
-                  Register in the Advocate Portal →
-                </Link>
-              </p>
+        <main className="mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-4 py-16">
+          <div className="kanoon-card w-full text-center py-10 space-y-3">
+            <Loader2 size={28} className="mx-auto animate-spin text-blue-600" />
+            <h1 className="text-lg font-black text-[#081a33]">
+              {lang === "HI" ? "साइन अप आवश्यक है" : "Sign Up Required"}
+            </h1>
+            <p className="text-xs text-slate-500">
+              {lang === "HI"
+                ? "AI Legal Assistant और Document Summarizer का उपयोग करने के लिए साइन अप या लॉग इन करें।"
+                : "Please create a client account or sign in to access the Legal Assistant and Document Summarizer."}
+            </p>
+            <div className="pt-2 flex justify-center gap-2.5">
+              <Link href="/signup?role=citizen" className="btn-primary text-xs px-5 py-2.5">
+                Create Free Client Account
+              </Link>
+              <Link href="/login?role=citizen" className="btn-outline text-xs px-5 py-2.5">
+                Sign In
+              </Link>
             </div>
           </div>
         </main>
@@ -1104,10 +997,11 @@ function CitizenPortalContent() {
                         type="button"
                         onClick={() => {
                           setSelectedSampleDoc(idx);
+                          setPreparedDoc(null);
+                          setDocExtractNotice(null);
+                          setShowManualPaste(true);
                           setDocTitle(doc.title);
                           setPastedDocText(doc.snippet);
-                          setFileName(undefined);
-                          setStorageId(undefined);
                           setCustomDocAnalysis(null);
                         }}
                         className={`w-full text-left rounded-2xl p-3 border text-xs font-semibold transition ${
@@ -1126,9 +1020,12 @@ function CitizenPortalContent() {
                 </div>
 
                 <div className="kanoon-card space-y-3">
-                  <h3 className="text-sm font-black text-[#081a33]">Upload or Paste Document</h3>
+                  <h3 className="text-sm font-black text-[#081a33]">Upload Legal Document</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Supports PDFs up to 1,000 pages, DOCX, TXT &amp; photos. Extracted text stays hidden &amp; secured in backend.
+                  </p>
 
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-3.5 text-xs font-bold text-slate-700 hover:border-blue-400">
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-xs font-bold text-slate-700 hover:border-blue-400">
                     {docExtracting ? (
                       <Loader2 size={16} className="animate-spin text-blue-600" />
                     ) : (
@@ -1136,10 +1033,10 @@ function CitizenPortalContent() {
                     )}
                     <span>
                       {docExtracting
-                        ? "Reading document..."
-                        : fileName
-                          ? `File: ${fileName}`
-                          : "Upload .pdf, .docx, .txt, or photo"}
+                        ? "Processing in backend..."
+                        : preparedDoc
+                          ? `Ready: ${preparedDoc.fileName}`
+                          : "Upload .pdf (up to 1,000 pages), .docx, .txt, or photo"}
                     </span>
                     <input
                       type="file"
@@ -1149,7 +1046,27 @@ function CitizenPortalContent() {
                       onChange={(e) => void handleFileUpload(e)}
                     />
                   </label>
-                  {docExtractNotice && (
+
+                  {preparedDoc && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                      <span className="truncate font-semibold">
+                        {preparedDoc.fileName}
+                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored in backend
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreparedDoc(null);
+                          setDocExtractNotice(null);
+                        }}
+                        className="text-emerald-700 hover:text-red-600 shrink-0"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
+
+                  {docExtractNotice && !preparedDoc && (
                     <p className="text-[11px] font-medium text-blue-700">{docExtractNotice}</p>
                   )}
 
@@ -1160,15 +1077,26 @@ function CitizenPortalContent() {
                     onChange={(e) => setDocTitle(e.target.value)}
                   />
 
-                  <textarea
-                    className="input min-h-[140px] text-xs leading-5"
-                    placeholder="Paste document text here..."
-                    value={pastedDocText}
-                    onChange={(e) => {
-                      setPastedDocText(e.target.value);
-                      setSelectedSampleDoc(null);
-                    }}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowManualPaste((v) => !v)}
+                    className="text-[11px] font-bold text-blue-600 hover:underline"
+                  >
+                    {showManualPaste ? "Hide manual text box" : "Or paste notice text manually"}
+                  </button>
+
+                  {showManualPaste && (
+                    <textarea
+                      className="input min-h-[120px] text-xs leading-5"
+                      placeholder="Paste document text manually..."
+                      value={pastedDocText}
+                      onChange={(e) => {
+                        setPreparedDoc(null);
+                        setPastedDocText(e.target.value);
+                        setSelectedSampleDoc(null);
+                      }}
+                    />
+                  )}
 
                   {docError && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
@@ -1216,11 +1144,11 @@ function CitizenPortalContent() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => downloadSummary(customDocAnalysis)}
+                            onClick={() => downloadSummaryWord(customDocAnalysis)}
                             className="btn-outline py-1 px-2.5 text-[11px]"
                           >
                             <Download size={12} />
-                            <span>.TXT</span>
+                            <span>Word (.docx)</span>
                           </button>
                           <button
                             type="button"

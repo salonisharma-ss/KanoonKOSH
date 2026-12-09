@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import RoleGuard from "@/components/RoleGuard";
@@ -11,7 +12,9 @@ export default function Dashboard() {
       <Nav />
       <main className="page-container flex-1 py-8">
         <RoleGuard requiredRole="advocate">
-          <LawyerDashboardView />
+          <Suspense fallback={<div className="h-64 animate-pulse rounded-3xl bg-white" />}>
+            <LawyerDashboardView />
+          </Suspense>
         </RoleGuard>
       </main>
       <Footer />
