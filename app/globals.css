@@ -117,6 +117,13 @@ body {
   transform: translateY(0);
 }
 
+.btn-primary:disabled, .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 /* Secondary / Outline Button */
 .btn-outline, .btn-ghost {
   display: inline-flex;
@@ -139,6 +146,12 @@ body {
   background-color: #eff6ff;
   color: #1d4ed8;
   transform: translateY(-1px);
+}
+
+.btn-outline:disabled, .btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .btn-outline-dark {

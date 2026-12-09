@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Trash2,
   BookOpen,
+  Loader2,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
@@ -83,6 +84,7 @@ export default function SummarizerPage() {
           `Extracted ${extracted.split(/\s+/).length} words from ${file.name}. Ready to summarize.`,
         );
       } else {
+        setText("");
         setExtractNotice(null);
         setError(
           `Could not detect readable text in ${file.name}. Please paste the document text below or upload a clearer PDF/image.`,
@@ -105,9 +107,14 @@ export default function SummarizerPage() {
           // Storage attachment is optional; text extraction already succeeded.
         }
       }
-    } catch {
+    } catch (err) {
+      setText("");
       setExtractNotice(null);
-      setError("Could not read file. You can paste the document text directly below.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not read file. You can paste the document text directly below.",
+      );
     } finally {
       setExtracting(false);
       e.target.value = "";
@@ -116,7 +123,14 @@ export default function SummarizerPage() {
 
   async function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      setError(
+        lang === "HI"
+          ? "सारांश बनाने के लिए पहले दस्तावेज़ का टेक्स्ट पेस्ट करें या साफ़ PDF/DOCX/TXT अपलोड करें।"
+          : "No readable text found yet. Please paste the document text above or upload a clearer PDF/DOCX/TXT.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -249,7 +263,11 @@ export default function SummarizerPage() {
               <div>
                 <label className="label">Upload PDF or Text File</label>
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
-                  <Upload size={22} className="text-blue-600 mb-1.5" />
+                  {extracting ? (
+                    <Loader2 size={22} className="animate-spin text-blue-600 mb-1.5" />
+                  ) : (
+                    <Upload size={22} className="text-blue-600 mb-1.5" />
+                  )}
                   <span className="text-xs font-bold text-slate-700">
                     {extracting
                       ? "Extracting text..."
@@ -264,6 +282,7 @@ export default function SummarizerPage() {
                     type="file"
                     accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
                     className="hidden"
+                    disabled={extracting}
                     onChange={(e) => void handleFileChange(e)}
                   />
                 </label>
@@ -294,7 +313,6 @@ export default function SummarizerPage() {
                 <textarea
                   id="doc-text"
                   rows={8}
-                  required
                   className="input text-xs leading-relaxed"
                   placeholder="Paste legal notice, contract, FIR, or court order text here..."
                   value={text}
@@ -310,16 +328,18 @@ export default function SummarizerPage() {
 
               <button
                 type="submit"
-                disabled={busy || !text.trim()}
+                disabled={busy || extracting}
                 className="btn-primary w-full py-3 text-xs sm:text-sm font-bold"
               >
                 <Sparkles size={15} />
                 <span>
-                  {busy
-                    ? "Extracting & Summarizing..."
-                    : mode === "advocate"
-                      ? "Generate Structured Case Summary"
-                      : "Generate Plain-Language Summary"}
+                  {extracting
+                    ? "Extracting Document Text..."
+                    : busy
+                      ? "Summarizing with AI..."
+                      : mode === "advocate"
+                        ? "Generate Structured Case Summary"
+                        : "Generate Plain-Language Summary"}
                 </span>
               </button>
             </div>

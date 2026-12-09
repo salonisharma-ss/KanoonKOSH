@@ -35,6 +35,7 @@ import {
   Copy,
   Check,
   X,
+  Loader2,
 } from "lucide-react";
 
 type Msg = { role: "user" | "assistant"; content: string; timestamp?: string };
@@ -147,6 +148,7 @@ function CitizenPortalContent() {
   const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [storageId, setStorageId] = useState<string | undefined>(undefined);
   const [docBusy, setDocBusy] = useState(false);
+  const [docExtracting, setDocExtracting] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
   const [docExtractNotice, setDocExtractNotice] = useState<string | null>(null);
   const [customDocAnalysis, setCustomDocAnalysis] = useState<any | null>(null);
@@ -223,11 +225,13 @@ function CitizenPortalContent() {
         return;
       }
       setAttachedDoc({ name: file.name, text: extracted });
-    } catch {
+    } catch (err) {
       setChatDocError(
-        lang === "HI"
-          ? `${file.name} पढ़ने में समस्या आई। कृपया दूसरी फ़ाइल या टेक्स्ट चुनें।`
-          : `Failed to read ${file.name}. Please try another file.`,
+        err instanceof Error
+          ? err.message
+          : lang === "HI"
+            ? `${file.name} पढ़ने में समस्या आई। कृपया दूसरी फ़ाइल या टेक्स्ट चुनें।`
+            : `Failed to read ${file.name}. Please try another file.`,
       );
     } finally {
       setChatDocBusy(false);
@@ -342,6 +346,7 @@ function CitizenPortalContent() {
     const file = e.target.files?.[0];
     if (!file) return;
     setDocError(null);
+    setDocExtracting(true);
     setDocExtractNotice(
       lang === "HI" ? `${file.name} पढ़ा जा रहा है...` : `Reading ${file.name}...`,
     );
@@ -361,6 +366,7 @@ function CitizenPortalContent() {
           `Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`,
         );
       } else {
+        setPastedDocText("");
         setDocExtractNotice(null);
         setDocError(
           `Could not detect readable text in ${file.name}. Please paste the notice text below or try a clearer PDF/image.`,
@@ -383,16 +389,29 @@ function CitizenPortalContent() {
           // Optional cloud attachment failed; text extraction still proceeds cleanly.
         }
       }
-    } catch {
+    } catch (err) {
+      setPastedDocText("");
       setDocExtractNotice(null);
-      setDocError("Could not read file. You can paste the document text directly below.");
+      setDocError(
+        err instanceof Error
+          ? err.message
+          : "Could not read file. You can paste the document text directly below.",
+      );
     } finally {
+      setDocExtracting(false);
       e.target.value = "";
     }
   }
 
   async function analyzeCustomDocument() {
-    if (!pastedDocText.trim()) return;
+    if (!pastedDocText.trim()) {
+      setDocError(
+        lang === "HI"
+          ? "कृपया पहले दस्तावेज़ का टेक्स्ट पेस्ट करें या साफ़ PDF/DOCX/TXT अपलोड करें।"
+          : "No readable text found yet. Please paste the document text above or upload a clearer PDF/DOCX/TXT.",
+      );
+      return;
+    }
     setDocBusy(true);
     setDocError(null);
 
@@ -1004,11 +1023,16 @@ function CitizenPortalContent() {
                       className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#081a33]"
                       title="Attach PDF, DOCX, TXT, or scanned image"
                     >
-                      <Paperclip size={15} />
+                      {chatDocBusy ? (
+                        <Loader2 size={15} className="animate-spin text-blue-600" />
+                      ) : (
+                        <Paperclip size={15} />
+                      )}
                       <input
                         type="file"
                         accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
                         className="hidden"
+                        disabled={chatDocBusy}
                         onChange={(e) => void handleChatAttach(e)}
                       />
                     </label>
@@ -1105,12 +1129,23 @@ function CitizenPortalContent() {
                   <h3 className="text-sm font-black text-[#081a33]">Upload or Paste Document</h3>
 
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-3.5 text-xs font-bold text-slate-700 hover:border-blue-400">
-                    <Upload size={16} className="text-blue-600" />
-                    <span>{fileName ? `File: ${fileName}` : "Upload .pdf, .docx, .txt, or photo"}</span>
+                    {docExtracting ? (
+                      <Loader2 size={16} className="animate-spin text-blue-600" />
+                    ) : (
+                      <Upload size={16} className="text-blue-600" />
+                    )}
+                    <span>
+                      {docExtracting
+                        ? "Reading document..."
+                        : fileName
+                          ? `File: ${fileName}`
+                          : "Upload .pdf, .docx, .txt, or photo"}
+                    </span>
                     <input
                       type="file"
                       accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
                       className="hidden"
+                      disabled={docExtracting}
                       onChange={(e) => void handleFileUpload(e)}
                     />
                   </label>
@@ -1144,12 +1179,16 @@ function CitizenPortalContent() {
                   <button
                     type="button"
                     className="btn w-full text-xs py-2.5"
-                    disabled={docBusy || !pastedDocText.trim()}
+                    disabled={docBusy || docExtracting}
                     onClick={() => void analyzeCustomDocument()}
                   >
                     <Sparkles size={14} className="mr-1.5" />
                     <span>
-                      {docBusy ? "Analyzing & Saving..." : "Summarize Document with AI"}
+                      {docExtracting
+                        ? "Reading Document..."
+                        : docBusy
+                          ? "Analyzing & Saving..."
+                          : "Summarize Document with AI"}
                     </span>
                   </button>
                 </div>

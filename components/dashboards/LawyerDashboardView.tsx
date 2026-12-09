@@ -34,6 +34,7 @@ import {
   Check,
   X,
   MessageSquare,
+  Loader2,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
@@ -554,8 +555,12 @@ function LawyerAssistantPanel() {
         return;
       }
       setAttachedDoc({ name: file.name, text: extracted });
-    } catch {
-      setDocError(`Failed to read ${file.name}. Please try another file.`);
+    } catch (err) {
+      setDocError(
+        err instanceof Error
+          ? err.message
+          : `Failed to read ${file.name}. Please try another file.`,
+      );
     } finally {
       setExtractingDoc(false);
       setDocStatus(null);
@@ -752,11 +757,16 @@ function LawyerAssistantPanel() {
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
             title="Attach PDF, DOCX, TXT, or scanned image"
           >
-            <Paperclip size={15} />
+            {extractingDoc ? (
+              <Loader2 size={15} className="animate-spin text-blue-600" />
+            ) : (
+              <Paperclip size={15} />
+            )}
             <input
               type="file"
               accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
               className="hidden"
+              disabled={extractingDoc}
               onChange={(e) => void handleAttach(e)}
             />
           </label>
@@ -819,6 +829,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
         setText(extracted);
         setExtractNotice(`Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`);
       } else {
+        setText("");
         setExtractNotice(null);
         setError(`Could not extract readable text from ${file.name}. Please paste the document text below.`);
       }
@@ -837,9 +848,14 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
       } catch {
         // Optional cloud storage upload failed; text extraction still proceeds.
       }
-    } catch {
+    } catch (err) {
+      setText("");
       setExtractNotice(null);
-      setError(`Could not read ${file.name}. You can paste the document text directly below.`);
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Could not read ${file.name}. You can paste the document text directly below.`,
+      );
     } finally {
       setExtracting(false);
       e.target.value = "";
@@ -848,7 +864,10 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
 
   async function runAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      setError("No readable text found yet. Please paste case text above or upload a clearer file.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -911,16 +930,21 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
 
         <textarea
           rows={5}
-          required
           className="input text-xs"
           placeholder="Paste judgment, plaint, written statement, or legal notice text..."
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
 
-        <button type="submit" disabled={busy || extracting || !text.trim()} className="btn-primary text-xs">
+        <button type="submit" disabled={busy || extracting} className="btn-primary text-xs">
           <Sparkles size={14} />
-          <span>{busy ? "Generating Structured Summary..." : "Analyze Case Document"}</span>
+          <span>
+            {extracting
+              ? "Reading Case Document..."
+              : busy
+                ? "Generating Structured Summary..."
+                : "Analyze Case Document"}
+          </span>
         </button>
       </form>
 
