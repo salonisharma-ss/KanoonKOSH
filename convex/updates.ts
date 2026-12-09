@@ -220,6 +220,46 @@ export const seedDemoUpdates = mutation({
         practiceAreas: ["Property / Tenancy"],
         publishedAt: now - 6 * day,
       },
+      {
+        title: "Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023 e-FIR & Zero FIR Rollout",
+        summary:
+          "Ministry of Home Affairs & State Police notifications mandate registration of Zero FIR irrespective of territorial jurisdiction and electronic summons tracking under BNSS 2023.",
+        source: "Ministry of Law & Home Affairs",
+        kind: "legislation" as const,
+        jurisdiction: "IN",
+        practiceAreas: ["Criminal Law", "Constitutional & Rights"],
+        publishedAt: now - 2 * day,
+      },
+      {
+        title: "Supreme Court guidelines on Section 138 NI Act interim compensation",
+        summary:
+          "The Supreme Court outlined discretionary parameters under Section 143A NI Act for directing interim compensation in cheque dishonour trials after examining prima facie defence.",
+        source: "SC",
+        kind: "judgment" as const,
+        jurisdiction: "IN",
+        practiceAreas: ["Cheque Bounce", "Commercial Litigation"],
+        publishedAt: now - 4 * day,
+      },
+      {
+        title: "e-Courts Phase III & Digital Personal Data Protection (DPDP) Compliance Notice",
+        summary:
+          "Department of Justice announces expanded paperless filing workflows across District Courts alongside institutional data minimization & consent norms for client legal records.",
+        source: "Department of Justice / Gazette",
+        kind: "news" as const,
+        jurisdiction: "IN",
+        practiceAreas: ["Cyber Law", "Legal Practice"],
+        publishedAt: now - 5 * day,
+      },
+      {
+        title: "Bar Council Advisory on Verified Digital Directories & Rule 36 Neutrality",
+        summary:
+          "Reiterates that legal technology platforms may display verified enrolment credentials, practice areas, and consultation particulars strictly without commercial solicitation or paid ranking.",
+        source: "Bar Council Notification",
+        kind: "news" as const,
+        jurisdiction: "IN",
+        practiceAreas: ["Legal Practice", "Advocate Ethics"],
+        publishedAt: now - 8 * day,
+      },
     ];
     let n = 0;
     for (const item of demo) {

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
 import RoleGuard from "@/components/RoleGuard";
 import {
   Users,
@@ -38,8 +37,6 @@ export default function LeadsPage() {
           <Leads />
         </RoleGuard>
       </main>
-
-      <Footer />
     </div>
   );
 }

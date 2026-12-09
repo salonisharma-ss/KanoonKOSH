@@ -9,7 +9,6 @@ import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -1226,8 +1225,6 @@ function CitizenPortalContent() {
           )}
         </main>
       </Authenticated>
-
-      <Footer />
     </div>
   );
 }

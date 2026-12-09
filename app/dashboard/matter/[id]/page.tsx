@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
 import RoleGuard from "@/components/RoleGuard";
 import {
   ArrowLeft,
@@ -36,7 +35,6 @@ export default function MatterPage() {
           <MatterDetailContent />
         </RoleGuard>
       </main>
-      <Footer />
     </div>
   );
 }

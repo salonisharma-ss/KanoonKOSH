@@ -36,6 +36,10 @@ import {
   X,
   MessageSquare,
   Loader2,
+  PenTool,
+  Upload,
+  Save,
+  FilePlus2,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
@@ -51,6 +55,7 @@ type LawyerTab =
   | "overview"
   | "requests"
   | "practice"
+  | "drafting"
   | "assistant"
   | "summarizer"
   | "availability"
@@ -61,10 +66,11 @@ const LAWYER_TABS: { id: LawyerTab; label: string; icon: any }[] = [
   { id: "overview", label: "Professional Overview", icon: LayoutDashboard },
   { id: "requests", label: "Client Requests & Appointments", icon: Calendar },
   { id: "practice", label: "Clients & Case Management", icon: Briefcase },
+  { id: "drafting", label: "Legal Drafting Studio", icon: PenTool },
   { id: "assistant", label: "Legal Assistant (Lawyers)", icon: BrainCircuit },
   { id: "summarizer", label: "Case Document Summarizer", icon: FileSearch },
   { id: "availability", label: "Availability & History", icon: Clock },
-  { id: "profile", label: "Lawyer Profile & Settings", icon: Settings },
+  { id: "profile", label: "Profile & Verification", icon: Settings },
   { id: "notifications", label: "Notifications", icon: Bell },
 ];
 
@@ -86,6 +92,7 @@ export default function LawyerDashboardView() {
         "overview",
         "requests",
         "practice",
+        "drafting",
         "assistant",
         "summarizer",
         "availability",
@@ -101,6 +108,7 @@ export default function LawyerDashboardView() {
     { id: "overview", label: t.dashboards.lawyerTabs.overview, icon: LayoutDashboard },
     { id: "requests", label: t.dashboards.lawyerTabs.requests, icon: Calendar },
     { id: "practice", label: t.dashboards.lawyerTabs.practice, icon: Briefcase },
+    { id: "drafting", label: t.dashboards.lawyerTabs.drafting, icon: PenTool },
     { id: "assistant", label: t.dashboards.lawyerTabs.assistant, icon: BrainCircuit },
     { id: "summarizer", label: t.dashboards.lawyerTabs.summarizer, icon: FileSearch },
     { id: "availability", label: t.dashboards.lawyerTabs.availability, icon: Clock },
@@ -178,15 +186,35 @@ export default function LawyerDashboardView() {
         </div>
       </section>
 
-      {/* Verification Status Notice when pending */}
+      {/* Verification Status Notice when pending or rejected */}
       {!isVerified && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div
+          className={`rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            lawyerProfile?.verificationStatus === "rejected"
+              ? "border-rose-200 bg-rose-50/90 text-rose-950"
+              : "border-amber-200 bg-amber-50/80 text-amber-950"
+          }`}
+        >
           <div className="flex items-start gap-2.5">
-            <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+            <AlertCircle
+              size={18}
+              className={`shrink-0 mt-0.5 ${
+                lawyerProfile?.verificationStatus === "rejected"
+                  ? "text-rose-600"
+                  : "text-amber-600"
+              }`}
+            />
             <div>
-              <p className="font-bold">Profile Verification Pending</p>
-              <p className="text-amber-900/80">
-                Your Bar Council credentials ({lawyerProfile?.bciEnrolmentNo || "not provided yet"}) are awaiting review. Your profile will not be displayed as a verified lawyer in the public directory until approved.
+              <p className="font-bold">
+                {lawyerProfile?.verificationStatus === "rejected"
+                  ? "Verification Rejected — Action Required"
+                  : "Profile Verification Pending"}
+              </p>
+              <p className="mt-0.5 opacity-90">
+                {lawyerProfile?.verificationStatus === "rejected"
+                  ? lawyerProfile?.verificationRemarks ||
+                    "Your KYC or Bar Council documents require correction before approval."
+                  : `Your Bar Council credentials (${lawyerProfile?.bciEnrolmentNo || "not provided yet"}), photo, and KYC documents are awaiting admin review. Your chambers will automatically appear in the public Lawyer Chamber once verified.`}
               </p>
             </div>
           </div>
@@ -195,7 +223,9 @@ export default function LawyerDashboardView() {
             onClick={() => setActiveTab("profile")}
             className="btn-outline text-xs py-1.5 px-3 shrink-0"
           >
-            Update Credentials
+            {lawyerProfile?.verificationStatus === "rejected"
+              ? "Fix & Resubmit KYC"
+              : "Manage Profile & KYC"}
           </button>
         </div>
       )}
@@ -266,6 +296,8 @@ export default function LawyerDashboardView() {
               </div>
             </div>
           )}
+
+          {activeTab === "drafting" && <LawyerDraftingPanel firmId={me.firmId} />}
 
           {activeTab === "assistant" && <LawyerAssistantPanel />}
 
@@ -1170,21 +1202,430 @@ function AvailabilityAndHistoryPanel({
   );
 }
 
+function LawyerDraftingPanel({ firmId }: { firmId: string }) {
+  const { lang } = useLanguage();
+  const drafts = useQuery(api.drafting.listMyDrafts);
+  const matters = useQuery(api.crm.listMatters, { firmId: firmId as any });
+  const createOrGenerate = useAction(api.drafting.createOrGenerateChamberDraft);
+  const updateDraft = useMutation(api.drafting.updateChamberDraft);
+  const deleteDraft = useMutation(api.drafting.deleteChamberDraft);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [docType, setDocType] = useState("Legal Notice (Sec 138 NI Act / Civil)");
+  const [matterId, setMatterId] = useState("");
+  const [facts, setFacts] = useState("");
+  const [editorTitle, setEditorTitle] = useState("");
+  const [editorContent, setEditorContent] = useState("");
+  const [editorStatus, setEditorStatus] = useState<"draft" | "review" | "final">("draft");
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const activeDraft = drafts?.find((d: any) => d._id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (activeDraft) {
+      setEditorTitle(activeDraft.title || "");
+      setEditorContent(activeDraft.content || "");
+      setEditorStatus(
+        activeDraft.status === "final" || activeDraft.status === "review"
+          ? activeDraft.status
+          : "draft",
+      );
+    }
+  }, [selectedId, activeDraft?._id]);
+
+  async function handleCreateDraft(mode: "ai" | "blank") {
+    if (!title.trim()) {
+      setMsg("Please enter a draft title first.");
+      return;
+    }
+    setBusy(true);
+    setMsg("");
+    try {
+      const cleanTitle = title.trim();
+      const created = await createOrGenerate({
+        title: cleanTitle,
+        docType,
+        facts: facts.trim(),
+        matterId: matterId ? (matterId as any) : undefined,
+        mode,
+        language: lang,
+      });
+      setSelectedId(created.draftId);
+      setEditorTitle(cleanTitle);
+      setEditorContent(created.content);
+      setEditorStatus("draft");
+      setTitle("");
+      setFacts("");
+      setMsg(mode === "ai" ? "AI draft prepared in your Drafting Studio." : "Blank template created.");
+    } catch (e: any) {
+      setMsg(e?.message || "Failed to generate draft.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveDraft() {
+    if (!selectedId) return;
+    setSaving(true);
+    setMsg("");
+    try {
+      await updateDraft({
+        draftId: selectedId as any,
+        title: editorTitle.trim(),
+        content: editorContent,
+        status: editorStatus,
+      });
+      setMsg("Draft changes saved.");
+    } catch (e: any) {
+      setMsg(e?.message || "Failed to save draft.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteDraft(id: string) {
+    await deleteDraft({ draftId: id as any });
+    if (selectedId === id) {
+      setSelectedId(null);
+      setEditorTitle("");
+      setEditorContent("");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="kanoon-card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-black text-[#081a33] flex items-center gap-2">
+              <PenTool size={18} className="text-amber-600" />
+              Legal Drafting Studio (Advocates)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Prepare, AI-draft, edit, link to active case matters, and export court-ready Word (.docx) or PDF pleadings.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label">Draft Title *</label>
+            <input
+              className="input text-xs"
+              placeholder="e.g. Legal Notice u/s 138 NI Act — Sharma vs Verma"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="label">Document Type / Template</label>
+            <select
+              className="input text-xs"
+              value={docType}
+              onChange={(e) => setDocType(e.target.value)}
+            >
+              <option>Legal Notice (Sec 138 NI Act / Civil)</option>
+              <option>Reply to Legal Notice</option>
+              <option>Anticipatory / Regular Bail Application (BNSS)</option>
+              <option>Civil Plaint / Suit Petition</option>
+              <option>Written Statement</option>
+              <option>Consumer Complaint (CPA 2019)</option>
+              <option>Commercial / Leave & License Agreement</option>
+              <option>Affidavit / Vakalatnama</option>
+              <option>Writ Petition (Art. 226)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Link to Case / Matter (Optional)</label>
+            <select
+              className="input text-xs"
+              value={matterId}
+              onChange={(e) => setMatterId(e.target.value)}
+            >
+              <option value="">No linked matter</option>
+              {matters?.map((m: any) => (
+                <option key={m._id} value={m._id}>
+                  {m.title} ({m.status})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="label">Facts, Parties, Reliefs & Statutory Context</label>
+          <textarea
+            rows={3}
+            className="input text-xs"
+            placeholder="Describe client name, opposite party, dates, cheque/agreement details, court jurisdiction, and specific reliefs sought..."
+            value={facts}
+            onChange={(e) => setFacts(e.target.value)}
+          />
+        </div>
+
+        {msg && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">
+            {msg}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleCreateDraft("ai")}
+            className="btn-primary text-xs px-4 py-2 inline-flex items-center gap-1.5"
+          >
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            Generate AI Legal Draft
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleCreateDraft("blank")}
+            className="btn-outline text-xs px-4 py-2 inline-flex items-center gap-1.5"
+          >
+            <FilePlus2 size={14} /> Create Structured Template
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-4 space-y-2.5">
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">
+            Saved Chamber Drafts ({drafts?.length ?? 0})
+          </h3>
+          {!drafts || drafts.length === 0 ? (
+            <div className="kanoon-card text-center py-8 text-xs text-slate-500">
+              No saved drafts yet. Generate or create one above.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+              {drafts.map((d: any) => (
+                <div
+                  key={d._id}
+                  onClick={() => setSelectedId(d._id)}
+                  className={`cursor-pointer rounded-2xl border p-3.5 transition ${
+                    selectedId === d._id
+                      ? "border-[#081a33] bg-[#081a33]/5 shadow-sm"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-[#081a33] truncate">{d.title}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{d.docType}</p>
+                      {d.matterTitle && (
+                        <p className="text-[10px] font-semibold text-blue-700 mt-0.5 truncate">
+                          Matter: {d.matterTitle}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteDraft(d._id);
+                      }}
+                      className="text-slate-400 hover:text-rose-600 p-1"
+                      title="Delete draft"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px]">
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-bold uppercase ${
+                        d.status === "final"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : d.status === "review"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {d.status}
+                    </span>
+                    <span className="text-slate-400">
+                      {new Date(d.updatedAt).toLocaleDateString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="xl:col-span-8">
+          {!selectedId ? (
+            <div className="kanoon-card text-center py-16 text-xs text-slate-500">
+              Select a saved draft on the left or create a new draft above to open the editor workspace.
+            </div>
+          ) : (
+            <div className="kanoon-card space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <input
+                  className="input text-sm font-bold flex-1 min-w-[200px]"
+                  value={editorTitle}
+                  onChange={(e) => setEditorTitle(e.target.value)}
+                />
+                <select
+                  className="input text-xs w-auto"
+                  value={editorStatus}
+                  onChange={(e) => setEditorStatus(e.target.value as any)}
+                >
+                  <option value="draft">Draft</option>
+                  <option value="review">Under Review</option>
+                  <option value="final">Finalized</option>
+                </select>
+              </div>
+
+              <textarea
+                rows={16}
+                className="input font-mono text-xs leading-relaxed"
+                value={editorContent}
+                onChange={(e) => setEditorContent(e.target.value)}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSaveDraft()}
+                    className="btn-primary text-xs px-4 py-2 inline-flex items-center gap-1.5"
+                  >
+                    <Save size={14} /> {saving ? "Saving…" : "Save Changes"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(editorContent);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1800);
+                    }}
+                    className="btn-outline text-xs px-3 py-2 inline-flex items-center gap-1"
+                  >
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportSummaryDocx({
+                        title: editorTitle || "Legal Draft",
+                        subtitle: `Status: ${editorStatus.toUpperCase()} · NyayaSetu Drafting Studio`,
+                        badge: "CHAMBER DRAFT",
+                        sections: [
+                          {
+                            heading: activeDraft?.docType || docType || "Draft Pleading",
+                            body: editorContent,
+                          },
+                        ],
+                      })
+                    }
+                    className="btn-outline text-xs px-3 py-2 inline-flex items-center gap-1 text-blue-700 border-blue-200"
+                  >
+                    <Download size={13} /> Word (.docx)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportFormattedPdf({
+                        title: editorTitle || "Legal Draft",
+                        subtitle: `Status: ${editorStatus.toUpperCase()} · NyayaSetu Drafting Studio`,
+                        badge: "CHAMBER DRAFT",
+                        sections: [
+                          {
+                            heading: activeDraft?.docType || docType || "Draft Pleading",
+                            body: editorContent,
+                          },
+                        ],
+                      })
+                    }
+                    className="btn-outline text-xs px-3 py-2 inline-flex items-center gap-1 text-rose-700 border-rose-200"
+                  >
+                    <Download size={13} /> PDF
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LawyerProfileSettingsPanel({ me }: { me: any }) {
+  const myProfile = useQuery(api.marketplace.myLawyerProfile);
   const upsert = useMutation(api.marketplace.upsertLawyerProfile);
-  const lp = me.lawyerProfile;
+  const generateKycUploadUrl = useMutation(api.accounts.generateKycUploadUrl);
+  const lp = myProfile || me.lawyerProfile;
 
   const [displayName, setDisplayName] = useState(lp?.displayName || me.name || "");
   const [professionalTitle, setProfessionalTitle] = useState(lp?.professionalTitle || "Advocate");
   const [bciEnrolmentNo, setBciEnrolmentNo] = useState(lp?.bciEnrolmentNo || "");
   const [stateBarCouncil, setStateBarCouncil] = useState(lp?.stateBarCouncil || "");
   const [yearsOfExperience, setYearsOfExperience] = useState(String(lp?.yearsOfExperience ?? 0));
+  const [casesHandledCount, setCasesHandledCount] = useState(String(lp?.casesHandledCount ?? 0));
   const [city, setCity] = useState(lp?.city || "");
+  const [phone, setPhone] = useState(lp?.phone || me.phone || "");
+  const [officeAddress, setOfficeAddress] = useState(lp?.officeAddress || "");
+  const [qualifications, setQualifications] = useState(lp?.qualifications || "");
+  const [courtAdmissions, setCourtAdmissions] = useState(
+    (lp?.courtAdmissions || []).join(", "),
+  );
+  const [practiceAreas, setPracticeAreas] = useState(
+    (lp?.practiceAreas || ["Civil Law", "Criminal Defense"]).join(", "),
+  );
+  const [languages, setLanguages] = useState((lp?.languages || ["English", "Hindi"]).join(", "));
+  const [feeRange, setFeeRange] = useState(lp?.feeRange || "");
+  const [availability, setAvailability] = useState(
+    lp?.availability || "Mon–Sat · 10:00 AM – 6:30 PM",
+  );
   const [bio, setBio] = useState(lp?.bio || "");
+  const [notableCaseHistory, setNotableCaseHistory] = useState(lp?.notableCaseHistory || "");
+  const [govIdType, setGovIdType] = useState(lp?.govIdType || "Aadhaar Card");
+  const [govIdLast4, setGovIdLast4] = useState(lp?.govIdLast4 || "");
+  const [photoStorageId, setPhotoStorageId] = useState<string | undefined>(lp?.photoStorageId);
+  const [govIdStorageId, setGovIdStorageId] = useState<string | undefined>(lp?.govIdStorageId);
+  const [barCertificateStorageId, setBarCertificateStorageId] = useState<string | undefined>(
+    lp?.barCertificateStorageId,
+  );
+  const [uploadingField, setUploadingField] = useState<string | null>(null);
   const [listed, setListed] = useState(lp?.listed ?? true);
   const [saved, setSaved] = useState(false);
 
-  async function saveProfile(e: React.FormEvent) {
+  async function uploadPrivateFile(
+    file: File,
+    field: "photo" | "govId" | "barCert",
+  ) {
+    setUploadingField(field);
+    try {
+      const url = await generateKycUploadUrl({});
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const { storageId } = await res.json();
+      if (field === "photo") setPhotoStorageId(storageId);
+      if (field === "govId") setGovIdStorageId(storageId);
+      if (field === "barCert") setBarCertificateStorageId(storageId);
+    } finally {
+      setUploadingField(null);
+    }
+  }
+
+  async function saveProfile(e: React.FormEvent, resubmitForReview = false) {
     e.preventDefault();
     await upsert({
       displayName,
@@ -1192,30 +1633,87 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
       bciEnrolmentNo,
       stateBarCouncil,
       yearsOfExperience: Number(yearsOfExperience) || 0,
+      casesHandledCount: Number(casesHandledCount) || 0,
       city,
+      phone: phone.trim() || undefined,
+      officeAddress: officeAddress.trim() || undefined,
+      qualifications: qualifications.trim() || undefined,
+      courtAdmissions: courtAdmissions
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter(Boolean),
+      practiceAreas: practiceAreas
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter(Boolean),
+      languages: languages
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter(Boolean),
+      feeRange: feeRange.trim() || undefined,
+      availability: availability.trim() || undefined,
       bio,
-      practiceAreas: lp?.practiceAreas || ["General Legal Practice"],
-      languages: lp?.languages || ["English", "Hindi"],
-      feeRange: lp?.feeRange,
-      availability: lp?.availability,
+      notableCaseHistory: notableCaseHistory.trim() || undefined,
+      govIdType,
+      govIdLast4: govIdLast4.trim() || undefined,
+      photoStorageId: photoStorageId as any,
+      govIdStorageId: govIdStorageId as any,
+      barCertificateStorageId: barCertificateStorageId as any,
       listed,
+      resubmitForReview,
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   }
 
   return (
-    <form onSubmit={saveProfile} className="kanoon-card space-y-4">
-      <div className="flex items-center justify-between">
+    <form onSubmit={(e) => void saveProfile(e, false)} className="kanoon-card space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <h2 className="text-lg font-black text-[#081a33]">Lawyer Profile & Professional Settings</h2>
+          <h2 className="text-lg font-black text-[#081a33]">
+            Complete Advocate Profile & Bar Verification
+          </h2>
           <p className="text-xs text-slate-500">
-            Update your chambers credentials. Verification is reviewed separately before public Verified listing.
+            Maintain your public Lawyer Chamber credentials and private KYC verification documents.
           </p>
         </div>
-        <Link href="/advocate" className="text-xs font-bold text-blue-600 hover:underline">
-          Full Profile Editor →
+        <Link href="/profile" className="text-xs font-bold text-blue-600 hover:underline">
+          Account & Role Profile →
         </Link>
+      </div>
+
+      {/* Photo & Basic Details */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="h-16 w-16 rounded-2xl bg-[#081a33] text-white flex items-center justify-center overflow-hidden shrink-0 font-black text-lg">
+          {myProfile?.photoUrl ? (
+            <img
+              src={myProfile.photoUrl}
+              alt={displayName}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            (displayName || "A").slice(0, 2).toUpperCase()
+          )}
+        </div>
+        <div className="flex-1">
+          <p className="text-xs font-black text-[#081a33]">Professional Chamber Photograph</p>
+          <p className="text-[11px] text-slate-500">
+            Shown on your public Lawyer Chamber profile card once verified.
+          </p>
+          <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            <Upload size={13} />
+            {uploadingField === "photo" ? "Uploading..." : photoStorageId ? "Photo Ready / Replace" : "Upload Photo"}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void uploadPrivateFile(f, "photo");
+              }}
+            />
+          </label>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -1228,7 +1726,19 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
           <input className="input text-xs sm:text-sm" value={professionalTitle} onChange={(e) => setProfessionalTitle(e.target.value)} />
         </div>
         <div>
-          <label className="label">Bar Council Enrollment No.</label>
+          <label className="label">Contact Phone</label>
+          <input className="input text-xs sm:text-sm" placeholder="+91 98XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Chamber City</label>
+          <input className="input text-xs sm:text-sm" value={city} onChange={(e) => setCity(e.target.value)} />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label">Office / Chamber Address</label>
+          <input className="input text-xs sm:text-sm" placeholder="Chamber No., Court Complex / Office Address" value={officeAddress} onChange={(e) => setOfficeAddress(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Bar Council Enrollment No. *</label>
           <input className="input text-xs sm:text-sm uppercase" value={bciEnrolmentNo} onChange={(e) => setBciEnrolmentNo(e.target.value)} />
         </div>
         <div>
@@ -1240,8 +1750,32 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
           <input type="number" min={0} className="input text-xs sm:text-sm" value={yearsOfExperience} onChange={(e) => setYearsOfExperience(e.target.value)} />
         </div>
         <div>
-          <label className="label">Chamber City</label>
-          <input className="input text-xs sm:text-sm" value={city} onChange={(e) => setCity(e.target.value)} />
+          <label className="label">Cases Handled (Approx. Count)</label>
+          <input type="number" min={0} className="input text-xs sm:text-sm" value={casesHandledCount} onChange={(e) => setCasesHandledCount(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Professional Qualifications</label>
+          <input className="input text-xs sm:text-sm" placeholder="B.A. LL.B. (Hons.), LL.M." value={qualifications} onChange={(e) => setQualifications(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Courts & Jurisdictions (comma-separated)</label>
+          <input className="input text-xs sm:text-sm" placeholder="Supreme Court of India, Delhi High Court" value={courtAdmissions} onChange={(e) => setCourtAdmissions(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Specializations / Practice Areas (comma-separated)</label>
+          <input className="input text-xs sm:text-sm" value={practiceAreas} onChange={(e) => setPracticeAreas(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Languages Known (comma-separated)</label>
+          <input className="input text-xs sm:text-sm" value={languages} onChange={(e) => setLanguages(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Consultation Charges</label>
+          <input className="input text-xs sm:text-sm" placeholder="₹1,500 – ₹3,500 / consultation" value={feeRange} onChange={(e) => setFeeRange(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Consultation Availability</label>
+          <input className="input text-xs sm:text-sm" placeholder="Mon–Sat · 10:00 AM – 6:30 PM" value={availability} onChange={(e) => setAvailability(e.target.value)} />
         </div>
       </div>
 
@@ -1250,20 +1784,97 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
         <textarea rows={3} className="input text-xs sm:text-sm" value={bio} onChange={(e) => setBio(e.target.value)} />
       </div>
 
+      <div>
+        <label className="label">Notable Case History & Practice Highlights</label>
+        <textarea rows={3} className="input text-xs sm:text-sm" placeholder="Summarize representative judgments, arbitration matters, or advisory highlights..." value={notableCaseHistory} onChange={(e) => setNotableCaseHistory(e.target.value)} />
+      </div>
+
+      {/* Private KYC Documents Section */}
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+        <div>
+          <h3 className="text-xs font-black uppercase tracking-wider text-[#081a33]">
+            Private KYC & Bar Verification Documents (Admin Eyes Only)
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            Stored securely inside Convex encrypted storage. Never shown publicly to clients.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label">Government ID Type</label>
+            <select className="input text-xs" value={govIdType} onChange={(e) => setGovIdType(e.target.value)}>
+              <option>Aadhaar Card</option>
+              <option>PAN Card</option>
+              <option>Passport</option>
+              <option>Voter ID</option>
+              <option>Driving Licence</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Govt ID Last 4 Digits</label>
+            <input maxLength={4} className="input text-xs" placeholder="1234" value={govIdLast4} onChange={(e) => setGovIdLast4(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Government ID Document (PDF/Image)</label>
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <span>{uploadingField === "govId" ? "Uploading..." : govIdStorageId || myProfile?.govIdUploaded ? "Govt ID Uploaded (Replace)" : "Upload Govt ID"}</span>
+              <Upload size={13} />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadPrivateFile(f, "govId");
+                }}
+              />
+            </label>
+          </div>
+          <div>
+            <label className="label">Bar Council Certificate / Sanad (PDF/Image)</label>
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <span>{uploadingField === "barCert" ? "Uploading..." : barCertificateStorageId || myProfile?.barCertificateUploaded ? "Certificate Uploaded (Replace)" : "Upload Bar Certificate"}</span>
+              <Upload size={13} />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadPrivateFile(f, "barCert");
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
       <label className="flex items-center gap-2 text-xs text-slate-700">
         <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
-        Make profile eligible for public directory listing once verified
+        Make profile eligible for public Lawyer Chamber listing once verified by Admin
       </label>
 
       {saved && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
-          Lawyer profile updated!
+          Lawyer profile & verification documents saved!
         </div>
       )}
 
-      <button type="submit" className="btn-primary text-xs px-6 py-2.5">
-        Save Professional Profile
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn-primary text-xs px-6 py-2.5">
+          Save Complete Profile
+        </button>
+        {lp?.verificationStatus !== "approved" && (
+          <button
+            type="button"
+            onClick={(e) => void saveProfile(e, true)}
+            className="btn-outline text-xs px-5 py-2.5"
+          >
+            Save & Submit for Verification
+          </button>
+        )}
+      </div>
     </form>
   );
 }

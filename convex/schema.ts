@@ -162,11 +162,14 @@ export default defineSchema({
 
   drafts: defineTable({
     firmId: v.id("firms"),
-    matterId: v.id("matters"),
+    matterId: v.optional(v.id("matters")),
     briefId: v.optional(v.id("researchBriefs")),
+    title: v.optional(v.string()),
     docType: v.string(),
     content: v.string(),
     status: v.string(),
+    createdBy: v.optional(v.id("users")),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_firm", ["firmId"])
     .index("by_matter", ["matterId"]),
@@ -179,9 +182,17 @@ export default defineSchema({
     stateBarCouncil: v.optional(v.string()),
     yearsOfExperience: v.optional(v.number()),
     bio: v.optional(v.string()),
+    qualifications: v.optional(v.array(v.string())),
     courtAdmissions: v.optional(v.array(v.string())),
+    casesHandledCount: v.optional(v.number()),
+    notableCaseHistory: v.optional(v.array(v.string())),
     availability: v.optional(v.string()),
     photoUrl: v.optional(v.string()),
+    photoStorageId: v.optional(v.id("_storage")),
+    govIdType: v.optional(v.string()),
+    govIdLast4: v.optional(v.string()),
+    govIdStorageId: v.optional(v.id("_storage")),
+    barCertificateStorageId: v.optional(v.id("_storage")),
     phone: v.optional(v.string()),
     officeAddress: v.optional(v.string()),
     practiceAreas: v.array(v.string()),
@@ -193,11 +204,24 @@ export default defineSchema({
     verificationStatus: v.optional(
       v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
     ),
+    verificationRemarks: v.optional(v.string()),
     verifiedAt: v.optional(v.number()),
   })
     .index("by_user", ["userId"])
     .index("by_city", ["city"])
     .index("by_listed_verified", ["listed", "verified"]),
+
+  lawyerReviews: defineTable({
+    lawyerProfileId: v.id("lawyerProfiles"),
+    lawyerUserId: v.id("users"),
+    citizenUserId: v.id("users"),
+    citizenName: v.string(),
+    rating: v.number(),
+    comment: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_lawyer", ["lawyerProfileId"])
+    .index("by_citizen_lawyer", ["citizenUserId", "lawyerProfileId"]),
 
   bookings: defineTable({
     citizenUserId: v.id("users"),

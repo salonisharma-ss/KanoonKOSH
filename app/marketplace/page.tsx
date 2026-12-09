@@ -15,6 +15,8 @@ import {
   Landmark,
   Briefcase,
   AlertCircle,
+  Star,
+  GraduationCap,
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
@@ -68,6 +70,11 @@ export default function MarketplacePage() {
     practiceArea: practiceArea && practiceArea !== "All" ? practiceArea : undefined,
     minExperience: minExperience > 0 ? minExperience : undefined,
   });
+
+  const selectedReviews = useQuery(
+    api.marketplace.getLawyerReviews,
+    selectedAdvocate?._id ? { lawyerProfileId: selectedAdvocate._id } : "skip",
+  );
 
   const savedIds = new Set((savedLawyers ?? []).map((s: any) => s._id));
 
@@ -137,7 +144,7 @@ export default function MarketplacePage() {
           <div className="relative max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-md">
               <Award size={14} />
-              <span>Bar Council of India Verified Directory</span>
+              <span>NyayaSetu Lawyer Chamber · Verified Advocates Only</span>
             </div>
 
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
@@ -145,7 +152,7 @@ export default function MarketplacePage() {
             </h1>
 
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
-              Browse verified legal counsel across Indian High Courts and District Courts. Filter neutrally by location, specialization, and experience. Unverified profiles are never listed as verified professionals.
+              Explore Bar Council–verified advocates in the Lawyer Chamber. Review qualifications, court admissions, cases handled, client ratings, consultation charges, and availability before connecting.
             </p>
           </div>
         </section>
@@ -154,7 +161,7 @@ export default function MarketplacePage() {
         <section className="kanoon-card mt-6 space-y-4">
           <div className="flex items-center gap-2">
             <Search size={18} className="text-[#3157d5]" />
-            <h2 className="text-sm font-black text-[#081a33]">Search Advocate Directory</h2>
+            <h2 className="text-sm font-black text-[#081a33]">Explore Verified Lawyer Chamber</h2>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -278,9 +285,17 @@ export default function MarketplacePage() {
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081a33] text-base font-black text-white shadow-md transition-transform duration-200 group-hover:scale-105">
-                          {profile.displayName?.charAt(0)?.toUpperCase() || "A"}
-                        </div>
+                        {profile.photoUrl ? (
+                          <img
+                            src={profile.photoUrl}
+                            alt={profile.displayName}
+                            className="h-12 w-12 rounded-2xl object-cover border border-slate-200 shadow-md transition-transform duration-200 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081a33] text-base font-black text-white shadow-md transition-transform duration-200 group-hover:scale-105">
+                            {profile.displayName?.charAt(0)?.toUpperCase() || "A"}
+                          </div>
+                        )}
                         <div>
                           <h3 className="text-base font-black text-[#081a33] transition group-hover:text-[#3157d5]">
                             {profile.displayName}
@@ -288,17 +303,26 @@ export default function MarketplacePage() {
                           <p className="text-xs text-slate-500">
                             {profile.professionalTitle || "Advocate"} ·{" "}
                             {profile.yearsOfExperience ?? 0} yrs exp
+                            {profile.casesHandledCount ? ` · ${profile.casesHandledCount}+ cases` : ""}
                           </p>
-                          <p className="flex items-center gap-1 text-xs text-slate-500 mt-0.5">
-                            <MapPin size={11} className="text-[#3157d5]" />
-                            <span>{profile.city || "Pan-India"}</span>
-                          </p>
+                          <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                            <span className="flex items-center gap-1">
+                              <MapPin size={11} className="text-[#3157d5]" />
+                              {profile.city || "Pan-India"}
+                            </span>
+                            {profile.ratingAvg && (
+                              <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">
+                                <Star size={11} className="fill-amber-400 text-amber-500" />
+                                {profile.ratingAvg} ({profile.reviewCount})
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
                       {profile.verified && (
                         <span className="badge-success text-[10px] font-bold flex items-center gap-1 shrink-0">
-                          <ShieldCheck size={12} /> BCI Verified
+                          <ShieldCheck size={12} /> Verified Chamber
                         </span>
                       )}
                     </div>
@@ -414,22 +438,31 @@ export default function MarketplacePage() {
             </button>
 
             <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081a33] text-base font-black text-white">
-                {selectedAdvocate.displayName?.charAt(0) || "A"}
-              </div>
+              {selectedAdvocate.photoUrl ? (
+                <img
+                  src={selectedAdvocate.photoUrl}
+                  alt={selectedAdvocate.displayName}
+                  className="h-14 w-14 rounded-2xl object-cover border border-slate-200"
+                />
+              ) : (
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#081a33] text-lg font-black text-white">
+                  {selectedAdvocate.displayName?.charAt(0) || "A"}
+                </div>
+              )}
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-black text-[#081a33]">
                     {selectedAdvocate.displayName}
                   </h3>
                   {selectedAdvocate.verified && (
-                    <span className="badge-success text-[10px]">Verified</span>
+                    <span className="badge-success text-[10px]">Verified Chamber Member</span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500">
                   {selectedAdvocate.professionalTitle || "Advocate"} ·{" "}
                   {selectedAdvocate.city || "India"} ·{" "}
-                  {selectedAdvocate.yearsOfExperience ?? 0} yrs experience
+                  {selectedAdvocate.yearsOfExperience ?? 0} yrs exp
+                  {selectedAdvocate.casesHandledCount ? ` · ${selectedAdvocate.casesHandledCount}+ cases` : ""}
                 </p>
               </div>
             </div>
@@ -463,15 +496,51 @@ export default function MarketplacePage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase text-slate-400">Fee Range</p>
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Consultation Charges</p>
                     <p className="font-bold text-slate-800 mt-0.5">
                       {selectedAdvocate.feeRange || "On Request"}
                     </p>
                   </div>
+                  {selectedAdvocate.phone && (
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Contact Phone</p>
+                      <p className="font-bold text-slate-800 mt-0.5">{selectedAdvocate.phone}</p>
+                    </div>
+                  )}
+                  {selectedAdvocate.officeAddress && (
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Chamber Address</p>
+                      <p className="font-bold text-slate-800 mt-0.5">{selectedAdvocate.officeAddress}</p>
+                    </div>
+                  )}
                 </div>
 
+                {selectedAdvocate.qualifications?.length > 0 && (
+                  <div>
+                    <p className="label flex items-center gap-1">
+                      <GraduationCap size={13} className="text-blue-600" /> Qualifications
+                    </p>
+                    <p className="font-semibold text-slate-700">
+                      {selectedAdvocate.qualifications.join(" · ")}
+                    </p>
+                  </div>
+                )}
+
+                {selectedAdvocate.courtAdmissions?.length > 0 && (
+                  <div>
+                    <p className="label">Courts &amp; Jurisdictions</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedAdvocate.courtAdmissions.map((c: string) => (
+                        <span key={c} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  <p className="label">Specializations</p>
+                  <p className="label">Specializations &amp; Practice Areas</p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedAdvocate.practiceAreas?.map((a: string) => (
                       <span key={a} className="badge text-[10px]">{a}</span>
@@ -480,10 +549,54 @@ export default function MarketplacePage() {
                 </div>
 
                 <div>
-                  <p className="label">Languages</p>
+                  <p className="label">Languages Known</p>
                   <p className="text-slate-700 font-semibold">
                     {selectedAdvocate.languages?.join(", ")}
                   </p>
+                </div>
+
+                {selectedAdvocate.notableCaseHistory?.length > 0 && (
+                  <div>
+                    <p className="label">Cases Handled &amp; Case History</p>
+                    <ul className="space-y-1 text-slate-700">
+                      {selectedAdvocate.notableCaseHistory.map((h: string, idx: number) => (
+                        <li key={idx} className="rounded-lg bg-slate-50 px-2.5 py-1.5 border border-slate-100">
+                          • {h}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div>
+                  <p className="label flex items-center justify-between">
+                    <span>Client Reviews &amp; Ratings</span>
+                    {selectedAdvocate.ratingAvg && (
+                      <span className="inline-flex items-center gap-1 text-amber-600 font-bold">
+                        <Star size={12} className="fill-amber-400 text-amber-500" />
+                        {selectedAdvocate.ratingAvg} / 5 ({selectedAdvocate.reviewCount})
+                      </span>
+                    )}
+                  </p>
+                  {selectedReviews && selectedReviews.length > 0 ? (
+                    <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                      {selectedReviews.map((rev: any) => (
+                        <div key={rev._id} className="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-800">{rev.citizenName}</span>
+                            <span className="text-[11px] font-bold text-amber-600">
+                              {"★".repeat(rev.rating)}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-600">{rev.comment}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      No client reviews submitted yet. Verified clients can rate after booking a consultation.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex gap-2 pt-2">

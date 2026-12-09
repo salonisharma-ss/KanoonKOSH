@@ -14,6 +14,7 @@ import {
   Award,
   Clock,
   Landmark,
+  X,
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
@@ -24,9 +25,9 @@ import { useLanguage } from "@/components/LanguageProvider";
 
 const KINDS = [
   { key: "", label: "All Updates", icon: Newspaper },
-  { key: "judgment", label: "Judgments & Precedents", icon: Scale },
-  { key: "legislation", label: "Statutes & Legislation", icon: ScrollText },
-  { key: "news", label: "Legal News & Gazettes", icon: Landmark },
+  { key: "judgment", label: "SC & HC Judgments", icon: Scale },
+  { key: "legislation", label: "New Laws & Amendments", icon: ScrollText },
+  { key: "news", label: "Govt Notices & Legal News", icon: Landmark },
 ];
 
 function timeAgo(ms: number) {
@@ -60,11 +61,14 @@ export default function UpdatesPage() {
   const { t } = useLanguage();
   const [kind, setKind] = useState("");
   const [area, setArea] = useState("");
+  const [jurisdiction, setJurisdiction] = useState("");
   const [search, setSearch] = useState("");
+  const [selectedUpdate, setSelectedUpdate] = useState<any | null>(null);
 
   const items = useQuery(api.updates.feed, {
     kind: (kind || undefined) as any,
     practiceArea: area || undefined,
+    jurisdiction: jurisdiction || undefined,
   });
 
   const areas = useQuery(api.updates.practiceAreas);
@@ -119,14 +123,14 @@ export default function UpdatesPage() {
               </p>
             </div>
 
-            {items && items.length === 0 && (
+            {items && (
               <button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 transition hover:bg-amber-400/20"
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 transition hover:bg-amber-400/20 shrink-0"
                 onClick={() => void seed()}
               >
                 <RefreshCw size={15} />
-                <span>Load Sample Case Laws</span>
+                <span>Refresh Curated Updates</span>
               </button>
             )}
           </div>
@@ -141,12 +145,12 @@ export default function UpdatesPage() {
             <div>
               <h2 className="text-base font-bold text-[#081a33]">Filter Updates & Precedents</h2>
               <p className="text-xs text-slate-500">
-                Search by keywords, court name, or legal proposition
+                Explore latest legal news, statutory amendments, Supreme Court &amp; High Court rulings, and government notifications
               </p>
             </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_240px]">
+          <div className="grid gap-3 lg:grid-cols-[1fr_200px_200px]">
             <div className="relative">
               <Search
                 size={17}
@@ -154,11 +158,21 @@ export default function UpdatesPage() {
               />
               <input
                 className="input pl-10 text-xs sm:text-sm"
-                placeholder="Search judgments, legislation, or legal gazettes..."
+                placeholder="Search judgments, new laws, amendments, or notifications..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+
+            <select
+              className="input text-xs sm:text-sm"
+              value={jurisdiction}
+              onChange={(e) => setJurisdiction(e.target.value)}
+            >
+              <option value="">All Jurisdictions</option>
+              <option value="IN">Central / Supreme Court (IN)</option>
+              <option value="IN-DL">Delhi High Court (IN-DL)</option>
+            </select>
 
             <select
               className="input text-xs sm:text-sm"
@@ -302,17 +316,26 @@ export default function UpdatesPage() {
                       </div>
                     </div>
 
-                    {item.url && (
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1.5 self-start text-xs font-bold text-[#3157d5] hover:underline rounded-xl bg-blue-50 px-3 py-1.5 transition hover:bg-blue-100"
+                    <div className="flex items-center gap-2 shrink-0 self-start">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpdate(item)}
+                        className="btn-outline py-1.5 px-3 text-xs"
                       >
-                        <span>Official Source</span>
-                        <ArrowUpRight size={14} />
-                      </a>
-                    )}
+                        Read Brief
+                      </button>
+                      {item.url && (
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-[#3157d5] hover:underline rounded-xl bg-blue-50 px-3 py-1.5 transition hover:bg-blue-100"
+                        >
+                          <span>Official Source</span>
+                          <ArrowUpRight size={14} />
+                        </a>
+                      )}
+                    </div>
                   </div>
 
                   {/* Footer Tags */}
@@ -338,6 +361,48 @@ export default function UpdatesPage() {
           <strong>Research Disclaimer:</strong> Summaries are generated to assist legal practitioners and citizens with rapid overview. Citations must be cross-verified against official reporters (SCC, AIR, or Supreme Court Reports) before court presentation.
         </p>
       </main>
+
+      {selectedUpdate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedUpdate(null)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X size={20} />
+            </button>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="badge text-[10px] font-bold">{kindLabel(selectedUpdate.kind)}</span>
+              {selectedUpdate.jurisdiction && (
+                <span className="badge-gold text-[10px] font-bold">{selectedUpdate.jurisdiction}</span>
+              )}
+              <span className="text-[11px] text-slate-400">
+                {new Date(selectedUpdate.publishedAt).toLocaleDateString("en-IN")}
+              </span>
+            </div>
+            <h2 className="text-xl font-black text-[#081a33] pr-6">{selectedUpdate.title}</h2>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+              {selectedUpdate.summary}
+            </p>
+            <div className="border-t border-slate-100 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">
+                Source / Authority: <strong className="text-slate-800">{selectedUpdate.source}</strong>
+              </span>
+              {selectedUpdate.url && (
+                <a
+                  href={selectedUpdate.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary text-xs py-1.5 px-3.5"
+                >
+                  Open Official Notification →
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

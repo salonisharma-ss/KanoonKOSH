@@ -123,6 +123,12 @@ type PendingPostAuth =
         practiceAreas?: string[];
         yearsOfExperience?: number;
         bio?: string;
+        qualifications?: string[];
+        govIdType?: string;
+        govIdLast4?: string;
+        photoFile?: File;
+        govIdFile?: File;
+        barCertFile?: File;
       };
     }
   | {
@@ -144,6 +150,7 @@ export default function AuthForm({
   const router = useRouter();
   const me = useQuery(api.accounts.me);
   const completeRegistration = useMutation(api.accounts.completeRegistration);
+  const generateKycUploadUrl = useMutation(api.accounts.generateKycUploadUrl);
   const verifyPortalLogin = useMutation(api.accounts.verifyPortalLogin);
   const { t } = useLanguage();
 
@@ -169,6 +176,12 @@ export default function AuthForm({
     ADVOCATE_PRACTICE_AREAS[0],
   ]);
   const [yearsOfExperience, setYearsOfExperience] = useState("3");
+  const [qualificationsText, setQualificationsText] = useState("LL.B.");
+  const [govIdType, setGovIdType] = useState("Aadhaar Card");
+  const [govIdLast4, setGovIdLast4] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | undefined>(undefined);
+  const [govIdFile, setGovIdFile] = useState<File | undefined>(undefined);
+  const [barCertFile, setBarCertFile] = useState<File | undefined>(undefined);
   const [bio, setBio] = useState("");
 
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +195,23 @@ export default function AuthForm({
   const isSignUp = flow === "signUp";
   const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
 
+  async function uploadOptionalKycFile(file?: File) {
+    if (!file) return undefined;
+    try {
+      const uploadUrl = await generateKycUploadUrl({});
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!res.ok) return undefined;
+      const json = await res.json();
+      return json.storageId;
+    } catch {
+      return undefined;
+    }
+  }
+
   useEffect(() => {
     if (!pendingStep || authLoading || !isAuthenticated || runningPostAuthRef.current) {
       return;
@@ -193,10 +223,22 @@ export default function AuthForm({
     void (async () => {
       try {
         if (step.type === "signUp") {
-          await completeRegistration(step.payload);
+          const { photoFile: pFile, govIdFile: gFile, barCertFile: bFile, ...cleanPayload } =
+            step.payload;
+          const [photoStorageId, govIdStorageId, barCertificateStorageId] = await Promise.all([
+            uploadOptionalKycFile(pFile),
+            uploadOptionalKycFile(gFile),
+            uploadOptionalKycFile(bFile),
+          ]);
+          await completeRegistration({
+            ...cleanPayload,
+            photoStorageId,
+            govIdStorageId,
+            barCertificateStorageId,
+          });
           setSuccess(
             step.payload.accountType === "advocate"
-              ? "Lawyer account created! Redirecting to Lawyer Chambers Dashboard..."
+              ? "Lawyer account & verification documents submitted! Redirecting to Lawyer Chambers..."
               : "Client account created! Redirecting to your User Dashboard...",
           );
           setPendingStep(null);
@@ -218,7 +260,7 @@ export default function AuthForm({
         runningPostAuthRef.current = false;
       }
     })();
-  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, verifyPortalLogin, signOut, router]);
+  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, generateKycUploadUrl, verifyPortalLogin, signOut, router]);
 
   function toggleSpecialization(area: string) {
     setSelectedSpecializations((prev) => {
@@ -259,6 +301,18 @@ export default function AuthForm({
 
       setBusy(true);
       try {
+        const [photoStorageId, govIdStorageId, barCertificateStorageId] =
+          roleSelection === "advocate"
+            ? await Promise.all([
+                uploadOptionalKycFile(photoFile),
+                uploadOptionalKycFile(govIdFile),
+                uploadOptionalKycFile(barCertFile),
+              ])
+            : [undefined, undefined, undefined];
+        const parsedQuals = qualificationsText
+          .split(",")
+          .map((q) => q.trim())
+          .filter(Boolean);
         await completeRegistration({
           accountType: roleSelection,
           displayName: fullName.trim(),
@@ -271,6 +325,12 @@ export default function AuthForm({
           practiceAreas: roleSelection === "advocate" ? selectedSpecializations : undefined,
           yearsOfExperience:
             roleSelection === "advocate" ? Number(yearsOfExperience) || 0 : undefined,
+          qualifications: roleSelection === "advocate" && parsedQuals.length ? parsedQuals : undefined,
+          govIdType: roleSelection === "advocate" ? govIdType : undefined,
+          govIdLast4: roleSelection === "advocate" ? govIdLast4.trim() || undefined : undefined,
+          photoStorageId,
+          govIdStorageId,
+          barCertificateStorageId,
           bio: roleSelection === "advocate" ? bio.trim() || undefined : undefined,
         });
         setSuccess("Profile setup completed! Redirecting...");
@@ -331,6 +391,10 @@ export default function AuthForm({
     setBusy(true);
 
     try {
+      const parsedQuals = qualificationsText
+        .split(",")
+        .map((q) => q.trim())
+        .filter(Boolean);
       const nextPending: PendingPostAuth = isSignUp
         ? {
             type: "signUp",
@@ -346,6 +410,13 @@ export default function AuthForm({
               practiceAreas: roleSelection === "advocate" ? selectedSpecializations : undefined,
               yearsOfExperience:
                 roleSelection === "advocate" ? Number(yearsOfExperience) || 0 : undefined,
+              qualifications:
+                roleSelection === "advocate" && parsedQuals.length ? parsedQuals : undefined,
+              govIdType: roleSelection === "advocate" ? govIdType : undefined,
+              govIdLast4: roleSelection === "advocate" ? govIdLast4.trim() || undefined : undefined,
+              photoFile: roleSelection === "advocate" ? photoFile : undefined,
+              govIdFile: roleSelection === "advocate" ? govIdFile : undefined,
+              barCertFile: roleSelection === "advocate" ? barCertFile : undefined,
               bio: roleSelection === "advocate" ? bio.trim() || undefined : undefined,
             },
           }
@@ -771,6 +842,94 @@ export default function AuthForm({
                   );
                 })}
               </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="auth-qual">
+                Professional Qualifications (comma separated)
+              </label>
+              <input
+                id="auth-qual"
+                className="input text-xs sm:text-sm"
+                type="text"
+                placeholder="e.g. B.A. LL.B. (Hons.), LL.M."
+                value={qualificationsText}
+                onChange={(e) => setQualificationsText(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="auth-gov-id-type">
+                  Government ID Type (For Verification)
+                </label>
+                <select
+                  id="auth-gov-id-type"
+                  className="input text-xs sm:text-sm"
+                  value={govIdType}
+                  onChange={(e) => setGovIdType(e.target.value)}
+                >
+                  <option value="Aadhaar Card">Aadhaar Card</option>
+                  <option value="PAN Card">PAN Card</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Voter ID">Voter ID</option>
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-gov-id-last4">
+                  ID Last 4 Digits (Private)
+                </label>
+                <input
+                  id="auth-gov-id-last4"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  maxLength={4}
+                  placeholder="e.g. 4821"
+                  value={govIdLast4}
+                  onChange={(e) => setGovIdLast4(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-3 pt-1">
+              <label className="flex flex-col rounded-xl border border-dashed border-amber-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
+                <span className="font-bold text-[#081a33]">Passport Photo</span>
+                <span className="text-[10px] text-slate-500 truncate mt-0.5">
+                  {photoFile ? photoFile.name : "Upload .jpg / .png"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => setPhotoFile(e.target.files?.[0])}
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-dashed border-amber-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
+                <span className="font-bold text-[#081a33]">Govt ID Document</span>
+                <span className="text-[10px] text-slate-500 truncate mt-0.5">
+                  {govIdFile ? govIdFile.name : "Upload .pdf / photo"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  className="hidden"
+                  onChange={(e) => setGovIdFile(e.target.files?.[0])}
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-dashed border-amber-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
+                <span className="font-bold text-[#081a33]">Bar Certificate / COP</span>
+                <span className="text-[10px] text-slate-500 truncate mt-0.5">
+                  {barCertFile ? barCertFile.name : "Upload .pdf / photo"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  className="hidden"
+                  onChange={(e) => setBarCertFile(e.target.files?.[0])}
+                />
+              </label>
             </div>
 
             <div>

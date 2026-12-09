@@ -85,6 +85,14 @@ export const ensureProfile = mutation({
   },
 });
 
+export const generateKycUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx);
+    return ctx.storage.generateUploadUrl();
+  },
+});
+
 export const completeRegistration = mutation({
   args: {
     accountType: v.union(v.literal("citizen"), v.literal("advocate")),
@@ -104,6 +112,14 @@ export const completeRegistration = mutation({
     professionalTitle: v.optional(v.string()),
     languages: v.optional(v.array(v.string())),
     availability: v.optional(v.string()),
+    qualifications: v.optional(v.array(v.string())),
+    courtAdmissions: v.optional(v.array(v.string())),
+    officeAddress: v.optional(v.string()),
+    photoStorageId: v.optional(v.id("_storage")),
+    govIdType: v.optional(v.string()),
+    govIdLast4: v.optional(v.string()),
+    govIdStorageId: v.optional(v.id("_storage")),
+    barCertificateStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
@@ -205,6 +221,15 @@ export const completeRegistration = mutation({
         stateBarCouncil: args.stateBarCouncil?.trim(),
         yearsOfExperience: args.yearsOfExperience ?? 0,
         bio: args.bio?.trim() || undefined,
+        qualifications: args.qualifications?.length ? args.qualifications : ["LL.B."],
+        courtAdmissions: args.courtAdmissions?.length ? args.courtAdmissions : undefined,
+        officeAddress: args.officeAddress?.trim() || undefined,
+        photoStorageId: args.photoStorageId ?? existingLawyer?.photoStorageId,
+        govIdType: args.govIdType?.trim() || existingLawyer?.govIdType,
+        govIdLast4: args.govIdLast4?.trim().slice(-4) || existingLawyer?.govIdLast4,
+        govIdStorageId: args.govIdStorageId ?? existingLawyer?.govIdStorageId,
+        barCertificateStorageId:
+          args.barCertificateStorageId ?? existingLawyer?.barCertificateStorageId,
         availability: args.availability?.trim() || "Mon–Sat, 10:00 AM – 6:00 PM",
         phone: cleanPhone,
         practiceAreas:

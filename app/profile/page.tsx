@@ -76,13 +76,12 @@ export default function ProfilePage() {
             </Link>
           </div>
         </main>
+        <Footer />
       </Unauthenticated>
 
       <Authenticated>
         <ProfileContent />
       </Authenticated>
-
-      <Footer />
     </div>
   );
 }

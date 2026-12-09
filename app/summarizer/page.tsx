@@ -23,7 +23,6 @@ import {
 import { api } from "@/convex/_generated/api";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
@@ -85,7 +84,6 @@ export default function SummarizerPage() {
             </Link>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -572,8 +570,6 @@ export default function SummarizerPage() {
           </div>
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

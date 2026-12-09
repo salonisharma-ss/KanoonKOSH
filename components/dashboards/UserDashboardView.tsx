@@ -30,14 +30,18 @@ import {
   Paperclip,
   Copy,
   Check,
+  Loader2,
+  Star,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
+import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
+import { exportSummaryDocx } from "@/lib/wordExport";
 
 type UserTab =
   | "overview"
@@ -693,80 +697,86 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
   const analyzeDocument = useAction(api.summarizer.analyzeDocument);
 
   const [title, setTitle] = useState("");
-  const [fileName, setFileName] = useState<string | undefined>(undefined);
-  const [storageId, setStorageId] = useState<string | undefined>(undefined);
-  const [text, setText] = useState("");
+  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
+  const [showManualPaste, setShowManualPaste] = useState(false);
+  const [manualText, setManualText] = useState("");
+  const [extracting, setExtracting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setFileName(file.name);
+    setErrorMsg(null);
+    setExtracting(true);
+    setPreparedDoc(null);
+    setStatusMsg(`Reading ${file.name}...`);
     if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ""));
-    const extracted = await extractTextFromFile(file);
-    if (extracted) {
-      setText(extracted);
-      setStatusMsg(`Extracted ${extracted.split(/\s+/).length} words from ${file.name}.`);
-    } else {
-      setStatusMsg(`Uploaded ${file.name}. Paste document text below if the PDF is scanned.`);
-    }
-    const url = await generateUploadUrl({});
-    const uploadRes = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": file.type || "application/octet-stream" },
-      body: file,
-    });
-    if (uploadRes.ok) {
-      const json = await uploadRes.json();
-      setStorageId(json.storageId);
+    try {
+      const prepared = await prepareDocumentForBackend(file, {
+        ocrLang: "eng",
+        onStatus: setStatusMsg,
+        generateUploadUrl,
+      });
+      setPreparedDoc(prepared);
+      setShowManualPaste(false);
+      setManualText("");
+      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
+      setStatusMsg(
+        `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready to summarize.`,
+      );
+    } catch (err) {
+      setPreparedDoc(null);
+      setStatusMsg(null);
+      setErrorMsg(err instanceof Error ? err.message : "Could not read file.");
+    } finally {
+      setExtracting(false);
+      e.target.value = "";
     }
   }
 
   async function runSummary(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!preparedDoc && !manualText.trim()) {
+      setErrorMsg("Please upload a document (up to 1,000 pages) or paste text manually first.");
+      return;
+    }
     setBusy(true);
+    setErrorMsg(null);
     try {
+      const resolvedTitle = title.trim() || preparedDoc?.title || "Legal Document";
       const res = await analyzeDocument({
-        title: title.trim() || fileName || "Legal Document",
-        fileName,
-        storageId: storageId as any,
-        text,
+        title: resolvedTitle,
+        fileName: preparedDoc?.fileName,
+        storageId: preparedDoc?.storageId,
+        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
+        pageCount: preparedDoc?.pageCount,
+        text: preparedDoc ? preparedDoc.inlineText : manualText.trim(),
         mode: "citizen",
         language: lang,
       });
-      setResult({ ...res, title: title.trim() || fileName || "Legal Document" });
+      setResult({ ...res, title: resolvedTitle });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to summarize document.");
     } finally {
       setBusy(false);
     }
   }
 
-  function downloadText(item: any) {
-    const content = [
-      `NYAYASETU DOCUMENT SUMMARY: ${item.title}`,
-      `Risk Level: ${item.riskLevel}`,
-      "",
-      "SIMPLIFIED EXPLANATION:",
-      item.summary,
-      "",
-      "IMPORTANT POINTS:",
-      ...(item.importantPoints || []).map((p: string) => `- ${p}`),
-      "",
-      "KEY CLAUSES:",
-      ...(item.keyClauses || []).map((c: string) => `- ${c}`),
-      "",
-      "IMPORTANT DATES & OBLIGATIONS:",
-      item.deadlinesAndObligations,
-    ].join("\n");
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(item.title || "summary").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  function downloadWord(item: any) {
+    exportSummaryDocx({
+      title: item.title || "Legal Document Summary",
+      badge: item.riskLevel,
+      subtitle: "Client Plain-Language Summary",
+      sections: [
+        { heading: "Summary", body: item.summary },
+        { heading: "Important Points", items: item.importantPoints },
+        { heading: "Key Clauses", items: item.keyClauses },
+        { heading: "Deadlines & Obligations", body: item.deadlinesAndObligations },
+      ],
+    });
   }
 
   return (
@@ -774,9 +784,11 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
       <div className="kanoon-card space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-black text-[#081a33]">Legal Document Summarizer</h2>
+            <h2 className="text-lg font-black text-[#081a33]">
+              Legal Document Summarizer (Up to 1,000 Pages)
+            </h2>
             <p className="text-xs text-slate-500">
-              Upload a PDF/text notice or paste clauses for plain-English summarization.
+              Upload any PDF/DOCX/photo. Extracted text stays hidden in backend; download summary as Word (.docx) or PDF.
             </p>
           </div>
           <Link href="/summarizer" className="text-xs font-bold text-blue-600 hover:underline">
@@ -794,23 +806,66 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
             />
             <input
               type="file"
-              accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
               className="input text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-blue-700"
+              disabled={extracting}
               onChange={(e) => void onFileSelect(e)}
             />
           </div>
-          {statusMsg && <p className="text-[11px] font-medium text-blue-700">{statusMsg}</p>}
-          <textarea
-            rows={5}
-            required
-            className="input text-xs"
-            placeholder="Paste legal document text here..."
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button type="submit" disabled={busy || !text.trim()} className="btn-primary text-xs">
-            <Sparkles size={14} />
-            <span>{busy ? "Summarizing..." : "Summarize Document"}</span>
+          {preparedDoc && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+              <span className="truncate font-semibold">
+                {preparedDoc.fileName}
+                {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored in backend
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreparedDoc(null);
+                  setStatusMsg(null);
+                }}
+                className="text-emerald-700 hover:text-red-600 shrink-0"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+          {statusMsg && !preparedDoc && <p className="text-[11px] font-medium text-blue-700">{statusMsg}</p>}
+          {errorMsg && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+              {errorMsg}
+            </div>
+          )}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowManualPaste((v) => !v)}
+              className="text-[11px] font-bold text-blue-600 hover:underline"
+            >
+              {showManualPaste ? "Hide manual text box" : "Or paste text manually"}
+            </button>
+            {showManualPaste && (
+              <textarea
+                rows={4}
+                className="input mt-2 text-xs"
+                placeholder="Paste legal document text manually..."
+                value={manualText}
+                onChange={(e) => {
+                  setPreparedDoc(null);
+                  setManualText(e.target.value);
+                }}
+              />
+            )}
+          </div>
+          <button type="submit" disabled={busy || extracting} className="btn-primary text-xs">
+            {extracting ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            <span>
+              {extracting
+                ? "Processing Document..."
+                : busy
+                  ? "Summarizing..."
+                  : "Summarize Document"}
+            </span>
           </button>
         </form>
       </div>
@@ -823,15 +878,15 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-black text-[#081a33]">{active.title}</h3>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="badge-gold text-[10px]">{active.riskLevel}</span>
                     <button
                       type="button"
-                      onClick={() => downloadText(active)}
+                      onClick={() => downloadWord(active)}
                       className="btn-outline py-1 px-2.5 text-[11px]"
                     >
                       <Download size={12} />
-                      <span>.TXT</span>
+                      <span>Word (.docx)</span>
                     </button>
                     <button
                       type="button"
@@ -1126,7 +1181,14 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
   const [category, setCategory] = useState("Property & Tenancy");
   const [description, setDescription] = useState("");
   const [nextHearingDate, setNextHearingDate] = useState("");
+  const [caseFilter, setCaseFilter] = useState<"all" | "ongoing" | "completed">("all");
   const [busy, setBusy] = useState(false);
+
+  const filteredCases = cases.filter((c: any) => {
+    if (caseFilter === "ongoing") return c.status !== "closed";
+    if (caseFilter === "completed") return c.status === "closed";
+    return true;
+  });
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -1194,21 +1256,55 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
         </button>
       </form>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1.5">
+          {(
+            [
+              { id: "all", label: `All (${cases.length})` },
+              { id: "ongoing", label: `Ongoing (${cases.filter((c) => c.status !== "closed").length})` },
+              { id: "completed", label: `Completed (${cases.filter((c) => c.status === "closed").length})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setCaseFilter(f.id)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                caseFilter === f.id
+                  ? "bg-[#081a33] text-white"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="space-y-3">
-        {cases.length === 0 ? (
+        {filteredCases.length === 0 ? (
           <div className="kanoon-card text-center py-10 text-xs text-slate-500">
-            No personal legal matters recorded yet. Add one above to track progress.
+            No matching legal matters in this view.
           </div>
         ) : (
-          cases.map((c: any) => (
+          filteredCases.map((c: any) => (
             <div key={c._id} className="kanoon-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="badge text-[10px]">{c.category}</span>
                   <span className="badge-gold text-[10px] uppercase">{c.status.replace("_", " ")}</span>
+                  {c.nextHearingDate && (
+                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
+                      Hearing: {c.nextHearingDate}
+                    </span>
+                  )}
                 </div>
                 <h3 className="mt-2 text-sm font-black text-[#081a33]">{c.title}</h3>
                 <p className="mt-1 text-xs text-slate-600">{c.description}</p>
+                <p className="mt-1 text-[10px] text-slate-400">
+                  Registered: {new Date(c.createdAt).toLocaleDateString("en-IN")}
+                  {c.updatedAt ? ` · Last updated: ${new Date(c.updatedAt).toLocaleDateString("en-IN")}` : ""}
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <input
@@ -1230,7 +1326,7 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
                   <option value="open">Open</option>
                   <option value="in_review">In Review</option>
                   <option value="counsel_assigned">Counsel Assigned</option>
-                  <option value="closed">Closed</option>
+                  <option value="closed">Closed / Completed</option>
                 </select>
                 <button
                   type="button"
@@ -1310,13 +1406,44 @@ function SavedLawyersPanel({
 }
 
 function AppointmentsPanel({ bookings }: { bookings: any[] }) {
+  const submitReview = useMutation(api.marketplace.submitLawyerReview);
   const [activeChat, setActiveChat] = useState<any | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<any | null>(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewDoneMsg, setReviewDoneMsg] = useState<string | null>(null);
+
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reviewTarget || !comment.trim()) return;
+    setReviewBusy(true);
+    try {
+      await submitReview({
+        lawyerUserId: reviewTarget.lawyerUserId,
+        rating,
+        comment,
+      });
+      setReviewDoneMsg(`Review submitted for ${reviewTarget.lawyerName}!`);
+      setReviewTarget(null);
+      setComment("");
+      setTimeout(() => setReviewDoneMsg(null), 4000);
+    } finally {
+      setReviewBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-black text-[#081a33]">
-        Appointment Requests & Consultation History
+        Appointment Requests &amp; Consultation History
       </h2>
+
+      {reviewDoneMsg && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+          {reviewDoneMsg}
+        </div>
+      )}
 
       {bookings.length === 0 ? (
         <div className="kanoon-card text-center py-12 text-xs text-slate-500">
@@ -1328,12 +1455,20 @@ function AppointmentsPanel({ bookings }: { bookings: any[] }) {
             <div key={b._id} className="kanoon-card space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-black text-[#081a33]">{b.lawyerName}</h3>
+                  <h3 className="text-sm font-black text-[#081a33]">
+                    {b.lawyerName}
+                    {b.lawyerBci ? (
+                      <span className="ml-2 text-[10px] font-semibold text-slate-500">
+                        (BCI: {b.lawyerBci})
+                      </span>
+                    ) : null}
+                  </h3>
                   <p className="text-xs text-slate-500">
                     {b.subject || "Legal Consultation"} · Slot: <strong>{b.slot}</strong>
+                    {b.lawyerCity ? ` · ${b.lawyerCity}` : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="badge text-[10px] uppercase">{b.requestType || "consultation"}</span>
                   <span
                     className={`text-[10px] font-bold uppercase ${
@@ -1346,6 +1481,19 @@ function AppointmentsPanel({ bookings }: { bookings: any[] }) {
                   >
                     {b.status}
                   </span>
+                  {b.status !== "declined" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReviewTarget(b);
+                        setRating(5);
+                      }}
+                      className="btn-outline py-1.5 px-3 text-[11px]"
+                    >
+                      <Star size={12} className="text-amber-500" />
+                      <span>Rate</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setActiveChat(b)}
@@ -1364,6 +1512,58 @@ function AppointmentsPanel({ bookings }: { bookings: any[] }) {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {reviewTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="kanoon-card relative w-full max-w-md space-y-4">
+            <button
+              type="button"
+              onClick={() => setReviewTarget(null)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X size={18} />
+            </button>
+            <h3 className="text-base font-black text-[#081a33]">
+              Rate &amp; Review {reviewTarget.lawyerName}
+            </h3>
+            <form onSubmit={handleReviewSubmit} className="space-y-3">
+              <div>
+                <label className="label">Rating</label>
+                <div className="flex gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRating(n)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold border ${
+                        rating >= n
+                          ? "border-amber-400 bg-amber-50 text-amber-700"
+                          : "border-slate-200 text-slate-400"
+                      }`}
+                    >
+                      {n} ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="label">Your Consultation Feedback *</label>
+                <textarea
+                  required
+                  rows={3}
+                  className="input text-xs"
+                  placeholder="Share how clear and helpful the consultation was..."
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+              </div>
+              <button type="submit" disabled={reviewBusy} className="btn-primary w-full text-xs">
+                {reviewBusy ? "Submitting..." : "Submit Verified Review"}
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
@@ -1418,14 +1618,52 @@ function UploadedDocumentsPanel({
                 )}
                 <p className="text-xs text-slate-600 line-clamp-2">{doc.summary}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => void deleteAnalysis({ analysisId: doc._id })}
-                className="p-2 text-slate-400 hover:text-red-600"
-                title="Delete Document"
-              >
-                <Trash2 size={15} />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportSummaryDocx({
+                      title: doc.title || "Legal Document Summary",
+                      badge: doc.riskLevel,
+                      sections: [
+                        { heading: "Summary", body: doc.summary },
+                        { heading: "Important Points", items: doc.importantPoints },
+                        { heading: "Key Clauses", items: doc.keyClauses },
+                        { heading: "Deadlines & Obligations", body: doc.deadlinesAndObligations },
+                      ],
+                    })
+                  }
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:text-blue-700"
+                >
+                  DOCX
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportFormattedPdf({
+                      title: doc.title || "Legal Document Summary",
+                      badge: doc.riskLevel,
+                      sections: [
+                        { heading: "Summary", body: doc.summary },
+                        { heading: "Important Points", items: doc.importantPoints },
+                        { heading: "Key Clauses", items: doc.keyClauses },
+                        { heading: "Deadlines & Obligations", body: doc.deadlinesAndObligations },
+                      ],
+                    })
+                  }
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:text-blue-700"
+                >
+                  PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void deleteAnalysis({ analysisId: doc._id })}
+                  className="p-2 text-slate-400 hover:text-red-600"
+                  title="Delete Document"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
             </div>
           ))}
         </div>

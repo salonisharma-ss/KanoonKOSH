@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { fnv1a } from "./lib/hash";
 import { audit, createNotification, currentUserId } from "./model/access";
 
 async function assertAdminAccess(ctx: any, adminKey?: string) {
@@ -62,11 +63,21 @@ export const listLawyersForReview = query({
     const profiles = await ctx.db.query("lawyerProfiles").order("desc").collect();
     return Promise.all(
       profiles.map(async (p) => {
-        const user = await ctx.db.get(p.userId);
+        const [user, photoUrl, govIdUrl, barCertificateUrl] = await Promise.all([
+          ctx.db.get(p.userId),
+          p.photoStorageId ? ctx.storage.getUrl(p.photoStorageId) : Promise.resolve(p.photoUrl ?? null),
+          p.govIdStorageId ? ctx.storage.getUrl(p.govIdStorageId) : Promise.resolve(null),
+          p.barCertificateStorageId
+            ? ctx.storage.getUrl(p.barCertificateStorageId)
+            : Promise.resolve(null),
+        ]);
         return {
           ...p,
           email: user?.email ?? "",
           phone: p.phone ?? user?.phone ?? "",
+          photoUrl: photoUrl ?? undefined,
+          govIdUrl: govIdUrl ?? undefined,
+          barCertificateUrl: barCertificateUrl ?? undefined,
         };
       }),
     );
@@ -78,6 +89,7 @@ export const reviewLawyerProfile = mutation({
     adminKey: v.optional(v.string()),
     lawyerProfileId: v.id("lawyerProfiles"),
     decision: v.union(v.literal("approved"), v.literal("rejected"), v.literal("pending")),
+    remarks: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const auth = await assertAdminAccess(ctx, args.adminKey);
@@ -85,9 +97,11 @@ export const reviewLawyerProfile = mutation({
     if (!profile) throw new Error("Lawyer profile not found.");
 
     const verified = args.decision === "approved";
+    const cleanRemarks = args.remarks?.trim() || undefined;
     await ctx.db.patch(args.lawyerProfileId, {
       verified,
       verificationStatus: args.decision,
+      verificationRemarks: cleanRemarks,
       verifiedAt: verified ? Date.now() : undefined,
     });
 
@@ -99,18 +113,54 @@ export const reviewLawyerProfile = mutation({
           ? "Verification Needs Attention"
           : "Verification Status Updated",
       message: verified
-        ? "Your Bar Council credentials have been approved. Your profile is now live in the Verified Lawyer Directory."
-        : "Your Bar Council profile verification status was updated. Please review your enrolment details in Profile Settings.",
+        ? "Your Bar Council credentials and documents have been approved. Your profile is now live in the NyayaSetu Lawyer Chamber."
+        : cleanRemarks
+          ? `Verification status updated to ${args.decision}: ${cleanRemarks}`
+          : "Your Bar Council profile verification status was updated. Please review your credentials in Profile & Verification.",
       type: "verification",
-      link: "/dashboard",
+      link: "/dashboard?tab=profile",
     });
 
     await audit(ctx, `admin.lawyer.${args.decision}`, `lawyerProfiles/${args.lawyerProfileId}`, undefined, {
       via: auth.via,
       bciEnrolmentNo: profile.bciEnrolmentNo,
+      remarks: cleanRemarks,
     });
 
     return { ok: true, verified };
+  },
+});
+
+export const publishLegalUpdate = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    title: v.string(),
+    summary: v.string(),
+    source: v.string(),
+    kind: v.union(v.literal("judgment"), v.literal("legislation"), v.literal("news")),
+    jurisdiction: v.optional(v.string()),
+    practiceAreas: v.array(v.string()),
+    url: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const title = args.title.trim();
+    const summary = args.summary.trim();
+    if (!title || !summary) throw new Error("Title and summary are required.");
+    const contentHash = fnv1a(`${title}|${args.url ?? ""}`);
+    const id = await ctx.db.insert("legalUpdates", {
+      title,
+      summary,
+      source: args.source.trim() || "Official Gazette",
+      kind: args.kind,
+      jurisdiction: args.jurisdiction?.trim() || "IN",
+      practiceAreas: args.practiceAreas.length ? args.practiceAreas : ["General Law"],
+      url: args.url?.trim() || undefined,
+      publishedAt: Date.now(),
+      contentHash,
+    });
+    await audit(ctx, "admin.update.publish", `legalUpdates/${id}`, undefined, { via: auth.via });
+    return id;
   },
 });
 

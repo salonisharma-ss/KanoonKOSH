@@ -21,7 +21,10 @@ export const upsertLawyerProfile = mutation({
     stateBarCouncil: v.optional(v.string()),
     yearsOfExperience: v.optional(v.number()),
     bio: v.optional(v.string()),
+    qualifications: v.optional(v.array(v.string())),
     courtAdmissions: v.optional(v.array(v.string())),
+    casesHandledCount: v.optional(v.number()),
+    notableCaseHistory: v.optional(v.array(v.string())),
     availability: v.optional(v.string()),
     phone: v.optional(v.string()),
     officeAddress: v.optional(v.string()),
@@ -29,6 +32,12 @@ export const upsertLawyerProfile = mutation({
     languages: v.array(v.string()),
     city: v.optional(v.string()),
     feeRange: v.optional(v.string()),
+    photoStorageId: v.optional(v.id("_storage")),
+    govIdType: v.optional(v.string()),
+    govIdLast4: v.optional(v.string()),
+    govIdStorageId: v.optional(v.id("_storage")),
+    barCertificateStorageId: v.optional(v.id("_storage")),
+    resubmitForReview: v.optional(v.boolean()),
     listed: v.boolean(),
   },
   handler: async (ctx, args) => {
@@ -37,6 +46,12 @@ export const upsertLawyerProfile = mutation({
       .query("lawyerProfiles")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
+
+    const nextVerificationStatus =
+      args.resubmitForReview && existing?.verificationStatus === "rejected"
+        ? ("pending" as const)
+        : existing?.verificationStatus ?? ("pending" as const);
+
     const fields = {
       userId,
       displayName: args.displayName.trim(),
@@ -45,7 +60,10 @@ export const upsertLawyerProfile = mutation({
       stateBarCouncil: args.stateBarCouncil?.trim() || existing?.stateBarCouncil,
       yearsOfExperience: args.yearsOfExperience ?? existing?.yearsOfExperience ?? 0,
       bio: args.bio?.trim() || existing?.bio,
+      qualifications: args.qualifications ?? existing?.qualifications,
       courtAdmissions: args.courtAdmissions ?? existing?.courtAdmissions,
+      casesHandledCount: args.casesHandledCount ?? existing?.casesHandledCount,
+      notableCaseHistory: args.notableCaseHistory ?? existing?.notableCaseHistory,
       availability: args.availability?.trim() || existing?.availability || "Mon–Sat, 10:00 AM – 6:00 PM",
       phone: args.phone?.trim() || existing?.phone,
       officeAddress: args.officeAddress?.trim() || existing?.officeAddress,
@@ -53,10 +71,15 @@ export const upsertLawyerProfile = mutation({
       languages: args.languages,
       city: args.city?.trim() || undefined,
       feeRange: args.feeRange?.trim() || undefined,
+      photoStorageId: args.photoStorageId ?? existing?.photoStorageId,
+      govIdType: args.govIdType?.trim() || existing?.govIdType,
+      govIdLast4: args.govIdLast4?.trim().slice(-4) || existing?.govIdLast4,
+      govIdStorageId: args.govIdStorageId ?? existing?.govIdStorageId,
+      barCertificateStorageId: args.barCertificateStorageId ?? existing?.barCertificateStorageId,
       listed: args.listed,
       // Verification is NEVER self-serve — preserved from admin approval state.
       verified: existing?.verified ?? false,
-      verificationStatus: existing?.verificationStatus ?? ("pending" as const),
+      verificationStatus: nextVerificationStatus,
       verifiedAt: existing?.verifiedAt,
     };
     if (existing) {
@@ -72,10 +95,20 @@ export const myLawyerProfile = query({
   handler: async (ctx) => {
     const userId = await currentUserId(ctx);
     if (!userId) return null;
-    return ctx.db
+    const lp = await ctx.db
       .query("lawyerProfiles")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
+    if (!lp) return null;
+    const resolvedPhoto = lp.photoStorageId
+      ? (await ctx.storage.getUrl(lp.photoStorageId)) ?? lp.photoUrl
+      : lp.photoUrl;
+    return {
+      ...lp,
+      photoUrl: resolvedPhoto,
+      govIdUploaded: Boolean(lp.govIdStorageId),
+      barCertificateUploaded: Boolean(lp.barCertificateStorageId),
+    };
   },
 });
 
@@ -167,24 +200,131 @@ export const searchDirectory = query({
         a.displayName.localeCompare(b.displayName),
     );
 
-    return profiles.map((p) => ({
-      _id: p._id,
-      userId: p.userId,
-      displayName: p.displayName,
-      professionalTitle: p.professionalTitle ?? "Advocate",
-      bciEnrolmentNo: p.bciEnrolmentNo,
-      stateBarCouncil: p.stateBarCouncil,
-      yearsOfExperience: p.yearsOfExperience ?? 0,
-      bio: p.bio,
-      courtAdmissions: p.courtAdmissions ?? [],
-      availability: p.availability ?? "By Appointment",
-      photoUrl: p.photoUrl,
-      practiceAreas: p.practiceAreas,
-      languages: p.languages,
-      city: p.city,
-      feeRange: p.feeRange,
-      verified: p.verified,
-    }));
+    return Promise.all(
+      profiles.map(async (p) => {
+        const [resolvedPhoto, reviews] = await Promise.all([
+          p.photoStorageId
+            ? (await ctx.storage.getUrl(p.photoStorageId)) ?? p.photoUrl
+            : Promise.resolve(p.photoUrl),
+          ctx.db
+            .query("lawyerReviews")
+            .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", p._id))
+            .collect(),
+        ]);
+        const reviewCount = reviews.length;
+        const ratingAvg =
+          reviewCount > 0
+            ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
+            : null;
+
+        // Strictly return permissible public chamber details — NEVER KYC doc storage IDs.
+        return {
+          _id: p._id,
+          userId: p.userId,
+          displayName: p.displayName,
+          professionalTitle: p.professionalTitle ?? "Advocate",
+          bciEnrolmentNo: p.bciEnrolmentNo,
+          stateBarCouncil: p.stateBarCouncil,
+          yearsOfExperience: p.yearsOfExperience ?? 0,
+          bio: p.bio,
+          qualifications: p.qualifications ?? ["LL.B."],
+          courtAdmissions: p.courtAdmissions ?? [],
+          casesHandledCount: p.casesHandledCount ?? 0,
+          notableCaseHistory: p.notableCaseHistory ?? [],
+          availability: p.availability ?? "By Appointment",
+          phone: p.phone,
+          officeAddress: p.officeAddress,
+          photoUrl: resolvedPhoto,
+          practiceAreas: p.practiceAreas,
+          languages: p.languages,
+          city: p.city,
+          feeRange: p.feeRange,
+          verified: p.verified,
+          ratingAvg,
+          reviewCount,
+        };
+      }),
+    );
+  },
+});
+
+export const getLawyerReviews = query({
+  args: { lawyerProfileId: v.id("lawyerProfiles") },
+  handler: async (ctx, { lawyerProfileId }) => {
+    return ctx.db
+      .query("lawyerReviews")
+      .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", lawyerProfileId))
+      .order("desc")
+      .take(25);
+  },
+});
+
+export const submitLawyerReview = mutation({
+  args: {
+    lawyerUserId: v.id("users"),
+    rating: v.number(),
+    comment: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const citizenUserId = await requireUser(ctx);
+    const caller = await getUserProfile(ctx, citizenUserId);
+    if (caller && caller.accountType !== "citizen") {
+      throw new Error("Only client accounts can submit advocate reviews.");
+    }
+
+    const cleanComment = args.comment.trim();
+    if (!cleanComment) throw new Error("Review comment is required.");
+    const clampedRating = Math.min(5, Math.max(1, Math.round(args.rating)));
+
+    const lawyer = await ctx.db
+      .query("lawyerProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", args.lawyerUserId))
+      .unique();
+    if (!lawyer || !lawyer.verified) {
+      throw new Error("Verified lawyer profile not found.");
+    }
+
+    // Require at least one consultation/booking between citizen and lawyer
+    const bookings = await ctx.db
+      .query("bookings")
+      .withIndex("by_citizen", (q) => q.eq("citizenUserId", citizenUserId))
+      .collect();
+    const hasConsulted = bookings.some(
+      (b) => b.lawyerUserId === args.lawyerUserId && b.status !== "declined",
+    );
+    if (!hasConsulted) {
+      throw new Error("You can submit a review after booking a consultation with this advocate.");
+    }
+
+    const user = await ctx.db.get(citizenUserId);
+    const citizenName = caller?.displayName || user?.name || "Verified Client";
+
+    const existing = await ctx.db
+      .query("lawyerReviews")
+      .withIndex("by_citizen_lawyer", (q) =>
+        q.eq("citizenUserId", citizenUserId).eq("lawyerProfileId", lawyer._id),
+      )
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        rating: clampedRating,
+        comment: cleanComment,
+        citizenName,
+        createdAt: Date.now(),
+      });
+      return existing._id;
+    }
+
+    return ctx.db.insert("lawyerReviews", {
+      lawyerProfileId: lawyer._id,
+      lawyerUserId: args.lawyerUserId,
+      citizenUserId,
+      citizenName,
+      rating: clampedRating,
+      comment: cleanComment,
+      createdAt: Date.now(),
+    });
   },
 });
 
@@ -437,6 +577,12 @@ export const seedSampleLawyers = mutation({
         bciEnrolmentNo: "DEMO/0001/2020",
         stateBarCouncil: "Bar Council of Delhi",
         yearsOfExperience: 9,
+        qualifications: ["B.A. LL.B. (Hons.)", "LL.M. (Constitutional Law)"],
+        casesHandledCount: 145,
+        notableCaseHistory: [
+          "Awarded INR 42 Lakh MACT compensation before Delhi High Court (2024)",
+          "Successful quashing of wrongful FIR under BNSS Section 528",
+        ],
         bio: "Focused on Motor Accident Claims Tribunal (MACT), third-party insurance disputes, and civil compensation litigation.",
         courtAdmissions: ["Delhi High Court", "Tis Hazari District Court"],
         availability: "Mon–Sat, 10:00 AM – 6:00 PM",
@@ -451,6 +597,12 @@ export const seedSampleLawyers = mutation({
         bciEnrolmentNo: "DEMO/0002/2019",
         stateBarCouncil: "Bar Council of Maharashtra & Goa",
         yearsOfExperience: 7,
+        qualifications: ["LL.B. (Mumbai Univ.)", "Diploma in Consumer Law"],
+        casesHandledCount: 112,
+        notableCaseHistory: [
+          "Secured full builder refund + 10% interest before MahaRERA & SCDRC",
+          "Enforced Order XXXVII summary commercial recovery suits",
+        ],
         bio: "Represents consumers before District and State Consumer Commissions, e-commerce deficiency disputes, and NI Act Section 138 matters.",
         courtAdmissions: ["Bombay High Court", "State Consumer Commission"],
         availability: "Mon–Fri, 11:00 AM – 7:00 PM",
@@ -465,6 +617,12 @@ export const seedSampleLawyers = mutation({
         bciEnrolmentNo: "DEMO/0003/2021",
         stateBarCouncil: "Bar Council of Tamil Nadu & Puducherry",
         yearsOfExperience: 6,
+        qualifications: ["B.Com. LL.B.", "Certificate in Real Estate Law"],
+        casesHandledCount: 84,
+        notableCaseHistory: [
+          "Drafted & enforced commercial lease recovery decrees in Chennai",
+          "Resolved contested RERA possession delay claims",
+        ],
         bio: "Handles Transfer of Property Act notices, lease agreements, title due diligence, and real estate RERA complaints.",
         courtAdmissions: ["Madras High Court", "City Civil Court Chennai"],
         availability: "Mon–Sat, 9:30 AM – 5:30 PM",
@@ -479,6 +637,12 @@ export const seedSampleLawyers = mutation({
         bciEnrolmentNo: "DEMO/0004/2018",
         stateBarCouncil: "Karnataka State Bar Council",
         yearsOfExperience: 11,
+        qualifications: ["B.Sc. LL.B.", "PG Diploma in Cyber Law"],
+        casesHandledCount: 198,
+        notableCaseHistory: [
+          "Obtained anticipatory bail orders in multi-state IT Act proceedings",
+          "Recovered frozen cyber-fraud bank balances under BNSS Sec 106",
+        ],
         bio: "Advises on BNSS bail applications, cybercrime banking fraud recovery, and IT Act compliance matters.",
         courtAdmissions: ["Karnataka High Court", "CCH Bengaluru"],
         availability: "Tue–Sat, 10:00 AM – 6:30 PM",
