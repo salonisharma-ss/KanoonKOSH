@@ -185,7 +185,7 @@ async function extractPdfInBrowser(
   }
 
   if (file.size <= SERVER_EXTRACT_MAX_BYTES) {
-    options?.onStatus?.("Verifying PDF on backend parser...");
+    options?.onStatus?.("Reading PDF document text...");
     const serverText = await serverExtractFallback(file);
     if (serverText.length >= 40) {
       return { text: serverText, pageCount: totalPages || undefined };

@@ -24,7 +24,7 @@ const TEAM_MEMBERS = [
     name: "Saloni Sharma",
     role: "Project Lead & AI Engineer",
     dept: "Dept. of AI & Data Science",
-    badge: "LLM & RAG Systems",
+    badge: "Legal AI Systems",
   },
   {
     name: "Raman",
@@ -118,7 +118,7 @@ export default function AboutPage() {
                     Bridging the 5-Crore Case Pendency Gap with Transparent, Accessible Technology
                   </p>
                   <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-                    By combining Retrieval-Augmented Generation (RAG) with indexed Supreme Court judgments and codified acts, we make law understandable for citizens and verifiable for lawyers.
+                    By combining verified legal retrieval with indexed Supreme Court judgments and codified acts, we make law understandable for citizens and verifiable for lawyers.
                   </p>
                 </div>
               </div>
@@ -142,7 +142,7 @@ export default function AboutPage() {
             {CORE_VALUES.map((val) => {
               const Icon = val.icon;
               return (
-                <div key={val.title} className="kanoon-card flex flex-col justify-between">
+                <div key={val.title} className="kanoon-card card-3d-tilt flex flex-col justify-between">
                   <div>
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5]">
                       <Icon size={24} />
@@ -175,7 +175,7 @@ export default function AboutPage() {
               {TEAM_MEMBERS.map((member) => (
                 <div
                   key={member.name}
-                  className="rounded-3xl border border-slate-200 bg-[#f8fafc] p-6 text-center shadow-xs transition hover:border-blue-400 hover:shadow-md"
+                  className="card-3d-tilt rounded-3xl border border-slate-200 bg-[#f8fafc] p-6 text-center shadow-xs transition hover:border-blue-400 hover:shadow-md"
                 >
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-700 text-white font-black text-xl shadow-md">
                     {member.name.split(" ").map((n) => n[0]).join("")}

@@ -55,7 +55,7 @@ export async function prepareDocumentForBackend(
     );
   }
 
-  options.onStatus?.("Securing document in Convex backend...");
+  options.onStatus?.("Securing document in your private vault...");
   const [storageId, extractedTextStorageId] = await Promise.all([
     uploadBlobToConvex(
       file,

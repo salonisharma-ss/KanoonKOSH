@@ -63,7 +63,7 @@ const LAWYER_SERVICES = [
     title: "Advocate AI Legal Assistant",
     desc: "Research Indian statutes, explore verified judicial precedents, and prepare structured legal drafting outlines.",
     href: "/dashboard",
-    badge: "Grounded RAG",
+    badge: "Citation-Verified",
   },
   {
     icon: FileText,
@@ -137,7 +137,7 @@ export default function ServicesPage() {
                 <Link
                   key={svc.title}
                   href={svc.href}
-                  className="kanoon-card group flex flex-col justify-between"
+                  className="kanoon-card card-3d-tilt group flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -183,7 +183,7 @@ export default function ServicesPage() {
                   <Link
                     key={svc.title}
                     href={svc.href}
-                    className="kanoon-card group flex flex-col justify-between bg-[#f8fafc]"
+                    className="kanoon-card card-3d-tilt group flex flex-col justify-between bg-[#f8fafc]"
                   >
                     <div>
                       <div className="flex items-center justify-between">

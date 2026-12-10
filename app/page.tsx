@@ -163,7 +163,7 @@ const PLATFORM_PILLARS = [
     desc: "Real-time curated feed of Supreme Court rulings, high court ratios, and gazette notifications.",
     link: "/updates",
     tag: "Daily Gazette Feed",
-    image: "https://images.unsplash.com/photo-1589578527966-fdac0f44566c?auto=format&fit=crop&w=700&q=80",
+    image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
   },
   {
     icon: ShieldCheck,
@@ -265,7 +265,7 @@ const FAQS = [
   },
   {
     q: "Are the legal citations and judgments verified?",
-    a: "Yes. NyayaSetu uses Retrieval-Augmented Generation (RAG) grounded in authentic Indian legal corpora (Indian Kanoon, eCourts, Supreme Court & High Court judgments). The AI does not fabricate case citations; each authority is verified against court records.",
+    a: "Yes. NyayaSetu uses verified Indian legal retrieval grounded in authentic Indian legal corpora (Indian Kanoon, eCourts, Supreme Court & High Court judgments). The AI does not fabricate case citations; each authority is verified against court records.",
   },
   {
     q: "How does the platform comply with Bar Council of India (BCI) rules?",
@@ -486,11 +486,11 @@ export default function Home() {
             </p>
 
             {/* 3D Visual Hero Showcase with Real Project Assets */}
-            <div className="relative mx-auto mt-12 max-w-4xl">
+            <div className="perspective-stage relative mx-auto mt-12 max-w-4xl">
               {/* Outer Glow / Halo */}
               <div className="pointer-events-none absolute -inset-1 rounded-3xl bg-gradient-to-r from-blue-500/20 via-sky-400/20 to-amber-500/20 blur-xl" />
 
-              <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-white/5 p-2 shadow-2xl backdrop-blur-xl">
+              <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-white/15 bg-white/5 p-2 shadow-2xl backdrop-blur-xl">
                 <div className="relative h-64 sm:h-80 md:h-96 w-full overflow-hidden rounded-2xl bg-[#06101e]">
                   <Image
                     src="/images/hero-legal-help.jpg.avif"
@@ -514,7 +514,7 @@ export default function Home() {
                   </div>
 
                   {/* 3D Floating Question / Answer Glass Card (Bottom) */}
-                  <div className="absolute bottom-4 inset-x-4 z-10 rounded-2xl border border-white/15 bg-[#06101e]/90 p-4 shadow-2xl backdrop-blur-md sm:flex sm:items-center sm:justify-between gap-4 text-left">
+                  <div className="glass-panel-dark absolute bottom-4 inset-x-4 z-10 rounded-2xl p-4 sm:flex sm:items-center sm:justify-between gap-4 text-left">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500/20 text-[10px] font-black text-blue-300">Q</span>
@@ -560,7 +560,7 @@ export default function Home() {
                 <Link
                   key={pillar.title}
                   href={gatePortalHref(pillar.link)}
-                  className="kanoon-card group flex flex-col justify-between !p-0 overflow-hidden border border-slate-200/90 bg-white transition-all duration-300 hover:-translate-y-2 hover:border-blue-400 hover:shadow-2xl"
+                  className="kanoon-card card-3d-tilt group flex flex-col justify-between !p-0 overflow-hidden border border-slate-200/90 bg-white transition-all duration-300 hover:border-blue-400"
                 >
                   <div>
                     {/* Visual Card Image Banner */}
@@ -683,8 +683,8 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5">
-                  <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 shadow-2xl bg-[#0b1728] aspect-[4/3] flex flex-col justify-between p-6 text-white group">
+                <div className="lg:col-span-5 perspective-stage">
+                  <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200/90 shadow-2xl bg-[#0b1728] aspect-[4/3] flex flex-col justify-between p-6 text-white group">
                     <Image
                       src={localizedPersonas[activePersona].image}
                       alt={localizedPersonas[activePersona].label}
@@ -778,7 +778,7 @@ export default function Home() {
               {localizedSteps.map((step) => (
                 <div
                   key={step.num}
-                  className="kanoon-card-dark group transition-all duration-300 hover:-translate-y-2 hover:border-blue-400/60 hover:shadow-2xl hover:shadow-blue-500/10"
+                  className="kanoon-card-dark card-3d-tilt group transition-all duration-300 hover:border-blue-400/60 hover:shadow-2xl hover:shadow-blue-500/10"
                 >
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/20 text-xs font-black text-cyan-200 border border-blue-400/30 transition group-hover:scale-110 group-hover:bg-amber-400 group-hover:text-[#0b1728]">
                     {step.num}

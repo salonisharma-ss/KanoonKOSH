@@ -263,7 +263,7 @@ export default function UpdatesPage() {
               onClick={() => void seed()}
             >
               <RefreshCw size={15} className="mr-2" />
-              <span>Load Verified Demo Updates</span>
+              <span>Load Sample Legal Updates</span>
             </button>
           </div>
         )}

@@ -246,7 +246,7 @@ export default function MarketplacePage() {
         {/* Hero Banner */}
         <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-10">
           <Image
-            src="/images/photo-1589578527966-fdac0f44566c.avif"
+            src="/images/lawyer-workspace.jpg.jpg"
             alt="Verified Advocate Network"
             fill
             priority

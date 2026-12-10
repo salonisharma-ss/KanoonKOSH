@@ -11,6 +11,7 @@ import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/upload
 import Nav from "@/components/Nav";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import TypingMessage from "@/components/TypingMessage";
+import ChatHistorySidebar from "@/components/ChatHistorySidebar";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
@@ -146,7 +147,7 @@ function CitizenPortalContent() {
   const [consentDone, setConsentDone] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Document Summarizer State (Real Convex Backend — extracted text hidden from UI, stored in backend)
+  // Document Summarizer State (extracted text remains private in encrypted vault)
   const [selectedSampleDoc, setSelectedSampleDoc] = useState<number | null>(null);
   const [docTitle, setDocTitle] = useState("");
   const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
@@ -382,7 +383,7 @@ function CitizenPortalContent() {
       setPastedDocText("");
       const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
       setDocExtractNotice(
-        `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready to summarize.`,
+        `${prepared.fileName} (${pagesLabel}encrypted in private vault) — ready to summarize.`,
       );
     } catch (err) {
       setPreparedDoc(null);
@@ -571,51 +572,16 @@ function CitizenPortalContent() {
           {/* TAB 1: AI CHAT ASSISTANT WITH HISTORY */}
           {activeTab === "chat" && (
             <div className="grid gap-5 lg:grid-cols-12">
-              {/* Saved Chat History */}
-              <aside className="kanoon-card lg:col-span-3 space-y-3 h-fit">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
-                    Conversations
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={startNewChat}
-                    className="btn-primary py-1.5 px-2.5 text-[11px]"
-                  >
-                    <Plus size={12} />
-                    <span>New Chat</span>
-                  </button>
-                </div>
-
-                <div className="space-y-1.5 max-h-[420px] overflow-y-auto">
-                  {!chatSessions || chatSessions.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 py-4 text-center">
-                      Your saved chats appear here.
-                    </p>
-                  ) : (
-                    chatSessions.map((s: any) => (
-                      <button
-                        key={s._id}
-                        type="button"
-                        onClick={() => loadSession(s)}
-                        className={`w-full text-left rounded-xl border p-2.5 text-xs transition ${
-                          sessionId === s._id
-                            ? "border-blue-400 bg-blue-50/70"
-                            : "border-slate-100 bg-slate-50 hover:bg-white"
-                        }`}
-                      >
-                        <p className="font-bold text-slate-800 truncate">
-                          {s.summary || "Legal Inquiry"}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">
-                          {new Date(s.createdAt).toLocaleDateString("en-IN")} ·{" "}
-                          {CATEGORY_LABEL[s.category] ?? s.category ?? "General"}
-                        </p>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </aside>
+              <ChatHistorySidebar
+                sessions={chatSessions ?? []}
+                activeSessionId={sessionId}
+                onSelectSession={loadSession}
+                onNewChat={startNewChat}
+                onDeletedActive={startNewChat}
+                categoryLabels={CATEGORY_LABEL}
+                emptyText="Your saved chats appear here."
+                className="lg:col-span-3 h-fit"
+              />
 
               {/* Main Chat Thread */}
               <div className="lg:col-span-9 flex flex-1 flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xl">

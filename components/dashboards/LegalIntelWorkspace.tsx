@@ -80,12 +80,12 @@ export default function LegalIntelWorkspace({
       <div className="kanoon-card p-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
         <div className="flex items-center gap-2 text-xs font-black text-[#081a33]">
           <Sparkles size={15} className="text-blue-600" />
-          <span>Phase 6 Legal NLP &amp; Document Intelligence Studio</span>
+          <span>Legal Intelligence &amp; Document Analytics Studio</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {(
             [
-              { id: "deep", label: "Deep Analysis, NER & Timeline", icon: Tag },
+              { id: "deep", label: "Deep Analysis, Entities & Timeline", icon: Tag },
               { id: "compare_judgments", label: "Judgment Comparison Engine", icon: GitCompare },
               { id: "multi_doc", label: "Multi-Doc Analysis & Q&A", icon: Layers },
             ] as const
@@ -357,7 +357,7 @@ export default function LegalIntelWorkspace({
               <div className="kanoon-card space-y-3">
                 <h4 className="text-sm font-black text-[#081a33] flex items-center gap-1.5">
                   <Tag size={15} className="text-blue-600" />
-                  <span>Legal Named Entity Recognition (NER)</span>
+                  <span>Key Legal Entities &amp; Parties Extracted</span>
                 </h4>
                 <div className="grid gap-2 sm:grid-cols-2 text-[11px]">
                   {(

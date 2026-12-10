@@ -51,7 +51,7 @@ export const TRANSLATIONS = {
       },
     },
     auth: {
-      badge: "Convex RBAC Auth",
+      badge: "NyayaSetu Secure Access",
       clientRegTitle: "Client / User Registration",
       lawyerRegTitle: "Lawyer / Advocate Registration",
       clientLoginTitle: "Client / User Login",
@@ -271,7 +271,7 @@ export const TRANSLATIONS = {
       },
     },
     auth: {
-      badge: "सुरक्षित RBAC प्रमाणीकरण",
+      badge: "सुरक्षित न्यायसेतु प्रमाणीकरण",
       clientRegTitle: "क्लाइंट / यूज़र पंजीकरण",
       lawyerRegTitle: "वकील / अधिवक्ता पंजीकरण",
       clientLoginTitle: "क्लाइंट / यूज़र लॉगिन",

@@ -166,7 +166,7 @@ export const HOME_CONTENT: Record<
         desc: "Real-time curated feed of Supreme Court rulings, high court ratios, and gazette notifications.",
         link: "/updates",
         tag: "Daily Gazette Feed",
-        image: "https://images.unsplash.com/photo-1589578527966-fdac0f44566c?auto=format&fit=crop&w=700&q=80",
+        image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "Privacy & Data Protection",
@@ -252,7 +252,7 @@ export const HOME_CONTENT: Record<
       {
         num: "03",
         title: "AI Reasons in Context",
-        desc: "LLM & RAG models formulate answers with statutory provisions, court citations, and simple plain-language guidance.",
+        desc: "Verified legal AI formulates answers with statutory provisions, court citations, and simple plain-language guidance.",
       },
       {
         num: "04",
@@ -275,7 +275,7 @@ export const HOME_CONTENT: Record<
       },
       {
         q: "Are the legal citations and judgments verified?",
-        a: "Yes. NyayaSetu uses Retrieval-Augmented Generation (RAG) grounded in authentic Indian legal corpora (Indian Kanoon, eCourts, Supreme Court & High Court judgments). The AI does not fabricate case citations; each authority is verified against court records.",
+        a: "Yes. NyayaSetu anchors legal research directly in authentic Indian legal corpora (Supreme Court & High Court judgments and Central Acts). The platform verifies each judicial citation against indexed court records.",
       },
       {
         q: "How does the platform comply with Bar Council of India (BCI) rules?",
@@ -411,7 +411,7 @@ export const HOME_CONTENT: Record<
         desc: "सुप्रीम कोर्ट के फैसलों, हाई कोर्ट के आदेशों और नए अधिनियमों का नियमित संग्रह।",
         link: "/updates",
         tag: "दैनिक गजट फ़ीड",
-        image: "https://images.unsplash.com/photo-1589578527966-fdac0f44566c?auto=format&fit=crop&w=700&q=80",
+        image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "गोपनीयता एवं डेटा सुरक्षा",
@@ -520,7 +520,7 @@ export const HOME_CONTENT: Record<
       },
       {
         q: "क्या AI द्वारा दिए गए केस और धाराएं विश्वसनीय हैं?",
-        a: "हाँ। NyayaSetu प्रामाणिक भारतीय कानूनी स्रोतों और RAG आधारित सत्यापन का उपयोग करता है ताकि नकली केस उद्धरण न बनें।",
+        a: "हाँ। NyayaSetu प्रामाणिक भारतीय कानूनी स्रोतों और सत्यापित न्यायिक रिकॉर्ड का उपयोग करता है ताकि नकली केस उद्धरण न बनें।",
       },
       {
         q: "यह Bar Council of India (BCI) नियमों का पालन कैसे करता है?",

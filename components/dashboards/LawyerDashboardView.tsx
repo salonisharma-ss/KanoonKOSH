@@ -1069,7 +1069,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
       setManualText("");
       const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
       setExtractNotice(
-        `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready for statutory analysis.`,
+        `${prepared.fileName} (${pagesLabel}encrypted in private vault) — ready for statutory analysis.`,
       );
     } catch (err) {
       setPreparedDoc(null);
@@ -1132,7 +1132,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
               Advocate Statutory &amp; Case Summarizer (Up to 1,000 Pages)
             </h2>
             <p className="text-xs text-slate-500">
-              Extracts Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, and limitation exposure. Raw text stays hidden in Convex backend.
+              Extracts Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, and limitation exposure. Raw text remains confidential in your private vault.
             </p>
           </div>
           <Link href="/summarizer" className="text-xs font-bold text-blue-600 hover:underline">
@@ -1160,7 +1160,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
           <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
             <span className="truncate font-semibold">
               {preparedDoc.fileName}
-              {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored securely in backend
+              {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Encrypted in Private Vault
             </span>
             <button
               type="button"

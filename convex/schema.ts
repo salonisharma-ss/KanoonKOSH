@@ -943,6 +943,9 @@ export default defineSchema({
     consentToShare: v.boolean(),
     contactName: v.optional(v.string()),
     contactPhone: v.optional(v.string()),
+    pinned: v.optional(v.boolean()),
+    customTitle: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_user", ["userId"])

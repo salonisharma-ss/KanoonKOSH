@@ -44,7 +44,7 @@ export default function PrivacyPolicyPage() {
                 NyayaSetu is engineered with privacy-by-design principles. When citizens or legal professionals input legal notices, questions, or draft petitions:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                <li><strong>Automatic PII Redaction:</strong> Personal Identifiable Information (PII) including 12-digit Aadhaar numbers, 10-digit mobile numbers, and personal names are automatically masked or pseudonymized prior to processing by LLM inference engines.</li>
+                <li><strong>Automatic PII Redaction:</strong> Personal Identifiable Information (PII) including 12-digit Aadhaar numbers, 10-digit mobile numbers, and personal names are automatically masked or pseudonymized prior to AI legal analysis.</li>
                 <li><strong>Purpose Limitation:</strong> Uploaded documents and chat queries are processed strictly to generate statutory summaries and legal research answers. They are never sold to data brokers or third-party marketing entities.</li>
                 <li><strong>Right to Erasure:</strong> Registered users can request deletion of their consultation history and chamber intake notes at any time.</li>
               </ul>

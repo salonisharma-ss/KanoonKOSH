@@ -6,7 +6,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { action, internalMutation, query } from "./_generated/server";
+import { action, internalMutation, mutation, query } from "./_generated/server";
 import { ChatTurn, completeChat } from "./lib/llm";
 import { redactPii } from "./lib/pii";
 import { normalizeChatReply } from "./lib/sanitizeReply";
@@ -444,6 +444,7 @@ export const saveSession = internalMutation({
           officialResources: args.officialResources,
           location: args.location,
           summary: args.summary,
+          updatedAt: Date.now(),
         });
         return args.sessionId;
       }
@@ -461,6 +462,7 @@ export const saveSession = internalMutation({
       location: args.location,
       summary: args.summary,
       consentToShare: false,
+      updatedAt: Date.now(),
       createdAt: Date.now(),
     });
   },
@@ -627,11 +629,50 @@ export const mySessions = query({
   handler: async (ctx) => {
     const userId = await currentUserId(ctx);
     if (!userId) return [];
-    return ctx.db
+    const list = await ctx.db
       .query("chatSessions")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
-      .take(25);
+      .take(40);
+    return list.sort((a, b) => {
+      const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+      return (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt);
+    });
+  },
+});
+
+export const togglePinSession = mutation({
+  args: { sessionId: v.id("chatSessions") },
+  handler: async (ctx, { sessionId }) => {
+    const userId = await requireUser(ctx);
+    const session = await ctx.db.get(sessionId);
+    if (!session || session.userId !== userId) throw new Error("Conversation not found.");
+    await ctx.db.patch(sessionId, { pinned: !session.pinned });
+    return { pinned: !session.pinned };
+  },
+});
+
+export const renameSession = mutation({
+  args: { sessionId: v.id("chatSessions"), title: v.string() },
+  handler: async (ctx, { sessionId, title }) => {
+    const userId = await requireUser(ctx);
+    const session = await ctx.db.get(sessionId);
+    if (!session || session.userId !== userId) throw new Error("Conversation not found.");
+    const clean = title.trim().slice(0, 80);
+    await ctx.db.patch(sessionId, { customTitle: clean || undefined, updatedAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const deleteSession = mutation({
+  args: { sessionId: v.id("chatSessions") },
+  handler: async (ctx, { sessionId }) => {
+    const userId = await requireUser(ctx);
+    const session = await ctx.db.get(sessionId);
+    if (!session || session.userId !== userId) throw new Error("Conversation not found.");
+    await ctx.db.delete(sessionId);
+    return { ok: true };
   },
 });
 

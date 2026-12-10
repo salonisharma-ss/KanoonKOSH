@@ -625,7 +625,7 @@ function ProfileContent() {
                 </div>
                 <div>
                   <p className="text-xs sm:text-sm font-bold text-slate-900">Automated PII Redaction</p>
-                  <p className="text-[11px] text-slate-500">Aadhaar, phone numbers & names are masked before LLM reasoning</p>
+                  <p className="text-[11px] text-slate-500">Aadhaar, phone numbers &amp; names are masked automatically for privacy</p>
                 </div>
               </div>
               <span className="badge-success text-[10px] font-bold">Active</span>

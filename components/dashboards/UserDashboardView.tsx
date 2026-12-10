@@ -44,6 +44,7 @@ import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import TypingMessage from "@/components/TypingMessage";
+import ChatHistorySidebar from "@/components/ChatHistorySidebar";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import WorkspaceShell from "@/components/WorkspaceShell";
@@ -547,6 +548,7 @@ function ClientAssistantPanel({
   const [followUps, setFollowUps] = useState<string[]>([]);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [attachedDoc, setAttachedDoc] = useState<{ name: string; text: string } | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const [assistantMode, setAssistantMode] = useState<"chat" | "guided">("chat");
   const [gCategory, setGCategory] = useState("Consumer Dispute");
   const [gCity, setGCity] = useState(userCity || "");
@@ -600,9 +602,11 @@ function ClientAssistantPanel({
   async function handleAttach(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setAttachError(null);
     const extracted = await extractTextFromFile(file);
     if (!extracted) {
-      alert(`Could not extract readable text from ${file.name}.`);
+      setAttachError(`Could not extract readable text from ${file.name}. Try a clearer PDF, DOCX, or TXT file.`);
+      e.target.value = "";
       return;
     }
     setAttachedDoc({ name: file.name, text: extracted });
@@ -679,42 +683,15 @@ function ClientAssistantPanel({
 
   return (
     <div className="grid gap-5 lg:grid-cols-12">
-      {/* Chat History Sidebar */}
-      <div className="kanoon-card lg:col-span-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-black text-[#081a33]">Chat History</h3>
-          <button type="button" onClick={startNewChat} className="btn-primary py-1.5 px-3 text-[11px]">
-            <Plus size={13} />
-            <span>New Chat</span>
-          </button>
-        </div>
-
-        <div className="space-y-1.5 max-h-[380px] overflow-y-auto">
-          {sessions.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">No saved conversations yet.</p>
-          ) : (
-            sessions.map((s: any) => (
-              <button
-                key={s._id}
-                type="button"
-                onClick={() => loadSession(s)}
-                className={`w-full text-left rounded-xl border p-2.5 text-xs transition ${
-                  sessionId === s._id
-                    ? "border-blue-400 bg-blue-50/70"
-                    : "border-slate-100 bg-slate-50 hover:bg-white"
-                }`}
-              >
-                <p className="font-bold text-slate-800 truncate">
-                  {s.summary || "Legal Consultation"}
-                </p>
-                <p className="mt-0.5 text-[10px] text-slate-400">
-                  {new Date(s.createdAt).toLocaleDateString("en-IN")} · {s.category || "general"}
-                </p>
-              </button>
-            ))
-          )}
-        </div>
-      </div>
+      <ChatHistorySidebar
+        sessions={sessions}
+        activeSessionId={sessionId}
+        onSelectSession={loadSession}
+        onNewChat={startNewChat}
+        onDeletedActive={startNewChat}
+        title="Chat History"
+        className="lg:col-span-4 h-fit"
+      />
 
       {/* Chat Window & Guided Query Form */}
       <div className="kanoon-card lg:col-span-8 flex flex-col p-0 overflow-hidden">
@@ -906,6 +883,14 @@ function ClientAssistantPanel({
         </div>
 
         <form onSubmit={sendMessage} className="border-t border-slate-200 p-3 space-y-2">
+          {attachError && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">
+              <span>{attachError}</span>
+              <button type="button" onClick={() => setAttachError(null)}>
+                <X size={12} />
+              </button>
+            </div>
+          )}
           {attachedDoc && (
             <div className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
               <Paperclip size={12} />
@@ -1082,7 +1067,7 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
       setManualText("");
       const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
       setStatusMsg(
-        `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready to summarize.`,
+        `${prepared.fileName} (${pagesLabel}encrypted in private vault) — ready to summarize.`,
       );
     } catch (err) {
       setPreparedDoc(null);
@@ -1146,7 +1131,7 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
               Legal Document Summarizer (Up to 1,000 Pages)
             </h2>
             <p className="text-xs text-slate-500">
-              Upload any PDF/DOCX/photo. Extracted text stays hidden in backend; download summary as Word (.docx) or PDF.
+              Upload any PDF, DOCX, or photo. Original document text stays confidential; download summary as Word (.docx) or PDF.
             </p>
           </div>
           <Link href="/summarizer" className="text-xs font-bold text-blue-600 hover:underline">
@@ -1186,7 +1171,7 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
             <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
               <span className="truncate font-semibold">
                 {preparedDoc.fileName}
-                {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored in backend
+                {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Encrypted in Private Vault
               </span>
               <button
                 type="button"

@@ -69,8 +69,8 @@ function AuthSplitShell({
           <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl grid lg:grid-cols-12">
             <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between overflow-hidden bg-[#0b1728] p-8 text-white">
               <Image
-                src="/images/photo-1589578527966-fdac0f44566c.avif"
-                alt="NyayaSetu Indian Legal Intelligence"
+                src="/images/main.jpg"
+                alt="NyayaSetu Indian Legal Chambers"
                 fill
                 priority
                 className="object-cover opacity-25"

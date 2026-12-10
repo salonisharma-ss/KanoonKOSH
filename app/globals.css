@@ -341,3 +341,24 @@ textarea:focus-visible {
   animation: heroGlide 14s ease-in-out infinite alternate;
   will-change: transform;
 }
+
+/* Tasteful SaaS 3D Perspective Cards & Interactive Glass Highlights */
+.perspective-stage {
+  perspective: 1200px;
+}
+
+.card-3d-tilt {
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.25s ease;
+}
+
+.card-3d-tilt:hover {
+  transform: perspective(1100px) rotateX(2deg) rotateY(-2deg) translateY(-4px);
+  box-shadow: 0 22px 45px -12px rgba(8, 26, 51, 0.22);
+}
+
+.glass-panel-dark {
+  background: linear-gradient(145deg, rgba(15, 32, 56, 0.88), rgba(6, 16, 30, 0.94));
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}

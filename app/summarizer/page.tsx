@@ -265,7 +265,7 @@ export default function SummarizerPage() {
                 <h2 className="text-sm font-black text-[#081a33]">Upload Legal Document</h2>
                 <span className="badge text-[10px]">
                   <ShieldCheck size={11} className="mr-1" />
-                  {mode === "citizen" ? "Backend Privacy Masked" : "Privileged Chambers"}
+                  {mode === "citizen" ? "Privacy Protected" : "Privileged Chambers"}
                 </span>
               </div>
 
@@ -413,7 +413,7 @@ export default function SummarizerPage() {
                   Ready to Summarize Your Legal Document
                 </h3>
                 <p className="mx-auto mt-1.5 max-w-md text-xs text-slate-500">
-                  Upload any PDF (up to 1,000 pages), DOCX, or image notice. Extracted text is stored securely in the backend, and you can download the final summary as PDF or Word (.docx).
+                  Upload any PDF (up to 1,000 pages), DOCX, or image notice. Original document text stays confidential, and you can export clean summaries as PDF or Word (.docx).
                 </p>
               </div>
             ) : (
