@@ -27,7 +27,7 @@ import { prepareDocumentForBackend } from "@/lib/uploadForSummary";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
-type ModalTab = "intelligence" | "timeline" | "hearings" | "documents" | "assistant";
+type ModalTab = "intelligence" | "timeline" | "hearings" | "deadlines_notes" | "documents" | "assistant";
 
 export default function CitizenCaseWorkspaceModal({
   caseId,
@@ -45,6 +45,10 @@ export default function CitizenCaseWorkspaceModal({
   const updateDetails = useMutation(api.citizenCases.updateCaseDetails);
   const addHearing = useMutation(api.citizenCases.addCaseHearing);
   const updateHearing = useMutation(api.citizenCases.updateHearingEntry);
+  const addDeadline = useMutation(api.citizenCases.addCaseDeadline);
+  const toggleDeadline = useMutation(api.citizenCases.toggleCaseDeadline);
+  const addCaseNote = useMutation(api.citizenCases.addCaseNote);
+  const closeAndArchiveCase = useMutation(api.citizenCases.closeAndArchiveCase);
   const genVaultUrl = useMutation(api.citizenCases.generateVaultUploadUrl);
   const addVaultDoc = useMutation(api.citizenCases.addVaultDoc);
   const deleteVaultDoc = useMutation(api.citizenCases.deleteVaultDoc);
@@ -81,6 +85,15 @@ export default function CitizenCaseWorkspaceModal({
     { role: "user" | "assistant"; text: string }[]
   >([]);
 
+  // Deadlines, Notes & Archival state
+  const [deadlineTitle, setDeadlineTitle] = useState("");
+  const [deadlineDate, setDeadlineDate] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [noteVisibility, setNoteVisibility] = useState<"private" | "shared_counsel">("private");
+  const [closureOpen, setClosureOpen] = useState(false);
+  const [closureSummary, setClosureSummary] = useState("");
+  const [closureBusy, setClosureBusy] = useState(false);
+
   if (workspace === undefined) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
@@ -92,8 +105,10 @@ export default function CitizenCaseWorkspaceModal({
     );
   }
 
-  const { caseItem, events, hearings, vaultDocs } = workspace;
+  const { caseItem, events, hearings, vaultDocs, notes = [], linkedAnalyses = [] } = workspace;
   const intel = caseItem.aiIntelligence;
+  const deadlines = caseItem.importantDeadlines ?? [];
+  const progressPercent = caseItem.progressPercent ?? (caseItem.status === "closed" ? 100 : 25);
 
   const filteredDocs = vaultDocs.filter((d: any) => {
     const q = docSearch.trim().toLowerCase();
@@ -199,6 +214,18 @@ export default function CitizenCaseWorkspaceModal({
         ),
       },
       {
+        heading: "Important Deadlines",
+        items: deadlines.map(
+          (dl: any) => `${dl.dueDate} — ${dl.title} [${dl.completed ? "Completed" : "Pending"}]`,
+        ),
+      },
+      {
+        heading: "Authorized Case Notes",
+        items: notes.map(
+          (n: any) => `[${n.visibility === "shared_counsel" ? "Shared with Counsel" : "Private"}] ${n.authorName}: ${n.body}`,
+        ),
+      },
+      {
         heading: "Uploaded Case Documents",
         items: vaultDocs.map(
           (d: any) => `${d.title} (${d.folder.toUpperCase()}, v${d.versionNumber}) — ${d.fileName}`,
@@ -234,6 +261,11 @@ export default function CitizenCaseWorkspaceModal({
                   Next Hearing: {caseItem.nextHearingDate}
                 </span>
               )}
+              {caseItem.archived && (
+                <span className="rounded-full bg-slate-200/20 px-2.5 py-0.5 font-bold text-slate-200">
+                  ARCHIVED
+                </span>
+              )}
             </div>
             <h2 className="mt-1.5 text-lg sm:text-xl font-black">{caseItem.title}</h2>
             <p className="text-xs text-slate-300">
@@ -241,9 +273,29 @@ export default function CitizenCaseWorkspaceModal({
               {caseItem.caseNumber ? ` · Case No. ${caseItem.caseNumber}` : ""}
               {caseItem.assignedLawyerName ? ` · Advocate: ${caseItem.assignedLawyerName}` : ""}
             </p>
+            <div className="mt-2.5 flex items-center gap-2 max-w-sm">
+              <div className="h-1.5 flex-1 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-all"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-bold text-amber-300">
+                {progressPercent}% Progress
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!caseItem.archived && (
+              <button
+                type="button"
+                onClick={() => setClosureOpen((v) => !v)}
+                className="rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/25 inline-flex items-center gap-1"
+              >
+                <CheckCircle2 size={12} /> Close &amp; Archive
+              </button>
+            )}
             <button
               type="button"
               onClick={() => exportCaseReport("docx")}
@@ -275,7 +327,8 @@ export default function CitizenCaseWorkspaceModal({
               { id: "intelligence", label: "My Case Intelligence", icon: Sparkles },
               { id: "timeline", label: `Timeline (${events.length})`, icon: Clock },
               { id: "hearings", label: `Hearings (${hearings.length})`, icon: Calendar },
-              { id: "documents", label: `Case Vault (${vaultDocs.length})`, icon: FolderOpen },
+              { id: "deadlines_notes", label: `Deadlines & Notes (${deadlines.length + notes.length})`, icon: FileText },
+              { id: "documents", label: `Case Vault (${vaultDocs.length + linkedAnalyses.length})`, icon: FolderOpen },
               { id: "assistant", label: "AI Case Assistant", icon: MessageSquare },
             ] as const
           ).map((item) => {
@@ -301,6 +354,46 @@ export default function CitizenCaseWorkspaceModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#f8fafc]">
+          {closureOpen && !caseItem.archived && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setClosureBusy(true);
+                try {
+                  await closeAndArchiveCase({ caseId: caseItem._id, closureSummary });
+                  setClosureOpen(false);
+                  setClosureSummary("");
+                } finally {
+                  setClosureBusy(false);
+                }
+              }}
+              className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2.5 text-xs"
+            >
+              <p className="font-black text-[#081a33]">Close &amp; Archive Matter</p>
+              <textarea
+                required
+                rows={2}
+                className="input text-xs bg-white"
+                placeholder="Summarize final outcome, settlement terms, or court order before archiving..."
+                value={closureSummary}
+                onChange={(e) => setClosureSummary(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <button type="submit" disabled={closureBusy} className="btn-primary py-1.5 px-3 text-xs">
+                  {closureBusy ? "Archiving..." : "Confirm Close & Archive"}
+                </button>
+                <button type="button" onClick={() => setClosureOpen(false)} className="btn-ghost py-1.5 px-3 text-xs">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {caseItem.archived && caseItem.closureSummary && (
+            <div className="rounded-2xl border border-slate-300 bg-slate-100 p-3.5 text-xs text-slate-700">
+              <strong className="text-[#081a33]">Archived Closure Outcome:</strong> {caseItem.closureSummary}
+            </div>
+          )}
           {/* TAB 1: MY CASE INTELLIGENCE */}
           {tab === "intelligence" && (
             <div className="space-y-4">
@@ -774,6 +867,137 @@ export default function CitizenCaseWorkspaceModal({
                     </div>
                   ))
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: DEADLINES & AUTHORIZED CASE NOTES */}
+          {tab === "deadlines_notes" && (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="kanoon-card space-y-4">
+                <h3 className="text-sm font-black text-[#081a33]">Important Legal Deadlines</h3>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!deadlineTitle.trim() || !deadlineDate) return;
+                    await addDeadline({
+                      caseId: caseItem._id,
+                      title: deadlineTitle,
+                      dueDate: deadlineDate,
+                    });
+                    setDeadlineTitle("");
+                    setDeadlineDate("");
+                  }}
+                  className="grid gap-2 sm:grid-cols-3"
+                >
+                  <input
+                    required
+                    className="input text-xs sm:col-span-2"
+                    placeholder="Deadline (e.g. Reply Notice / Evidence Filing)"
+                    value={deadlineTitle}
+                    onChange={(e) => setDeadlineTitle(e.target.value)}
+                  />
+                  <input
+                    required
+                    type="date"
+                    className="input text-xs"
+                    value={deadlineDate}
+                    onChange={(e) => setDeadlineDate(e.target.value)}
+                  />
+                  <button type="submit" className="btn-primary py-2 text-xs sm:col-span-3">
+                    Add Deadline
+                  </button>
+                </form>
+
+                <div className="space-y-2">
+                  {deadlines.length === 0 ? (
+                    <p className="text-xs text-slate-500">No case deadlines added yet.</p>
+                  ) : (
+                    deadlines.map((dl: any) => (
+                      <label
+                        key={dl.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={dl.completed}
+                            onChange={() =>
+                              void toggleDeadline({ caseId: caseItem._id, deadlineId: dl.id })
+                            }
+                          />
+                          <span className={dl.completed ? "line-through text-slate-400" : "font-bold text-[#081a33]"}>
+                            {dl.title}
+                          </span>
+                        </span>
+                        <span className="text-[11px] font-semibold text-amber-700">{dl.dueDate}</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="kanoon-card space-y-4">
+                <h3 className="text-sm font-black text-[#081a33]">
+                  Case Notes (Private &amp; Shared with Counsel)
+                </h3>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!noteBody.trim()) return;
+                    await addCaseNote({
+                      caseId: caseItem._id,
+                      visibility: noteVisibility,
+                      body: noteBody,
+                    });
+                    setNoteBody("");
+                  }}
+                  className="space-y-2"
+                >
+                  <select
+                    className="input text-xs"
+                    value={noteVisibility}
+                    onChange={(e) => setNoteVisibility(e.target.value as any)}
+                  >
+                    <option value="private">Private Citizen Note (Only Me)</option>
+                    <option value="shared_counsel">Shared Note (Visible to Assigned Advocate)</option>
+                  </select>
+                  <textarea
+                    required
+                    rows={2}
+                    className="input text-xs"
+                    placeholder="Record case observation, meeting note, or advocate instructions..."
+                    value={noteBody}
+                    onChange={(e) => setNoteBody(e.target.value)}
+                  />
+                  <button type="submit" className="btn-primary py-2 text-xs w-full">
+                    Save Case Note
+                  </button>
+                </form>
+
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {notes.length === 0 ? (
+                    <p className="text-xs text-slate-500">No case notes added yet.</p>
+                  ) : (
+                    notes.map((n: any) => (
+                      <div key={n._id} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#081a33]">{n.authorName}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              n.visibility === "shared_counsel"
+                                ? "bg-blue-50 text-blue-700"
+                                : "bg-slate-200 text-slate-700"
+                            }`}
+                          >
+                            {n.visibility === "shared_counsel" ? "Shared Counsel" : "Private"}
+                          </span>
+                        </div>
+                        <p className="text-slate-700">{n.body}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}

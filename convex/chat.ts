@@ -321,6 +321,98 @@ function offlineLegalFallback(message: string, convo: string, language: "EN" | "
   };
 }
 
+function getDomainGuidance(
+  category: string,
+  language: "EN" | "HI",
+  act?: string,
+): {
+  urgency: "low" | "moderate" | "urgent";
+  provisions: string[];
+  documentChecklist: string[];
+  remedies: string[];
+  officialResources: string[];
+} {
+  const hi = language === "HI";
+  const byCat: Record<
+    string,
+    {
+      urgency: "low" | "moderate" | "urgent";
+      provisions: string[];
+      documentChecklist: string[];
+      remedies: string[];
+      officialResources: string[];
+    }
+  > = {
+    cyber: {
+      urgency: "urgent",
+      provisions: ["IT Act 2000 Sec 66C / 66D", "BNS 2023 Sec 318 (Cheating)", "BNSS 2023 Sec 106 (Account Freeze)"],
+      documentChecklist: hi
+        ? ["बैंक/UPI ट्रांजेक्शन ID और स्टेटमेंट", "फ्रॉड कॉल/चैट स्क्रीनशॉट", "पहचान पत्र (आधार/पैन)"]
+        : ["Bank/UPI transaction IDs & statement", "Screenshots of chat/URLs/caller number", "ID proof for cyber FIR"],
+      remedies: hi
+        ? ["तुरंत 1930 हेल्पलाइन और cybercrime.gov.in पर रिपोर्ट दर्ज करें", "बैंक को लिखित डिस्प्यूट दें ताकि राशि होल्ड हो सके"]
+        : ["Dial 1930 immediately & file on cybercrime.gov.in (Golden Hour freeze)", "Submit written bank dispute for lien mark"],
+      officialResources: ["https://cybercrime.gov.in", "https://sancharsaathi.gov.in"],
+    },
+    criminal_bns: {
+      urgency: "urgent",
+      provisions: ["BNS 2023 (Substantive)", "BNSS 2023 Sec 173 (FIR / Zero FIR)", "BNSS Sec 480 / 482 (Bail / Anticipatory Bail)"],
+      documentChecklist: hi
+        ? ["लिखित शिकायत / घटना विवरण", "मेडिकल रिपोर्ट या चोट/सीसीटीवी साक्ष्य", "FIR नंबर या GD एंट्री कॉपी"]
+        : ["Written complaint & chronological incident timeline", "Medical MLC / CCTV / witness details", "FIR / Zero FIR copy"],
+      remedies: hi
+        ? ["किसी भी थाने में Zero FIR दर्ज कराएं", "थाने से मदद न मिलने पर BNSS Sec 173(4) में SP या मजिस्ट्रेट के पास जाएं"]
+        : ["Register FIR or Zero FIR at nearest Police Station", "Approach SP or Judicial Magistrate under BNSS Sec 173(4) if refused"],
+      officialResources: ["https://nalsa.gov.in (Helpline 15100)", "https://ecourts.gov.in"],
+    },
+    consumer: {
+      urgency: "moderate",
+      provisions: ["Consumer Protection Act 2019 Sec 35", "E-Commerce Rules 2020"],
+      documentChecklist: hi
+        ? ["इनवॉइस / पेमेंट रसीद", "वारंटी कार्ड और कस्टमर केयर ईमेल", "भेजा गया कानूनी नोटिस (यदि हो)"]
+        : ["Tax invoice & payment receipt", "Warranty card & complaint ticket emails", "Written notice / escalation trail"],
+      remedies: hi
+        ? ["National Consumer Helpline 1915 पर शिकायत करें", "E-Daakhil पोर्टल पर जिला उपभोक्ता आयोग में केस दर्ज करें"]
+        : ["Escalate on National Consumer Helpline (1915 / consumerhelpline.gov.in)", "File District Consumer Commission complaint on e-Daakhil"],
+      officialResources: ["https://edaakhil.nic.in", "https://consumerhelpline.gov.in"],
+    },
+    property: {
+      urgency: "moderate",
+      provisions: ["Transfer of Property Act 1882 Sec 106", "State Rent Control Act", "RERA 2016"],
+      documentChecklist: hi
+        ? ["रजिस्टर्ड किराया/लीज एग्रीमेंट", "किराया और सिक्योरिटी डिपॉजिट रसीदें", "नोटिस और व्हाट्सएप/ईमेल संवाद"]
+        : ["Signed Rent / Lease Agreement or Allotment Letter", "Security deposit & rent payment proofs", "Notice copy & written communication"],
+      remedies: hi
+        ? ["15 दिन का लिखित कानूनी नोटिस भेजें", "सिविल कोर्ट या Rent Authority / RERA में दावा दायर करें"]
+        : ["Issue formal written legal notice allowing statutory cure period", "File recovery/eviction before Civil Court, Rent Authority, or RERA"],
+      officialResources: ["https://ecourts.gov.in", "https://nalsa.gov.in"],
+    },
+    cheque_bounce: {
+      urgency: "urgent",
+      provisions: ["Negotiable Instruments Act 1881 Sec 138 & 142"],
+      documentChecklist: hi
+        ? ["मूल बाउंस चेक और बैंक रिटर्न मेमो", "30 दिनों के भीतर भेजा गया डिमांड नोटिस", "रजिस्टर्ड डाक रसीद और ट्रैकिंग"]
+        : ["Original dishonoured cheque + bank Return Memo", "Statutory demand notice within 30 days of memo", "Registered post dispatch receipt & delivery proof"],
+      remedies: hi
+        ? ["बैंक मेमो के 30 दिन में नोटिस भेजें; भुगतान न होने पर अगले 30 दिन में मजिस्ट्रेट कोर्ट में Sec 138 शिकायत करें"]
+        : ["Serve statutory notice within 30 days of Return Memo; file Sec 138 complaint before Magistrate within 30 days after 15-day cure period fails"],
+      officialResources: ["https://ecourts.gov.in", "https://nalsa.gov.in"],
+    },
+  };
+  const fallback = {
+    urgency: "moderate" as const,
+    provisions: act ? [act] : ["Constitution of India", "Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023", "Civil Procedure Code (CPC)"],
+    documentChecklist: hi
+      ? ["संबंधित अनुबंध, नोटिस या रसीदें", "तारीखवार घटनाक्रम (Timeline)", "पहचान और पते का प्रमाण"]
+      : ["Relevant agreements, notices, bills, or correspondence", "Chronological written timeline of events", "Government ID & proof of communication"],
+    remedies: hi
+      ? ["लिखित रिकॉर्ड सुरक्षित रखें और कानूनी नोटिस भेजें", "योग्य/सत्यापित वकील या NALSA 15100 से परामर्श लें"]
+      : ["Preserve written documentary evidence & send formal written notice", "Seek mediation/Lok Adalat or consult a verified advocate / NALSA (15100)"],
+    officialResources: ["https://www.indiacode.nic.in", "https://nalsa.gov.in", "https://ecourts.gov.in"],
+  };
+  return byCat[category] ?? fallback;
+}
+
 export const saveSession = internalMutation({
   args: {
     sessionId: v.optional(v.id("chatSessions")),
@@ -328,6 +420,11 @@ export const saveSession = internalMutation({
     messages: v.array(v.object({ role: v.string(), content: v.string() })),
     category: v.optional(v.string()),
     subcategory: v.optional(v.string()),
+    urgency: v.optional(v.string()),
+    provisions: v.optional(v.array(v.string())),
+    documentChecklist: v.optional(v.array(v.string())),
+    remedies: v.optional(v.array(v.string())),
+    officialResources: v.optional(v.array(v.string())),
     location: v.optional(v.string()),
     summary: v.optional(v.string()),
   },
@@ -340,6 +437,11 @@ export const saveSession = internalMutation({
           messages: args.messages,
           category: args.category,
           subcategory: args.subcategory,
+          urgency: args.urgency,
+          provisions: args.provisions,
+          documentChecklist: args.documentChecklist,
+          remedies: args.remedies,
+          officialResources: args.officialResources,
           location: args.location,
           summary: args.summary,
         });
@@ -351,6 +453,11 @@ export const saveSession = internalMutation({
       messages: args.messages,
       category: args.category,
       subcategory: args.subcategory,
+      urgency: args.urgency,
+      provisions: args.provisions,
+      documentChecklist: args.documentChecklist,
+      remedies: args.remedies,
+      officialResources: args.officialResources,
       location: args.location,
       summary: args.summary,
       consentToShare: false,
@@ -366,6 +473,15 @@ export const respond = action({
     message: v.string(),
     language: v.optional(v.union(v.literal("EN"), v.literal("HI"))),
     documentContext: v.optional(v.string()),
+    guidedQuery: v.optional(
+      v.object({
+        issueCategory: v.optional(v.string()),
+        cityOrState: v.optional(v.string()),
+        counterparty: v.optional(v.string()),
+        reliefSought: v.optional(v.string()),
+        urgentDate: v.optional(v.string()),
+      }),
+    ),
   },
   handler: async (
     ctx,
@@ -375,6 +491,11 @@ export const respond = action({
     category: string;
     subcategory: string;
     act: string;
+    urgency: string;
+    provisions: string[];
+    documentChecklist: string[];
+    remedies: string[];
+    officialResources: string[];
     needsLocation: boolean;
     location: string;
     summary: string;
@@ -384,8 +505,11 @@ export const respond = action({
   }> => {
     const authUserId = await getAuthUserId(ctx);
     const language: "EN" | "HI" = args.language ?? "EN";
+    const guidedBlock = args.guidedQuery
+      ? `\n[GUIDED LEGAL QUERY FORM]: Category=${args.guidedQuery.issueCategory || "General"}; Location=${args.guidedQuery.cityOrState || "Not stated"}; Counterparty=${args.guidedQuery.counterparty || "Not stated"}; Relief Sought=${args.guidedQuery.reliefSought || "Legal guidance"}; Deadline=${args.guidedQuery.urgentDate || "None specified"}`
+      : "";
     // §9.2: redact PII before the (free-tier-capable) LLM call.
-    const safeMessage = redactPii(args.message).text;
+    const safeMessage = redactPii(`${args.message}${guidedBlock}`).text;
     const safeDocContext = args.documentContext?.trim()
       ? redactPii(args.documentContext.trim()).text.slice(0, 8000)
       : "";
@@ -449,9 +573,18 @@ export const respond = action({
         ? parsedMeta.followUps.slice(0, 3).map(String)
         : defaultFollowUps(category, language);
 
+    const domainGuidance = getDomainGuidance(category, language, act);
+    const urgency: string = domainGuidance.urgency;
+    const provisions: string[] = Array.from(
+      new Set([act, ...domainGuidance.provisions].filter(Boolean)),
+    ).slice(0, 5);
+    const documentChecklist: string[] = domainGuidance.documentChecklist;
+    const remedies: string[] = domainGuidance.remedies;
+    const officialResources: string[] = domainGuidance.officialResources;
+
     const messages = [
       ...args.history,
-      { role: "user", content: safeMessage },
+      { role: "user", content: redactPii(args.message).text },
       { role: "assistant", content: answer },
     ];
     const sessionId: Id<"chatSessions"> = await ctx.runMutation(internal.chat.saveSession, {
@@ -460,6 +593,11 @@ export const respond = action({
       messages,
       category,
       subcategory,
+      urgency,
+      provisions,
+      documentChecklist,
+      remedies,
+      officialResources,
       location: location || undefined,
       summary,
     });
@@ -469,6 +607,11 @@ export const respond = action({
       category,
       subcategory,
       act,
+      urgency,
+      provisions,
+      documentChecklist,
+      remedies,
+      officialResources,
       needsLocation,
       location,
       summary,

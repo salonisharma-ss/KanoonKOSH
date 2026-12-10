@@ -19,6 +19,7 @@ import {
   Newspaper,
   Activity,
   Globe,
+  BookOpen,
 } from "lucide-react";
 import type { WorkspaceNavItem } from "@/components/WorkspaceShell";
 
@@ -38,6 +39,7 @@ export function getCitizenWorkspaceNav(
     { id: "appointments", label: "Consultation History", icon: Clock, href: "/user-dashboard?tab=appointments" },
     { id: "documents", label: t?.dashboards?.userTabs?.documents || "Saved Summaries", icon: FileText, href: "/user-dashboard?tab=documents" },
     { id: "notifications", label: t?.dashboards?.userTabs?.notifications || "Notifications", icon: Bell, href: "/user-dashboard?tab=notifications", badge: unreadNotifications },
+    { id: "awareness", label: "Legal Awareness Centre", icon: BookOpen, href: "/user-dashboard?tab=awareness" },
     { id: "support", label: "Support & Privacy", icon: HelpCircle, href: "/user-dashboard?tab=support" },
     { id: "settings", label: t?.dashboards?.userTabs?.settings || "Profile & Settings", icon: Settings, href: "/user-dashboard?tab=settings" },
   ];

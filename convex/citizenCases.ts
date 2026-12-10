@@ -140,16 +140,25 @@ export const listMyCases = query({
   },
 });
 
+function computeCaseProgress(status: string, explicit?: number): number {
+  if (typeof explicit === "number") return Math.min(100, Math.max(0, Math.round(explicit)));
+  if (status === "closed") return 100;
+  if (status === "counsel_assigned") return 65;
+  if (status === "in_review") return 40;
+  return 20;
+}
+
 export const getCaseWorkspace = query({
   args: { caseId: v.id("citizenCases") },
   handler: async (ctx, { caseId }) => {
     const userId = await requireUser(ctx);
     const caseItem = await ctx.db.get(caseId);
-    if (!caseItem || caseItem.citizenUserId !== userId) {
+    if (!caseItem || (caseItem.citizenUserId !== userId && caseItem.lawyerUserId !== userId)) {
       throw new Error("Case not found or unauthorized.");
     }
+    const isCitizenOwner = caseItem.citizenUserId === userId;
 
-    const [events, hearings, vaultDocs] = await Promise.all([
+    const [events, hearings, vaultDocs, rawNotes, linkedAnalyses] = await Promise.all([
       ctx.db
         .query("citizenCaseEvents")
         .withIndex("by_case", (q) => q.eq("caseId", caseId))
@@ -165,7 +174,21 @@ export const getCaseWorkspace = query({
         .withIndex("by_case", (q) => q.eq("caseId", caseId))
         .order("desc")
         .collect(),
+      ctx.db
+        .query("citizenCaseNotes")
+        .withIndex("by_case", (q) => q.eq("caseId", caseId))
+        .order("desc")
+        .collect(),
+      ctx.db
+        .query("documentAnalyses")
+        .withIndex("by_case", (q) => q.eq("caseId", caseId))
+        .order("desc")
+        .collect(),
     ]);
+
+    const notes = rawNotes.filter(
+      (n) => isCitizenOwner || n.visibility === "shared_counsel" || n.authorUserId === userId,
+    );
 
     const vaultDocsWithUrls = await Promise.all(
       vaultDocs.map(async (d) => ({
@@ -175,10 +198,15 @@ export const getCaseWorkspace = query({
     );
 
     return {
-      caseItem,
+      caseItem: {
+        ...caseItem,
+        progressPercent: computeCaseProgress(caseItem.status, caseItem.progressPercent),
+      },
       events,
       hearings,
       vaultDocs: vaultDocsWithUrls,
+      notes,
+      linkedAnalyses: linkedAnalyses.map(({ extractedText: _omit, ...rest }) => rest),
     };
   },
 });
@@ -193,6 +221,7 @@ export const updateCaseStatus = mutation({
       v.literal("closed"),
     ),
     note: v.optional(v.string()),
+    progressPercent: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const { userId, profile } = await requireCitizen(ctx);
@@ -200,8 +229,11 @@ export const updateCaseStatus = mutation({
     if (!item || item.citizenUserId !== userId) {
       throw new Error("Case not found or unauthorized.");
     }
+    const progressPercent = computeCaseProgress(args.status, args.progressPercent);
     await ctx.db.patch(args.caseId, {
       status: args.status,
+      progressPercent,
+      archived: args.status === "closed" ? item.archived : false,
       updatedAt: Date.now(),
     });
     await logCaseEvent(ctx, {
@@ -230,6 +262,8 @@ export const updateCaseDetails = mutation({
     courtName: v.optional(v.string()),
     caseNumber: v.optional(v.string()),
     assignedLawyerName: v.optional(v.string()),
+    lawyerUserId: v.optional(v.id("users")),
+    progressPercent: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const { userId, profile } = await requireCitizen(ctx);
@@ -237,10 +271,16 @@ export const updateCaseDetails = mutation({
     if (!item || item.citizenUserId !== userId) {
       throw new Error("Case not found or unauthorized.");
     }
+    const nextAssignedName = args.assignedLawyerName?.trim() || undefined;
+    const nextStatus =
+      nextAssignedName && item.status === "open" ? ("counsel_assigned" as const) : item.status;
     await ctx.db.patch(args.caseId, {
       courtName: args.courtName?.trim() || undefined,
       caseNumber: args.caseNumber?.trim() || undefined,
-      assignedLawyerName: args.assignedLawyerName?.trim() || undefined,
+      assignedLawyerName: nextAssignedName,
+      lawyerUserId: args.lawyerUserId ?? item.lawyerUserId,
+      status: nextStatus,
+      progressPercent: computeCaseProgress(nextStatus, args.progressPercent),
       updatedAt: Date.now(),
     });
     await logCaseEvent(ctx, {
@@ -250,7 +290,132 @@ export const updateCaseDetails = mutation({
       actorName: profile.displayName || "Citizen",
       eventType: "details_updated",
       title: "Court / Counsel Details Updated",
-      detail: `Court: ${args.courtName || "N/A"}, Case No: ${args.caseNumber || "N/A"}, Advocate: ${args.assignedLawyerName || "Unassigned"}.`,
+      detail: `Court: ${args.courtName || "N/A"}, Case No: ${args.caseNumber || "N/A"}, Advocate: ${nextAssignedName || "Unassigned"}.`,
+    });
+    return { ok: true };
+  },
+});
+
+export const addCaseDeadline = mutation({
+  args: {
+    caseId: v.id("citizenCases"),
+    title: v.string(),
+    dueDate: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireCitizen(ctx);
+    const item = await ctx.db.get(args.caseId);
+    if (!item || item.citizenUserId !== userId) throw new Error("Case not found.");
+    const title = args.title.trim();
+    const dueDate = args.dueDate.trim();
+    if (!title || !dueDate) throw new Error("Deadline title and date are required.");
+    const next = [
+      ...(item.importantDeadlines ?? []),
+      { id: `${Date.now()}`, title, dueDate, completed: false },
+    ];
+    await ctx.db.patch(args.caseId, { importantDeadlines: next, updatedAt: Date.now() });
+    await logCaseEvent(ctx, {
+      caseId: args.caseId,
+      citizenUserId: userId,
+      actorRole: "citizen",
+      actorName: profile.displayName || "Citizen",
+      eventType: "deadline_added",
+      title: `Deadline Added: ${dueDate}`,
+      detail: title,
+    });
+    return { ok: true };
+  },
+});
+
+export const toggleCaseDeadline = mutation({
+  args: { caseId: v.id("citizenCases"), deadlineId: v.string() },
+  handler: async (ctx, args) => {
+    const { userId } = await requireCitizen(ctx);
+    const item = await ctx.db.get(args.caseId);
+    if (!item || item.citizenUserId !== userId) throw new Error("Case not found.");
+    const next = (item.importantDeadlines ?? []).map((d) =>
+      d.id === args.deadlineId ? { ...d, completed: !d.completed } : d,
+    );
+    await ctx.db.patch(args.caseId, { importantDeadlines: next, updatedAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const addCaseNote = mutation({
+  args: {
+    caseId: v.id("citizenCases"),
+    visibility: v.union(v.literal("private"), v.literal("shared_counsel")),
+    body: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const item = await ctx.db.get(args.caseId);
+    if (!item || (item.citizenUserId !== userId && item.lawyerUserId !== userId)) {
+      throw new Error("Case not found or unauthorized.");
+    }
+    const profile = await getUserProfile(ctx, userId);
+    const body = args.body.trim();
+    if (!body) throw new Error("Note content cannot be empty.");
+    const authorRole = item.citizenUserId === userId ? ("citizen" as const) : ("advocate" as const);
+    const authorName = profile?.displayName || (authorRole === "advocate" ? "Assigned Advocate" : "Citizen");
+    await ctx.db.insert("citizenCaseNotes", {
+      caseId: args.caseId,
+      citizenUserId: item.citizenUserId,
+      authorUserId: userId,
+      authorRole,
+      authorName,
+      visibility: args.visibility,
+      body,
+      createdAt: Date.now(),
+    });
+    await logCaseEvent(ctx, {
+      caseId: args.caseId,
+      citizenUserId: item.citizenUserId,
+      actorRole: authorRole,
+      actorName: authorName,
+      eventType: "note_added",
+      title: args.visibility === "shared_counsel" ? "Shared Case Note Added" : "Private Workspace Note Added",
+      detail: body.slice(0, 140),
+    });
+    return { ok: true };
+  },
+});
+
+export const closeAndArchiveCase = mutation({
+  args: {
+    caseId: v.id("citizenCases"),
+    closureSummary: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireCitizen(ctx);
+    const item = await ctx.db.get(args.caseId);
+    if (!item || item.citizenUserId !== userId) throw new Error("Case not found or unauthorized.");
+    const summary = args.closureSummary.trim();
+    if (!summary) throw new Error("Please enter a concise closure & outcome note before archiving.");
+    const now = Date.now();
+    await ctx.db.patch(args.caseId, {
+      status: "closed",
+      archived: true,
+      progressPercent: 100,
+      closureSummary: summary,
+      closedAt: now,
+      updatedAt: now,
+    });
+    await logCaseEvent(ctx, {
+      caseId: args.caseId,
+      citizenUserId: userId,
+      actorRole: "citizen",
+      actorName: profile.displayName || "Citizen",
+      eventType: "case_archived",
+      title: "Case Closed & Archived",
+      detail: summary,
+    });
+    await createNotification(ctx, {
+      userId,
+      title: "Case Closed & Archived",
+      message: `"${item.title}" has been archived with closure summary and full report access.`,
+      type: "case",
+      link: "/user-dashboard?tab=cases",
     });
     return { ok: true };
   },

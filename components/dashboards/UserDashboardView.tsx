@@ -36,6 +36,9 @@ import {
   FolderOpen,
   HelpCircle,
   Upload,
+  BookOpen,
+  GitCompare,
+  ExternalLink,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
@@ -45,6 +48,7 @@ import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import CitizenCaseWorkspaceModal from "@/components/dashboards/citizen/CitizenCaseWorkspaceModal";
+import LegalAwarenessPanel from "@/components/dashboards/citizen/LegalAwarenessPanel";
 import {
   CitizenVaultPanel,
   HearingCalendarPanel,
@@ -66,6 +70,7 @@ type UserTab =
   | "appointments"
   | "documents"
   | "notifications"
+  | "awareness"
   | "support"
   | "settings";
 
@@ -112,6 +117,7 @@ export default function UserDashboardView() {
         "appointments",
         "documents",
         "notifications",
+        "awareness",
         "support",
         "settings",
       ].includes(tabParam)
@@ -250,7 +256,7 @@ export default function UserDashboardView() {
           )}
 
           {activeTab === "summarizer" && (
-            <ClientSummarizerPanel analyses={myAnalyses ?? []} />
+            <ClientSummarizerPanel analyses={myAnalyses ?? []} cases={myCases ?? []} />
           )}
 
           {activeTab === "lawyers" && (
@@ -262,7 +268,9 @@ export default function UserDashboardView() {
             />
           )}
 
-          {activeTab === "cases" && <MyCasesPanel cases={myCases ?? []} />}
+          {activeTab === "cases" && (
+            <MyCasesPanel cases={myCases ?? []} bookings={myBookings ?? []} />
+          )}
 
           {activeTab === "hearings" && <HearingCalendarPanel cases={myCases ?? []} />}
 
@@ -284,6 +292,8 @@ export default function UserDashboardView() {
           {activeTab === "notifications" && (
             <NotificationsPanel notifications={notifications ?? []} />
           )}
+
+          {activeTab === "awareness" && <LegalAwarenessPanel />}
 
           {activeTab === "support" && <SupportAndPrivacyPanel me={me} />}
 
@@ -494,12 +504,29 @@ function ClientAssistantPanel({
   const [followUps, setFollowUps] = useState<string[]>([]);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [attachedDoc, setAttachedDoc] = useState<{ name: string; text: string } | null>(null);
+  const [assistantMode, setAssistantMode] = useState<"chat" | "guided">("chat");
+  const [gCategory, setGCategory] = useState("Consumer Dispute");
+  const [gCity, setGCity] = useState(userCity || "");
+  const [gCounterparty, setGCounterparty] = useState("");
+  const [gRelief, setGRelief] = useState("");
+  const [gDeadline, setGDeadline] = useState("");
+  const [gFacts, setGFacts] = useState("");
+  const [latestGuidance, setLatestGuidance] = useState<{
+    category?: string;
+    subcategory?: string;
+    urgency?: string;
+    provisions?: string[];
+    documentChecklist?: string[];
+    remedies?: string[];
+    officialResources?: string[];
+  } | null>(null);
 
   function startNewChat() {
     setSessionId(null);
     setAnimateIdx(null);
     setFollowUps([]);
     setAttachedDoc(null);
+    setLatestGuidance(null);
     setMessages([
       {
         role: "assistant",
@@ -516,6 +543,15 @@ function ClientAssistantPanel({
     setAnimateIdx(null);
     setFollowUps([]);
     setMessages(s.messages || []);
+    setLatestGuidance({
+      category: s.category,
+      subcategory: s.subcategory,
+      urgency: s.urgency,
+      provisions: s.provisions,
+      documentChecklist: s.documentChecklist,
+      remedies: s.remedies,
+      officialResources: s.officialResources,
+    });
   }
 
   async function handleAttach(e: React.ChangeEvent<HTMLInputElement>) {
@@ -536,7 +572,16 @@ function ClientAssistantPanel({
     setTimeout(() => setCopiedIdx(null), 1800);
   }
 
-  async function sendText(queryText?: string) {
+  async function sendText(
+    queryText?: string,
+    guidedQuery?: {
+      issueCategory?: string;
+      cityOrState?: string;
+      counterparty?: string;
+      reliefSought?: string;
+      urgentDate?: string;
+    },
+  ) {
     const text = (queryText ?? input).trim();
     if (!text || busy) return;
     setInput("");
@@ -556,9 +601,19 @@ function ClientAssistantPanel({
         message: userCity && !text.toLowerCase().includes(userCity.toLowerCase()) ? text : text,
         language: lang,
         documentContext: docSnapshot?.text,
+        guidedQuery,
       });
       setSessionId(res.sessionId);
       setFollowUps(res.followUps ?? []);
+      setLatestGuidance({
+        category: res.category,
+        subcategory: res.subcategory,
+        urgency: res.urgency,
+        provisions: res.provisions,
+        documentChecklist: res.documentChecklist,
+        remedies: res.remedies,
+        officialResources: res.officialResources,
+      });
       setMessages((prev) => {
         const nextIdx = prev.length;
         setAnimateIdx(nextIdx);
@@ -618,19 +673,120 @@ function ClientAssistantPanel({
         </div>
       </div>
 
-      {/* Chat Window */}
+      {/* Chat Window & Guided Query Form */}
       <div className="kanoon-card lg:col-span-8 flex flex-col p-0 overflow-hidden">
-        <div className="border-b border-slate-100 bg-slate-50 px-5 py-3 flex items-center justify-between">
+        <div className="border-b border-slate-100 bg-slate-50 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-blue-600" />
             <span className="text-xs font-bold text-[#081a33]">
-              NyayaSetu Legal Chatbot (PII Protected)
+              {lang === "HI" ? "NyayaSetu एआई कानूनी सहायक" : "NyayaSetu Legal Assistant (EN / HI)"}
             </span>
           </div>
-          <Link href="/citizen" className="text-[11px] font-bold text-blue-600 hover:underline">
-            Full-Screen Mode →
-          </Link>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setAssistantMode("chat")}
+                className={`rounded-lg px-2.5 py-1 ${
+                  assistantMode === "chat" ? "bg-[#081a33] text-white" : "text-slate-600"
+                }`}
+              >
+                Quick Chat
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssistantMode("guided")}
+                className={`rounded-lg px-2.5 py-1 ${
+                  assistantMode === "guided" ? "bg-[#081a33] text-white" : "text-slate-600"
+                }`}
+              >
+                Guided Legal Query Form
+              </button>
+            </div>
+            <Link href="/citizen" className="text-[11px] font-bold text-blue-600 hover:underline">
+              Full Screen →
+            </Link>
+          </div>
         </div>
+
+        {assistantMode === "guided" && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!gFacts.trim()) return;
+              const constructed = `Guided Legal Inquiry (${gCategory}): ${gFacts.trim()}${
+                gCounterparty ? ` | Opposite party: ${gCounterparty}` : ""
+              }${gRelief ? ` | Desired outcome: ${gRelief}` : ""}${
+                gDeadline ? ` | Urgent date: ${gDeadline}` : ""
+              }`;
+              setAssistantMode("chat");
+              await sendText(constructed, {
+                issueCategory: gCategory,
+                cityOrState: gCity,
+                counterparty: gCounterparty,
+                reliefSought: gRelief,
+                urgentDate: gDeadline,
+              });
+              setGFacts("");
+            }}
+            className="border-b border-slate-200 bg-blue-50/40 p-4 space-y-3 text-xs"
+          >
+            <p className="font-black text-[#081a33]">
+              Structured Legal Query Form (Auto-Classifies Laws, Remedies &amp; Checklist)
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <select
+                className="input text-xs bg-white"
+                value={gCategory}
+                onChange={(e) => setGCategory(e.target.value)}
+              >
+                <option>Consumer Dispute</option>
+                <option>Property &amp; Tenancy</option>
+                <option>Cyber Fraud / IT Act</option>
+                <option>Police / FIR / BNSS</option>
+                <option>Cheque Bounce (Sec 138)</option>
+                <option>Family &amp; Maintenance</option>
+                <option>Employment / Unpaid Salary</option>
+              </select>
+              <input
+                className="input text-xs bg-white"
+                placeholder="City / State (e.g. Jaipur, Rajasthan)"
+                value={gCity}
+                onChange={(e) => setGCity(e.target.value)}
+              />
+              <input
+                className="input text-xs bg-white"
+                placeholder="Opposite Party (Builder, Landlord, Bank...)"
+                value={gCounterparty}
+                onChange={(e) => setGCounterparty(e.target.value)}
+              />
+              <input
+                className="input text-xs bg-white sm:col-span-2"
+                placeholder="Relief / Outcome Sought (e.g. Deposit refund, FIR, stay)"
+                value={gRelief}
+                onChange={(e) => setGRelief(e.target.value)}
+              />
+              <input
+                type="date"
+                className="input text-xs bg-white"
+                title="Notice or Incident Deadline"
+                value={gDeadline}
+                onChange={(e) => setGDeadline(e.target.value)}
+              />
+            </div>
+            <textarea
+              required
+              rows={2}
+              className="input text-xs bg-white"
+              placeholder="Briefly describe dates, amounts, and what happened..."
+              value={gFacts}
+              onChange={(e) => setGFacts(e.target.value)}
+            />
+            <button type="submit" disabled={busy} className="btn-primary py-2 px-4 text-xs">
+              Generate Classified Legal Guidance ({lang})
+            </button>
+          </form>
+        )}
 
         <div className="flex-1 space-y-3 p-4 max-h-[420px] min-h-[300px] overflow-y-auto">
           {messages.map((m, idx) => (
@@ -749,17 +905,106 @@ function ClientAssistantPanel({
             </button>
           </div>
         </form>
+
+        {/* Structured Classification, Provisions, Document Checklist, Remedies & Official Resources */}
+        {latestGuidance && (
+          <div className="border-t border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="badge text-[10px] uppercase">
+                  Issue: {latestGuidance.category?.replace("_", " ") || "Legal"}
+                </span>
+                {latestGuidance.subcategory && (
+                  <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                    {latestGuidance.subcategory}
+                  </span>
+                )}
+              </div>
+              {latestGuidance.urgency && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    latestGuidance.urgency === "urgent"
+                      ? "bg-rose-100 text-rose-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  Priority: {latestGuidance.urgency}
+                </span>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {latestGuidance.provisions && latestGuidance.provisions.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <p className="font-black text-[#081a33] mb-1">Relevant Legal Provisions</p>
+                  <div className="flex flex-wrap gap-1">
+                    {latestGuidance.provisions.map((p, i) => (
+                      <span key={i} className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800">
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {latestGuidance.documentChecklist && latestGuidance.documentChecklist.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <p className="font-black text-[#081a33] mb-1">Document Checklist</p>
+                  <ul className="space-y-0.5 text-[11px] text-slate-600">
+                    {latestGuidance.documentChecklist.map((d, i) => (
+                      <li key={i}>✓ {d}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {latestGuidance.remedies && latestGuidance.remedies.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <p className="font-black text-[#081a33] mb-1">Possible Remedies &amp; Procedures</p>
+                <ul className="space-y-0.5 text-[11px] text-slate-600">
+                  {latestGuidance.remedies.map((r, i) => (
+                    <li key={i}>• {r}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {latestGuidance.officialResources && latestGuidance.officialResources.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="font-bold text-slate-500">Official Portals:</span>
+                {latestGuidance.officialResources.map((url, i) => {
+                  const cleanHref = url.split(" ")[0];
+                  return (
+                    <a
+                      key={i}
+                      href={cleanHref.startsWith("http") ? cleanHref : "https://www.indiacode.nic.in"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-0.5 font-semibold text-[#3157d5] hover:bg-blue-50"
+                    >
+                      <span>{url}</span>
+                      <ExternalLink size={10} />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
+function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: any[] }) {
   const { lang } = useLanguage();
   const generateUploadUrl = useMutation(api.summarizer.generateUploadUrl);
   const analyzeDocument = useAction(api.summarizer.analyzeDocument);
+  const compareDocsAction = useAction(api.summarizer.compareDocuments);
 
   const [title, setTitle] = useState("");
+  const [selectedCaseId, setSelectedCaseId] = useState("");
   const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
   const [showManualPaste, setShowManualPaste] = useState(false);
   const [manualText, setManualText] = useState("");
@@ -768,6 +1013,12 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
   const [result, setResult] = useState<any | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Side-by-side comparison state
+  const [leftDocId, setLeftDocId] = useState("");
+  const [rightDocId, setRightDocId] = useState("");
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [compareResult, setCompareResult] = useState<any | null>(null);
 
   async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -813,6 +1064,7 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
       const res = await analyzeDocument({
         title: resolvedTitle,
         fileName: preparedDoc?.fileName,
+        caseId: selectedCaseId ? (selectedCaseId as any) : undefined,
         storageId: preparedDoc?.storageId,
         extractedTextStorageId: preparedDoc?.extractedTextStorageId,
         pageCount: preparedDoc?.pageCount,
@@ -860,13 +1112,25 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
         </div>
 
         <form onSubmit={runSummary} className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <input
               className="input text-xs"
               placeholder="Document Title (e.g. Tenancy Notice)"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
+            <select
+              className="input text-xs"
+              value={selectedCaseId}
+              onChange={(e) => setSelectedCaseId(e.target.value)}
+            >
+              <option value="">Organize under Case (Optional)</option>
+              {cases.map((c: any) => (
+                <option key={c._id} value={c._id}>
+                  Case: {c.title}
+                </option>
+              ))}
+            </select>
             <input
               type="file"
               accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
@@ -940,7 +1204,12 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
             return (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-black text-[#081a33]">{active.title}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-[#081a33]">{active.title}</h3>
+                    {active.documentType && (
+                      <span className="badge text-[10px]">{active.documentType}</span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="badge-gold text-[10px]">{active.riskLevel}</span>
                     <button
@@ -973,7 +1242,28 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
                   </div>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{active.summary}</p>
-                <div className="grid gap-3 sm:grid-cols-2 pt-2">
+                {(active.extractedParties?.length > 0 ||
+                  active.extractedDates?.length > 0 ||
+                  active.legalProvisions?.length > 0) && (
+                  <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
+                    {active.extractedParties?.slice(0, 4).map((p: string, i: number) => (
+                      <span key={`p-${i}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-800">
+                        Party: {p}
+                      </span>
+                    ))}
+                    {active.extractedDates?.slice(0, 4).map((d: string, i: number) => (
+                      <span key={`d-${i}`} className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
+                        Date: {d}
+                      </span>
+                    ))}
+                    {active.legalProvisions?.slice(0, 4).map((s: string, i: number) => (
+                      <span key={`l-${i}`} className="rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="grid gap-3 sm:grid-cols-3 pt-2">
                   <div className="rounded-xl bg-slate-50 p-3 text-xs">
                     <p className="font-bold text-[#081a33] mb-1">Important Points</p>
                     <ul className="space-y-1 text-slate-600">
@@ -983,13 +1273,119 @@ function ClientSummarizerPanel({ analyses }: { analyses: any[] }) {
                     </ul>
                   </div>
                   <div className="rounded-xl bg-slate-50 p-3 text-xs">
-                    <p className="font-bold text-[#081a33] mb-1">Deadlines & Obligations</p>
+                    <p className="font-bold text-[#081a33] mb-1">Important Clauses</p>
+                    <ul className="space-y-1 text-slate-600">
+                      {active.keyClauses?.map((cl: string, i: number) => (
+                        <li key={i}>• {cl}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3 text-xs">
+                    <p className="font-bold text-[#081a33] mb-1">Deadlines &amp; Obligations</p>
                     <p className="text-slate-600">{active.deadlinesAndObligations}</p>
                   </div>
                 </div>
               </>
             );
           })()}
+        </div>
+      )}
+
+      {/* Side-by-Side Document Comparison */}
+      {analyses.length >= 2 && (
+        <div className="kanoon-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-black text-[#081a33] flex items-center gap-2">
+                <GitCompare size={17} className="text-blue-600" />
+                <span>Compare Two Uploaded Documents (Clause &amp; Risk Diff)</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Select two saved notices, agreements, or judgments to compare clauses, deadlines, and statutory provisions.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <select
+              className="input text-xs"
+              value={leftDocId}
+              onChange={(e) => setLeftDocId(e.target.value)}
+            >
+              <option value="">Select Document A...</option>
+              {analyses.map((a: any) => (
+                <option key={a._id} value={a._id}>
+                  {a.title} ({a.documentType || "Doc"})
+                </option>
+              ))}
+            </select>
+            <select
+              className="input text-xs"
+              value={rightDocId}
+              onChange={(e) => setRightDocId(e.target.value)}
+            >
+              <option value="">Select Document B...</option>
+              {analyses.map((a: any) => (
+                <option key={a._id} value={a._id}>
+                  {a.title} ({a.documentType || "Doc"})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!leftDocId || !rightDocId || leftDocId === rightDocId || compareBusy}
+              onClick={async () => {
+                setCompareBusy(true);
+                setErrorMsg(null);
+                try {
+                  const cmp = await compareDocsAction({
+                    leftAnalysisId: leftDocId as any,
+                    rightAnalysisId: rightDocId as any,
+                    language: lang,
+                  });
+                  setCompareResult(cmp);
+                } catch (err) {
+                  setErrorMsg(err instanceof Error ? err.message : "Could not compare documents.");
+                } finally {
+                  setCompareBusy(false);
+                }
+              }}
+              className="btn-primary text-xs py-2"
+            >
+              {compareBusy ? "Comparing..." : "Compare Documents"}
+            </button>
+          </div>
+
+          {compareResult && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3 text-xs">
+              <p className="font-black text-[#081a33]">
+                Comparison: {compareResult.leftTitle} vs {compareResult.rightTitle}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-white p-3 border border-slate-200">
+                  <p className="font-bold text-[#081a33] mb-1">Key Differences</p>
+                  <ul className="space-y-1 text-slate-600">
+                    {compareResult.keyDifferences?.map((k: string, i: number) => (
+                      <li key={i}>• {k}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-xl bg-white p-3 border border-slate-200">
+                  <p className="font-bold text-[#081a33] mb-1">Clause Comparison</p>
+                  <ul className="space-y-1 text-slate-600">
+                    {compareResult.clauseComparison?.map((c: string, i: number) => (
+                      <li key={i}>• {c}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <p className="text-slate-700">
+                <strong>Deadlines Diff:</strong> {compareResult.dateAndDeadlineDiffs}
+              </p>
+              <p className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-amber-900 font-semibold">
+                Recommendation: {compareResult.recommendation}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -1242,11 +1638,19 @@ function FindLawyerPanel({
   );
 }
 
-function MyCasesPanel({ cases }: { cases: any[] }) {
+function MyCasesPanel({ cases, bookings }: { cases: any[]; bookings: any[] }) {
   const createCase = useMutation(api.citizenCases.createCase);
   const updateStatus = useMutation(api.citizenCases.updateCaseStatus);
   const updateHearingDate = useMutation(api.citizenCases.updateCaseHearingDate);
   const deleteCase = useMutation(api.citizenCases.deleteCase);
+
+  const acceptedAdvocates = Array.from(
+    new Map(
+      bookings
+        .filter((b: any) => b.status === "accepted" || b.status === "completed")
+        .map((b: any) => [b.lawyerUserId, b.lawyerName || "Verified Advocate"]),
+    ).entries(),
+  );
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Property & Tenancy");
@@ -1337,9 +1741,15 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
           <input
             className="input text-xs"
             placeholder="Assigned Advocate Name (Optional)"
+            list="citizen-booked-advocates"
             value={assignedLawyerName}
             onChange={(e) => setAssignedLawyerName(e.target.value)}
           />
+          <datalist id="citizen-booked-advocates">
+            {acceptedAdvocates.map(([id, name]) => (
+              <option key={id} value={name} />
+            ))}
+          </datalist>
         </div>
         <textarea
           required
@@ -1392,6 +1802,11 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="badge text-[10px]">{c.category}</span>
                   <span className="badge-gold text-[10px] uppercase">{c.status.replace("_", " ")}</span>
+                  {c.archived && (
+                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                      ARCHIVED
+                    </span>
+                  )}
                   {c.nextHearingDate && (
                     <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
                       Hearing: {c.nextHearingDate}
@@ -1411,6 +1826,23 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
                   Registered: {new Date(c.createdAt).toLocaleDateString("en-IN")}
                   {c.lastActivitySummary ? ` · ${c.lastActivitySummary}` : ""}
                 </p>
+                <div className="mt-2 flex items-center gap-2 max-w-xs">
+                  <div className="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#3157d5]"
+                      style={{
+                        width: `${
+                          c.progressPercent ??
+                          (c.status === "closed" ? 100 : c.status === "counsel_assigned" ? 65 : c.status === "in_review" ? 40 : 20)
+                        }%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-500">
+                    {c.progressPercent ??
+                      (c.status === "closed" ? 100 : c.status === "counsel_assigned" ? 65 : c.status === "in_review" ? 40 : 20)}%
+                  </span>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button

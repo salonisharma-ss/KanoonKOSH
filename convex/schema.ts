@@ -493,6 +493,20 @@ export default defineSchema({
     caseNumber: v.optional(v.string()),
     nextHearingDate: v.optional(v.string()),
     lastActivitySummary: v.optional(v.string()),
+    progressPercent: v.optional(v.number()),
+    importantDeadlines: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          title: v.string(),
+          dueDate: v.string(),
+          completed: v.boolean(),
+        }),
+      ),
+    ),
+    archived: v.optional(v.boolean()),
+    closureSummary: v.optional(v.string()),
+    closedAt: v.optional(v.number()),
     aiIntelligence: v.optional(
       v.object({
         about: v.string(),
@@ -517,6 +531,19 @@ export default defineSchema({
     eventType: v.string(),
     title: v.string(),
     detail: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_case", ["caseId"])
+    .index("by_citizen", ["citizenUserId"]),
+
+  citizenCaseNotes: defineTable({
+    caseId: v.id("citizenCases"),
+    citizenUserId: v.id("users"),
+    authorUserId: v.id("users"),
+    authorRole: v.union(v.literal("citizen"), v.literal("advocate")),
+    authorName: v.string(),
+    visibility: v.union(v.literal("private"), v.literal("shared_counsel")),
+    body: v.string(),
     createdAt: v.number(),
   })
     .index("by_case", ["caseId"])
@@ -742,8 +769,10 @@ export default defineSchema({
   documentAnalyses: defineTable({
     userId: v.id("users"),
     role: v.union(v.literal("citizen"), v.literal("advocate")),
+    caseId: v.optional(v.id("citizenCases")),
     title: v.string(),
     fileName: v.optional(v.string()),
+    documentType: v.optional(v.string()),
     storageId: v.optional(v.id("_storage")),
     extractedTextStorageId: v.optional(v.id("_storage")),
     pageCount: v.optional(v.number()),
@@ -752,12 +781,16 @@ export default defineSchema({
     importantPoints: v.array(v.string()),
     keyClauses: v.array(v.string()),
     legalProvisions: v.optional(v.array(v.string())),
+    extractedDates: v.optional(v.array(v.string())),
+    extractedParties: v.optional(v.array(v.string())),
     factsAndArguments: v.optional(v.array(v.string())),
     deadlinesAndObligations: v.string(),
     riskLevel: v.string(),
     advocateAnnotation: v.optional(v.string()),
     createdAt: v.number(),
-  }).index("by_user", ["userId"]),
+  })
+    .index("by_user", ["userId"])
+    .index("by_case", ["caseId"]),
 
   notifications: defineTable({
     userId: v.id("users"),
@@ -823,6 +856,11 @@ export default defineSchema({
     messages: v.array(v.object({ role: v.string(), content: v.string() })),
     category: v.optional(v.string()),
     subcategory: v.optional(v.string()),
+    urgency: v.optional(v.string()),
+    provisions: v.optional(v.array(v.string())),
+    documentChecklist: v.optional(v.array(v.string())),
+    remedies: v.optional(v.array(v.string())),
+    officialResources: v.optional(v.array(v.string())),
     location: v.optional(v.string()),
     summary: v.optional(v.string()),
     consentToShare: v.boolean(),

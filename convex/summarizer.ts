@@ -8,18 +8,21 @@ import { redactPii } from "./lib/pii";
 import { currentUserId, getUserProfile, requireUser } from "./model/access";
 
 const CITIZEN_SYS = `You are NyayaSetu's Intelligent Document & Legal Summarizer for everyday users (clients).
-Read the provided document carefully — whether it is a legal notice/agreement OR a general book, guide, report, or handbook — and produce a rich, comprehensive, well-organized summary in simple, plain everyday terms.
+Read the provided document carefully — whether it is a legal notice, agreement, court judgment, petition, OR a general book/guide/report — and produce a rich, comprehensive, well-organized intelligence report in simple, plain everyday terms.
 
 RULES:
 - NEVER copy-paste copyright disclaimers, ISBNs, publisher blurbs, or raw alphabetical index entries as your summary.
-- Summarize what the whole document actually teaches, decides, or demands in clear, natural, everyday words.
-- Include ALL major topics, chapters/sections, core rules or takeaways, and practical obligations found in the text.
-- If the document is a legal notice/contract/case, explain your rights, deadlines, and practical next steps clearly without intimidating jargon.
-- If the document is a general book/guide/report with no legal deadlines, say clearly in deadlinesAndObligations that there are no legal filing deadlines and instead highlight the main study/practical takeaways.
+- Automatically identify the documentType (e.g., "Legal Notice", "Rental / Tenancy Agreement", "Court Judgment / Order", "Commercial Contract", "Consumer Complaint", "General Reference / Book").
+- Extract named parties/authorities (extractedParties), key dates/periods found (extractedDates), and applicable Indian legal sections/Acts (legalProvisions) if present.
+- Include ALL major clauses/topics, practical rights, deadlines, and risk assessment clearly.
 
 Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
 {
-  "summary": "2 clear paragraphs (6-9 sentences total) explaining the core purpose, full scope, main chapters/parts, and key takeaways in plain everyday language",
+  "documentType": "Concise document classification label",
+  "summary": "2 clear paragraphs (6-9 sentences total) explaining the core purpose, full scope, main sections/parts, and key takeaways in plain everyday language",
+  "extractedParties": ["Named party, court, company, or authority 1", "Party 2"],
+  "extractedDates": ["Important date or statutory window 1", "Date 2"],
+  "legalProvisions": ["Applicable Indian Act / Section (or 'General document — no statutory citation in text')"],
   "importantPoints": ["detailed takeaway 1", "detailed takeaway 2", "detailed takeaway 3", "detailed takeaway 4", "detailed takeaway 5", "detailed takeaway 6"],
   "keyClauses": ["major topic, rule, or operative clause explained simply 1", "topic/clause 2", "topic/clause 3", "topic/clause 4"],
   "deadlinesAndObligations": "Clear summary of any dates, notice periods, or practical action items (or state clearly if this is a reference/book without legal deadlines)",
@@ -205,7 +208,36 @@ export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" |
       : "Moderate (Review terms and preserve documentary evidence)"
     : "Informational (Reference / General Document)";
 
+  const documentType = /\blegal notice\b|\bdemand notice\b|\bnotice u\/s\b/i.test(clean)
+    ? "Legal Notice"
+    : /\bjudgment\b|\border\b|\bpetitioner\b|\brespondent\b|\bhon'ble court\b/i.test(clean)
+      ? "Court Order / Judgment"
+      : /\bagreement\b|\blease\b|\btenancy\b|\bcontract\b|\bindemn/i.test(clean)
+        ? "Agreement / Contract"
+        : isLegalDoc
+          ? "Legal Pleading / Filing"
+          : "General / Reference Document";
+
+  const extractedDates = Array.from(
+    new Set(
+      clean.match(
+        /\b(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{2,4})\b/gi,
+      ) ?? [],
+    ),
+  ).slice(0, 8);
+
+  const partyMatches = Array.from(
+    new Set(
+      clean.match(
+        /\b(?:M\/s\.?\s+[A-Z][A-Za-z0-9&.\s]{2,35}|(?:High Court|Supreme Court|District Court|Consumer Commission)\s*(?:of\s+[A-Z][A-Za-z\s]{2,20})?|(?:Mr\.|Mrs\.|Ms\.|Shri|Adv\.)\s+[A-Z][A-Za-z.\s]{2,30})/g,
+      ) ?? [],
+    ),
+  ).slice(0, 8);
+
   return {
+    documentType,
+    extractedDates,
+    extractedParties: partyMatches,
     summary,
     importantPoints,
     keyClauses:
@@ -247,8 +279,10 @@ export const saveAnalysis = internalMutation({
   args: {
     userId: v.id("users"),
     role: v.union(v.literal("citizen"), v.literal("advocate")),
+    caseId: v.optional(v.id("citizenCases")),
     title: v.string(),
     fileName: v.optional(v.string()),
+    documentType: v.optional(v.string()),
     storageId: v.optional(v.id("_storage")),
     extractedTextStorageId: v.optional(v.id("_storage")),
     pageCount: v.optional(v.number()),
@@ -257,6 +291,8 @@ export const saveAnalysis = internalMutation({
     importantPoints: v.array(v.string()),
     keyClauses: v.array(v.string()),
     legalProvisions: v.optional(v.array(v.string())),
+    extractedDates: v.optional(v.array(v.string())),
+    extractedParties: v.optional(v.array(v.string())),
     factsAndArguments: v.optional(v.array(v.string())),
     deadlinesAndObligations: v.string(),
     riskLevel: v.string(),
@@ -273,6 +309,7 @@ export const analyzeDocument = action({
   args: {
     title: v.string(),
     fileName: v.optional(v.string()),
+    caseId: v.optional(v.id("citizenCases")),
     storageId: v.optional(v.id("_storage")),
     extractedTextStorageId: v.optional(v.id("_storage")),
     pageCount: v.optional(v.number()),
@@ -286,6 +323,9 @@ export const analyzeDocument = action({
   ): Promise<{
     analysisId: Id<"documentAnalyses"> | null;
     mode: "citizen" | "advocate";
+    documentType: string;
+    extractedDates: string[];
+    extractedParties: string[];
     summary: string;
     importantPoints: string[];
     keyClauses: string[];
@@ -395,6 +435,18 @@ export const analyzeDocument = action({
       parsed.deadlinesAndObligations.trim()
         ? parsed.deadlinesAndObligations.trim()
         : fallback.deadlinesAndObligations;
+    const documentType: string =
+      typeof parsed?.documentType === "string" && parsed.documentType.trim()
+        ? parsed.documentType.trim()
+        : fallback.documentType;
+    const extractedDates: string[] =
+      Array.isArray(parsed?.extractedDates) && parsed.extractedDates.length > 0
+        ? parsed.extractedDates.map(String)
+        : fallback.extractedDates;
+    const extractedParties: string[] =
+      Array.isArray(parsed?.extractedParties) && parsed.extractedParties.length > 0
+        ? parsed.extractedParties.map(String)
+        : fallback.extractedParties;
     const riskLevel: string =
       typeof parsed?.riskLevel === "string" && parsed.riskLevel.trim()
         ? parsed.riskLevel.trim()
@@ -403,8 +455,10 @@ export const analyzeDocument = action({
     const analysisId = await ctx.runMutation(internal.summarizer.saveAnalysis, {
       userId,
       role: effectiveMode,
+      caseId: args.caseId,
       title: args.title.trim() || args.fileName || "Legal Document Summary",
       fileName: args.fileName,
+      documentType,
       storageId: args.storageId,
       extractedTextStorageId: storedTextId,
       pageCount: args.pageCount,
@@ -413,6 +467,8 @@ export const analyzeDocument = action({
       importantPoints,
       keyClauses,
       legalProvisions,
+      extractedDates,
+      extractedParties,
       factsAndArguments,
       deadlinesAndObligations,
       riskLevel,
@@ -421,6 +477,9 @@ export const analyzeDocument = action({
     return {
       analysisId,
       mode: effectiveMode,
+      documentType,
+      extractedDates,
+      extractedParties,
       summary,
       importantPoints,
       keyClauses,
@@ -428,6 +487,113 @@ export const analyzeDocument = action({
       factsAndArguments,
       deadlinesAndObligations,
       riskLevel,
+      modelUsed: `${res.provider}:${res.model}`,
+    };
+  },
+});
+
+export const getAnalysisComparisonPairInternal = internalQuery({
+  args: {
+    userId: v.id("users"),
+    leftAnalysisId: v.id("documentAnalyses"),
+    rightAnalysisId: v.id("documentAnalyses"),
+  },
+  handler: async (ctx, { userId, leftAnalysisId, rightAnalysisId }) => {
+    const [left, right] = await Promise.all([
+      ctx.db.get(leftAnalysisId),
+      ctx.db.get(rightAnalysisId),
+    ]);
+    if (!left || left.userId !== userId || !right || right.userId !== userId) {
+      throw new Error("Both selected documents must belong to your account.");
+    }
+    return { left, right };
+  },
+});
+
+export const compareDocuments = action({
+  args: {
+    leftAnalysisId: v.id("documentAnalyses"),
+    rightAnalysisId: v.id("documentAnalyses"),
+    language: v.optional(v.union(v.literal("EN"), v.literal("HI"))),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    leftTitle: string;
+    rightTitle: string;
+    keyDifferences: string[];
+    clauseComparison: string[];
+    dateAndDeadlineDiffs: string;
+    provisionDiffs: string[];
+    recommendation: string;
+    modelUsed: string;
+  }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Please sign in to compare documents.");
+
+    const { left, right } = await ctx.runQuery(
+      internal.summarizer.getAnalysisComparisonPairInternal,
+      {
+        userId,
+        leftAnalysisId: args.leftAnalysisId,
+        rightAnalysisId: args.rightAnalysisId,
+      },
+    );
+
+    const langRule =
+      args.language === "HI"
+        ? "Write all JSON values in clear, simple Hindi (Devanagari script)."
+        : "Write all JSON values in clear, plain English.";
+
+    const prompt =
+      `DOCUMENT A: "${left.title}" (${left.documentType ?? "Document"})\nSummary: ${left.summary}\nClauses: ${left.keyClauses.join(" | ")}\nProvisions: ${(left.legalProvisions ?? []).join(", ")}\nDeadlines: ${left.deadlinesAndObligations}\n\n` +
+      `DOCUMENT B: "${right.title}" (${right.documentType ?? "Document"})\nSummary: ${right.summary}\nClauses: ${right.keyClauses.join(" | ")}\nProvisions: ${(right.legalProvisions ?? []).join(", ")}\nDeadlines: ${right.deadlinesAndObligations}\n\n` +
+      `Return STRICT VALID JSON ONLY:\n{"keyDifferences":["diff 1","diff 2","diff 3"],"clauseComparison":["clause diff 1","clause diff 2"],"dateAndDeadlineDiffs":"concise deadline comparison","provisionDiffs":["law/section difference 1"],"recommendation":"practical next step for the citizen"}`;
+
+    const res = await complete(
+      "general",
+      `You are NyayaSetu's Document Comparison Assistant for Indian legal documents. Compare two documents accurately without inventing facts. ${langRule}`,
+      prompt,
+      { maxTokens: 1600 },
+    );
+
+    const parsed = parseSummaryJson(res.text);
+    const leftClauses = new Set(left.keyClauses.map((c: string) => c.toLowerCase()));
+    const onlyInRight = right.keyClauses.filter((c: string) => !leftClauses.has(c.toLowerCase()));
+
+    return {
+      leftTitle: left.title,
+      rightTitle: right.title,
+      keyDifferences:
+        Array.isArray(parsed?.keyDifferences) && parsed.keyDifferences.length > 0
+          ? parsed.keyDifferences.map(String)
+          : [
+              `Document A classified as "${left.documentType ?? "General"}"; Document B classified as "${right.documentType ?? "General"}".`,
+              `Risk levels: "${left.riskLevel}" vs "${right.riskLevel}".`,
+              onlyInRight.length
+                ? `Additional operative points in "${right.title}": ${onlyInRight.slice(0, 2).join("; ")}`
+                : "Review full clause lists below for wording variations.",
+            ],
+      clauseComparison:
+        Array.isArray(parsed?.clauseComparison) && parsed.clauseComparison.length > 0
+          ? parsed.clauseComparison.map(String)
+          : [
+              `${left.title}: ${left.keyClauses[0] ?? "No major clause flagged"}`,
+              `${right.title}: ${right.keyClauses[0] ?? "No major clause flagged"}`,
+            ],
+      dateAndDeadlineDiffs:
+        typeof parsed?.dateAndDeadlineDiffs === "string" && parsed.dateAndDeadlineDiffs.trim()
+          ? parsed.dateAndDeadlineDiffs.trim()
+          : `${left.title}: ${left.deadlinesAndObligations} | ${right.title}: ${right.deadlinesAndObligations}`,
+      provisionDiffs:
+        Array.isArray(parsed?.provisionDiffs) && parsed.provisionDiffs.length > 0
+          ? parsed.provisionDiffs.map(String)
+          : Array.from(new Set([...(left.legalProvisions ?? []), ...(right.legalProvisions ?? [])])).slice(0, 8),
+      recommendation:
+        typeof parsed?.recommendation === "string" && parsed.recommendation.trim()
+          ? parsed.recommendation.trim()
+          : "Verify conflicting dates or payment obligations with a verified advocate before signing or replying.",
       modelUsed: `${res.provider}:${res.model}`,
     };
   },
