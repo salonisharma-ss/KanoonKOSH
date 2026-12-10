@@ -47,6 +47,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
+import { prepareAndUploadKycFile } from "@/lib/kycDocumentHelper";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
@@ -1979,20 +1980,28 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
 
 function LawyerProfileSettingsPanel({ me }: { me: any }) {
   const myProfile = useQuery(api.marketplace.myLawyerProfile);
+  const verificationInfo = useQuery(api.barVerification.getMyVerificationReport);
   const upsert = useMutation(api.marketplace.upsertLawyerProfile);
   const generateKycUploadUrl = useMutation(api.accounts.generateKycUploadUrl);
+  const runVerification = useAction(api.barVerification.runAdvocateVerificationPipeline);
+  const requestReverify = useMutation(api.barVerification.requestMyReverification);
   const lp = myProfile || me.lawyerProfile;
 
   const [displayName, setDisplayName] = useState(lp?.displayName || me.name || "");
   const [professionalTitle, setProfessionalTitle] = useState(lp?.professionalTitle || "Advocate");
   const [bciEnrolmentNo, setBciEnrolmentNo] = useState(lp?.bciEnrolmentNo || "");
   const [stateBarCouncil, setStateBarCouncil] = useState(lp?.stateBarCouncil || "");
+  const [enrolmentYear, setEnrolmentYear] = useState(String(lp?.enrolmentYear ?? ""));
+  const [dateOfBirth, setDateOfBirth] = useState(lp?.dateOfBirth || "");
+  const [practiceLocation, setPracticeLocation] = useState(lp?.practiceLocation || lp?.city || "");
   const [yearsOfExperience, setYearsOfExperience] = useState(String(lp?.yearsOfExperience ?? 0));
   const [casesHandledCount, setCasesHandledCount] = useState(String(lp?.casesHandledCount ?? 0));
   const [city, setCity] = useState(lp?.city || "");
   const [phone, setPhone] = useState(lp?.phone || me.phone || "");
   const [officeAddress, setOfficeAddress] = useState(lp?.officeAddress || "");
-  const [qualifications, setQualifications] = useState(lp?.qualifications || "");
+  const [qualifications, setQualifications] = useState(
+    Array.isArray(lp?.qualifications) ? lp.qualifications.join(", ") : lp?.qualifications || "",
+  );
   const [courtAdmissions, setCourtAdmissions] = useState(
     (lp?.courtAdmissions || []).join(", "),
   );
@@ -2005,7 +2014,20 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
     lp?.availability || "Mon–Sat · 10:00 AM – 6:30 PM",
   );
   const [bio, setBio] = useState(lp?.bio || "");
-  const [notableCaseHistory, setNotableCaseHistory] = useState(lp?.notableCaseHistory || "");
+  const [notableCaseHistory, setNotableCaseHistory] = useState(
+    Array.isArray(lp?.notableCaseHistory)
+      ? lp.notableCaseHistory.join("\n")
+      : lp?.notableCaseHistory || "",
+  );
+  const [aibeStatus, setAibeStatus] = useState<"passed" | "exempted_pre_2010" | "pending">(
+    lp?.aibeQualifyingStatus || "passed",
+  );
+  const [aibeCertNo, setAibeCertNo] = useState(lp?.aibeCertificateNumber || "");
+  const [govIdExpiry, setGovIdExpiry] = useState(lp?.govIdExpiry || "");
+  const [barCertExpiry, setBarCertExpiry] = useState(lp?.barCertExpiry || "");
+  const [barIdExpiryDate, setBarIdExpiryDate] = useState(lp?.barIdExpiryDate || "");
+  const [copExpiryDate, setCopExpiryDate] = useState(lp?.copExpiryDate || "");
+
   const [govIdType, setGovIdType] = useState(lp?.govIdType || "Aadhaar Card");
   const [govIdLast4, setGovIdLast4] = useState(lp?.govIdLast4 || "");
   const [photoStorageId, setPhotoStorageId] = useState<string | undefined>(lp?.photoStorageId);
@@ -2013,27 +2035,53 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
   const [barCertificateStorageId, setBarCertificateStorageId] = useState<string | undefined>(
     lp?.barCertificateStorageId,
   );
+  const [barIdCardStorageId, setBarIdCardStorageId] = useState<string | undefined>(
+    lp?.barIdCardStorageId,
+  );
+  const [copStorageId, setCopStorageId] = useState<string | undefined>(lp?.copStorageId);
+  const [hashes, setHashes] = useState<{
+    govIdFileHash?: string;
+    barCertFileHash?: string;
+    barIdCardFileHash?: string;
+    copFileHash?: string;
+    govIdExtractedText?: string;
+    barCertExtractedText?: string;
+    barIdCardExtractedText?: string;
+    copExtractedText?: string;
+  }>({});
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [verifyingBusy, setVerifyingBusy] = useState(false);
   const [listed, setListed] = useState(lp?.listed ?? true);
   const [saved, setSaved] = useState(false);
 
   async function uploadPrivateFile(
     file: File,
-    field: "photo" | "govId" | "barCert",
+    field: "photo" | "govId" | "barCert" | "barIdCard" | "cop",
   ) {
     setUploadingField(field);
     try {
-      const url = await generateKycUploadUrl({});
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      const { storageId } = await res.json();
-      if (field === "photo") setPhotoStorageId(storageId);
-      if (field === "govId") setGovIdStorageId(storageId);
-      if (field === "barCert") setBarCertificateStorageId(storageId);
+      const res = await prepareAndUploadKycFile(
+        file,
+        (a) => generateKycUploadUrl(a),
+        field !== "photo",
+      );
+      if (field === "photo") setPhotoStorageId(res.storageId);
+      if (field === "govId") {
+        setGovIdStorageId(res.storageId);
+        setHashes((h) => ({ ...h, govIdFileHash: res.fileHash, govIdExtractedText: res.extractedText }));
+      }
+      if (field === "barCert") {
+        setBarCertificateStorageId(res.storageId);
+        setHashes((h) => ({ ...h, barCertFileHash: res.fileHash, barCertExtractedText: res.extractedText }));
+      }
+      if (field === "barIdCard") {
+        setBarIdCardStorageId(res.storageId);
+        setHashes((h) => ({ ...h, barIdCardFileHash: res.fileHash, barIdCardExtractedText: res.extractedText }));
+      }
+      if (field === "cop") {
+        setCopStorageId(res.storageId);
+        setHashes((h) => ({ ...h, copFileHash: res.fileHash, copExtractedText: res.extractedText }));
+      }
     } finally {
       setUploadingField(null);
     }
@@ -2046,12 +2094,18 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
       professionalTitle,
       bciEnrolmentNo,
       stateBarCouncil,
+      enrolmentYear: enrolmentYear ? Number(enrolmentYear) : undefined,
+      dateOfBirth: dateOfBirth || undefined,
+      practiceLocation: practiceLocation.trim() || city.trim() || undefined,
       yearsOfExperience: Number(yearsOfExperience) || 0,
       casesHandledCount: Number(casesHandledCount) || 0,
       city,
       phone: phone.trim() || undefined,
       officeAddress: officeAddress.trim() || undefined,
-      qualifications: qualifications.trim() || undefined,
+      qualifications: String(qualifications || "")
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter(Boolean),
       courtAdmissions: courtAdmissions
         .split(",")
         .map((s: string) => s.trim())
@@ -2067,18 +2121,35 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
       feeRange: feeRange.trim() || undefined,
       availability: availability.trim() || undefined,
       bio,
-      notableCaseHistory: notableCaseHistory.trim() || undefined,
+      notableCaseHistory: notableCaseHistory
+        .split("\n")
+        .map((s: string) => s.trim())
+        .filter(Boolean),
+      aibeQualifyingStatus: aibeStatus,
+      aibeCertificateNumber: aibeCertNo.trim() || undefined,
+      govIdExpiry: govIdExpiry || undefined,
+      barCertExpiry: barCertExpiry || undefined,
+      barIdExpiryDate: barIdExpiryDate || undefined,
+      copExpiryDate: copExpiryDate || undefined,
       govIdType,
       govIdLast4: govIdLast4.trim() || undefined,
       photoStorageId: photoStorageId as any,
       govIdStorageId: govIdStorageId as any,
       barCertificateStorageId: barCertificateStorageId as any,
+      barIdCardStorageId: barIdCardStorageId as any,
+      copStorageId: copStorageId as any,
+      ...hashes,
       listed,
       resubmitForReview,
     });
+    if (resubmitForReview) {
+      await runVerification({ runType: "reverification" }).catch(() => undefined);
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   }
+
+  const latestReport = verificationInfo?.latestReport;
 
   return (
     <form onSubmit={(e) => void saveProfile(e, false)} className="kanoon-card space-y-5">
@@ -2087,10 +2158,11 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
           Boolean(displayName.trim()),
           Boolean(bciEnrolmentNo.trim()),
           Boolean(stateBarCouncil.trim()),
+          Boolean(enrolmentYear.trim()),
+          Boolean(dateOfBirth),
           Boolean(city.trim()),
           Boolean(phone.trim()),
-          Boolean(bio.trim()),
-          Boolean(qualifications.trim()),
+          Boolean(String(qualifications || "").trim()),
           Boolean(photoStorageId || myProfile?.photoUrl),
           Boolean(govIdStorageId || myProfile?.govIdUploaded),
           Boolean(barCertificateStorageId || myProfile?.barCertificateUploaded),
@@ -2098,12 +2170,12 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
         const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
         return (
           <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-black text-[#081a33]">
                 Profile Completeness: {pct}%
               </span>
               <span className="font-bold uppercase text-blue-700">
-                Verification: {lp?.verificationStatus || (lp?.verified ? "approved" : "pending")}
+                Platform Status: {lp?.verificationStatus || (lp?.verified ? "approved" : "pending")}
               </span>
             </div>
             <div className="h-2 rounded-full bg-blue-100 overflow-hidden">
@@ -2111,12 +2183,90 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
             </div>
             {(!govIdStorageId && !myProfile?.govIdUploaded) || (!barCertificateStorageId && !myProfile?.barCertificateUploaded) ? (
               <p className="text-[11px] font-semibold text-amber-800">
-                Alert: Upload both Govt ID and Bar Council Certificate below to unlock fast Admin verification.
+                Alert: Upload both Govt ID and Bar Enrolment Certificate below for automated Bar verification screening.
               </p>
             ) : null}
           </div>
         );
       })()}
+
+      {/* AI + Bar Council Automated Verification Report Card */}
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wider text-[#081a33]">
+              Automated AI &amp; Bar Council Screening Report
+            </p>
+            <p className="text-[11px] text-slate-500">
+              AI score is a supporting screening indicator only. Final approval rests with the Administrator.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={verifyingBusy}
+              onClick={async () => {
+                setVerifyingBusy(true);
+                try {
+                  await runVerification({ runType: "reverification" });
+                } finally {
+                  setVerifyingBusy(false);
+                }
+              }}
+              className="btn-outline text-xs py-1.5 px-3"
+            >
+              {verifyingBusy ? "Screening..." : "Run AI Verification Check"}
+            </button>
+            {lp?._id && (
+              <button
+                type="button"
+                onClick={() => void requestReverify({ reason: "Advocate requested credential re-verification" })}
+                className="btn-outline text-xs py-1.5 px-3"
+              >
+                Request Re-verification
+              </button>
+            )}
+          </div>
+        </div>
+
+        {latestReport ? (
+          <div className="space-y-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-bold uppercase text-[10px] ${
+                  latestReport.decision === "verified"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : latestReport.decision === "verification_failed"
+                      ? "bg-rose-100 text-rose-800"
+                      : latestReport.decision === "unable_to_verify"
+                        ? "bg-slate-200 text-slate-700"
+                        : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {latestReport.decision.replace("_", " ")}
+              </span>
+              <span className="font-bold text-[#081a33]">
+                Supporting Confidence: {latestReport.confidenceScore}%
+              </span>
+              <span className="text-slate-500">
+                Source: {latestReport.officialRecordMatch?.sourceName}
+              </span>
+            </div>
+            <p className="text-slate-700">{latestReport.aiSummary}</p>
+            {latestReport.discrepancies?.length > 0 && (
+              <ul className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-950 space-y-1">
+                {latestReport.discrepancies.map((d: string, i: number) => (
+                  <li key={i}>• {d}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">
+            Click &ldquo;Run AI Verification Check&rdquo; above after saving credentials to inspect automated Bar Council screening.
+          </p>
+        )}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h2 className="text-lg font-black text-[#081a33]">
@@ -2265,6 +2415,42 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
             <input maxLength={4} className="input text-xs" placeholder="1234" value={govIdLast4} onChange={(e) => setGovIdLast4(e.target.value)} />
           </div>
           <div>
+            <label className="label">Enrolment Year *</label>
+            <input type="number" min={1950} max={new Date().getFullYear()} className="input text-xs sm:text-sm" value={enrolmentYear} onChange={(e) => setEnrolmentYear(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Date of Birth *</label>
+            <input type="date" className="input text-xs sm:text-sm" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Practice Location</label>
+            <input className="input text-xs sm:text-sm" placeholder="e.g. Jaipur High Court / Saket" value={practiceLocation} onChange={(e) => setPracticeLocation(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">AIBE Status</label>
+            <select className="input text-xs" value={aibeStatus} onChange={(e) => setAibeStatus(e.target.value as any)}>
+              <option value="passed">AIBE Passed</option>
+              <option value="exempted_pre_2010">Pre-2010 Exempted</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">AIBE / COP Certificate No.</label>
+            <input className="input text-xs sm:text-sm uppercase" placeholder="COP/RAJ/2019/..." value={aibeCertNo} onChange={(e) => setAibeCertNo(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Government ID Expiry Date</label>
+            <input type="date" className="input text-xs" value={govIdExpiry} onChange={(e) => setGovIdExpiry(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Bar ID Card Expiry Date</label>
+            <input type="date" className="input text-xs" value={barIdExpiryDate} onChange={(e) => setBarIdExpiryDate(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">COP Renewal / Expiry Date</label>
+            <input type="date" className="input text-xs" value={copExpiryDate} onChange={(e) => setCopExpiryDate(e.target.value)} />
+          </div>
+          <div>
             <label className="label">Government ID Document (PDF/Image)</label>
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
               <span>{uploadingField === "govId" ? "Uploading..." : govIdStorageId || myProfile?.govIdUploaded ? "Govt ID Uploaded (Replace)" : "Upload Govt ID"}</span>
@@ -2281,9 +2467,9 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
             </label>
           </div>
           <div>
-            <label className="label">Bar Council Certificate / Sanad (PDF/Image)</label>
+            <label className="label">Bar Enrolment Certificate / Sanad (PDF/Image)</label>
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <span>{uploadingField === "barCert" ? "Uploading..." : barCertificateStorageId || myProfile?.barCertificateUploaded ? "Certificate Uploaded (Replace)" : "Upload Bar Certificate"}</span>
+              <span>{uploadingField === "barCert" ? "Uploading..." : barCertificateStorageId || myProfile?.barCertificateUploaded ? "Certificate Uploaded (Replace)" : "Upload Enrolment Cert"}</span>
               <Upload size={13} />
               <input
                 type="file"
@@ -2292,6 +2478,38 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) void uploadPrivateFile(f, "barCert");
+                }}
+              />
+            </label>
+          </div>
+          <div>
+            <label className="label">Bar Council Identity Card (PDF/Image)</label>
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <span>{uploadingField === "barIdCard" ? "Uploading..." : barIdCardStorageId || myProfile?.barIdCardUploaded ? "Bar ID Uploaded (Replace)" : "Upload Bar ID Card"}</span>
+              <Upload size={13} />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadPrivateFile(f, "barIdCard");
+                }}
+              />
+            </label>
+          </div>
+          <div>
+            <label className="label">Certificate of Practice — COP (PDF/Image)</label>
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <span>{uploadingField === "cop" ? "Uploading..." : copStorageId || myProfile?.copUploaded ? "COP Uploaded (Replace)" : "Upload COP"}</span>
+              <Upload size={13} />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadPrivateFile(f, "cop");
                 }}
               />
             </label>

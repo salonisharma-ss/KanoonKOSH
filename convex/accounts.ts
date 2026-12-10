@@ -105,6 +105,9 @@ export const completeRegistration = mutation({
     // Lawyer-specific fields
     bciEnrolmentNo: v.optional(v.string()),
     stateBarCouncil: v.optional(v.string()),
+    enrolmentYear: v.optional(v.number()),
+    dateOfBirth: v.optional(v.string()),
+    practiceLocation: v.optional(v.string()),
     practiceAreas: v.optional(v.array(v.string())),
     yearsOfExperience: v.optional(v.number()),
     bio: v.optional(v.string()),
@@ -115,11 +118,30 @@ export const completeRegistration = mutation({
     qualifications: v.optional(v.array(v.string())),
     courtAdmissions: v.optional(v.array(v.string())),
     officeAddress: v.optional(v.string()),
+    aibeCertificateNumber: v.optional(v.string()),
+    aibeYear: v.optional(v.number()),
+    aibeQualifyingStatus: v.optional(
+      v.union(v.literal("passed"), v.literal("exempted_pre_2010"), v.literal("pending")),
+    ),
+    copExpiryDate: v.optional(v.string()),
+    barIdExpiryDate: v.optional(v.string()),
+    govIdExpiry: v.optional(v.string()),
+    barCertExpiry: v.optional(v.string()),
     photoStorageId: v.optional(v.id("_storage")),
     govIdType: v.optional(v.string()),
     govIdLast4: v.optional(v.string()),
     govIdStorageId: v.optional(v.id("_storage")),
     barCertificateStorageId: v.optional(v.id("_storage")),
+    barIdCardStorageId: v.optional(v.id("_storage")),
+    copStorageId: v.optional(v.id("_storage")),
+    govIdFileHash: v.optional(v.string()),
+    barCertFileHash: v.optional(v.string()),
+    barIdCardFileHash: v.optional(v.string()),
+    copFileHash: v.optional(v.string()),
+    govIdExtractedText: v.optional(v.string()),
+    barCertExtractedText: v.optional(v.string()),
+    barIdCardExtractedText: v.optional(v.string()),
+    copExtractedText: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
@@ -219,17 +241,43 @@ export const completeRegistration = mutation({
         professionalTitle: args.professionalTitle?.trim() || "Advocate",
         bciEnrolmentNo: args.bciEnrolmentNo?.trim().toUpperCase(),
         stateBarCouncil: args.stateBarCouncil?.trim(),
+        enrolmentYear: args.enrolmentYear ?? existingLawyer?.enrolmentYear,
+        dateOfBirth: args.dateOfBirth?.trim() || existingLawyer?.dateOfBirth,
+        practiceLocation: args.practiceLocation?.trim() || cleanCity || existingLawyer?.practiceLocation,
         yearsOfExperience: args.yearsOfExperience ?? 0,
         bio: args.bio?.trim() || undefined,
         qualifications: args.qualifications?.length ? args.qualifications : ["LL.B."],
         courtAdmissions: args.courtAdmissions?.length ? args.courtAdmissions : undefined,
         officeAddress: args.officeAddress?.trim() || undefined,
+        aibeCertificateNumber:
+          args.aibeCertificateNumber?.trim().toUpperCase() || existingLawyer?.aibeCertificateNumber,
+        aibeYear: args.aibeYear ?? existingLawyer?.aibeYear,
+        aibeQualifyingStatus:
+          args.aibeQualifyingStatus ?? existingLawyer?.aibeQualifyingStatus,
+        copExpiryDate: args.copExpiryDate?.trim() || existingLawyer?.copExpiryDate,
+        barIdExpiryDate: args.barIdExpiryDate?.trim() || existingLawyer?.barIdExpiryDate,
+        govIdExpiry: args.govIdExpiry?.trim() || existingLawyer?.govIdExpiry,
+        barCertExpiry: args.barCertExpiry?.trim() || existingLawyer?.barCertExpiry,
         photoStorageId: args.photoStorageId ?? existingLawyer?.photoStorageId,
         govIdType: args.govIdType?.trim() || existingLawyer?.govIdType,
         govIdLast4: args.govIdLast4?.trim().slice(-4) || existingLawyer?.govIdLast4,
         govIdStorageId: args.govIdStorageId ?? existingLawyer?.govIdStorageId,
         barCertificateStorageId:
           args.barCertificateStorageId ?? existingLawyer?.barCertificateStorageId,
+        barIdCardStorageId: args.barIdCardStorageId ?? existingLawyer?.barIdCardStorageId,
+        copStorageId: args.copStorageId ?? existingLawyer?.copStorageId,
+        govIdFileHash: args.govIdFileHash ?? existingLawyer?.govIdFileHash,
+        barCertFileHash: args.barCertFileHash ?? existingLawyer?.barCertFileHash,
+        barIdCardFileHash: args.barIdCardFileHash ?? existingLawyer?.barIdCardFileHash,
+        copFileHash: args.copFileHash ?? existingLawyer?.copFileHash,
+        govIdExtractedText:
+          args.govIdExtractedText?.slice(0, 6000) ?? existingLawyer?.govIdExtractedText,
+        barCertExtractedText:
+          args.barCertExtractedText?.slice(0, 6000) ?? existingLawyer?.barCertExtractedText,
+        barIdCardExtractedText:
+          args.barIdCardExtractedText?.slice(0, 6000) ?? existingLawyer?.barIdCardExtractedText,
+        copExtractedText:
+          args.copExtractedText?.slice(0, 6000) ?? existingLawyer?.copExtractedText,
         availability: args.availability?.trim() || "Mon–Sat, 10:00 AM – 6:00 PM",
         phone: cleanPhone,
         practiceAreas:
@@ -244,6 +292,7 @@ export const completeRegistration = mutation({
         // Verification is ALWAYS reviewed/approved externally — never self-verified.
         verified: existingLawyer?.verified ?? false,
         verificationStatus: existingLawyer?.verificationStatus ?? ("pending" as const),
+        aiVerificationStatus: existingLawyer?.aiVerificationStatus ?? ("pending" as const),
       };
 
       if (existingLawyer) {

@@ -8,4 +8,7 @@ const crons = cronJobs();
 // Pull configured feeds regularly. Tighten the interval for closer-to-real-time freshness.
 crons.interval("sync legal updates", { hours: 6 }, internal.updates.syncFromFeeds, {});
 
+// Daily continuous advocate identity & document expiry monitoring sweep.
+crons.interval("continuous advocate verification sweep", { hours: 24 }, internal.barVerification.runContinuousMonitoringSweep, {});
+
 export default crons;

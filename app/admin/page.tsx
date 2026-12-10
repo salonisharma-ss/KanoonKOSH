@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import {
   ShieldCheck,
@@ -15,6 +15,10 @@ import {
   Search,
   ExternalLink,
   Newspaper,
+  Sparkles,
+  RefreshCw,
+  Landmark,
+  AlertTriangle,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import WorkspaceShell from "@/components/WorkspaceShell";
@@ -22,7 +26,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { getAdminWorkspaceNav } from "@/lib/workspaceNav";
 import { toUserFriendlyError } from "@/lib/errorMessage";
 
-type AdminTab = "lawyers" | "contacts" | "updates" | "audit";
+type AdminTab = "lawyers" | "rolls" | "monitoring" | "contacts" | "updates" | "audit";
 
 export default function AdminVerificationPage() {
   const { lang } = useLanguage();
@@ -30,11 +34,32 @@ export default function AdminVerificationPage() {
   const [activeKey, setActiveKey] = useState("");
   const [emailMode, setEmailMode] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("lawyers");
-  const [lawyerFilter, setLawyerFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [lawyerFilter, setLawyerFilter] = useState<
+    | "all"
+    | "ai_verified"
+    | "needs_review"
+    | "verification_failed"
+    | "unable_to_verify"
+    | "reverification"
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "revoked"
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
   const [lawyerRemarks, setLawyerRemarks] = useState<Record<string, string>>({});
+  const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+
+  // Official Bar Roll Entry Form
+  const [rollCouncil, setRollCouncil] = useState("Bar Council of Rajasthan");
+  const [rollEnrol, setRollEnrol] = useState("");
+  const [rollName, setRollName] = useState("");
+  const [rollYear, setRollYear] = useState("2018");
+  const [rollStatus, setRollStatus] = useState<"active" | "suspended" | "removed" | "inactive">("active");
 
   // Publish Update Form
   const [updTitle, setUpdTitle] = useState("");
@@ -50,8 +75,15 @@ export default function AdminVerificationPage() {
   const overview = useQuery(api.admin.getAdminOverview, keyArg as any);
   const lawyers = useQuery(api.admin.listLawyersForReview, keyArg as any);
   const contacts = useQuery(api.admin.listContactMessages, keyArg as any);
+  const barRolls = useQuery(api.admin.listBarCouncilRolls, keyArg as any);
+  const impersonationReports = useQuery(api.admin.listImpersonationReports, keyArg as any);
 
   const reviewLawyer = useMutation(api.admin.reviewLawyerProfile);
+  const bulkApprove = useMutation(api.admin.bulkApproveVerifiedLawyers);
+  const triggerAiVerify = useAction(api.admin.adminTriggerVerification);
+  const seedSampleRolls = useMutation(api.admin.seedSampleBarCouncilRolls);
+  const addBarRoll = useMutation(api.admin.addBarCouncilRollEntry);
+  const resolveImpersonation = useMutation(api.admin.resolveImpersonationReport);
   const updateContactStatus = useMutation(api.admin.updateContactMessageStatus);
   const publishLegalUpdate = useMutation(api.admin.publishLegalUpdate);
 
@@ -59,9 +91,10 @@ export default function AdminVerificationPage() {
 
   async function handleDecision(
     lawyerProfileId: any,
-    decision: "approved" | "rejected" | "pending",
+    decision: "approved" | "rejected" | "pending" | "revoked",
   ) {
     setActionError(null);
+    setActionNotice(null);
     try {
       await reviewLawyer({
         ...(activeKey ? { adminKey: activeKey } : {}),
@@ -69,6 +102,7 @@ export default function AdminVerificationPage() {
         decision,
         remarks: lawyerRemarks[lawyerProfileId],
       });
+      setActionNotice(`Verification decision saved: ${decision.toUpperCase()}`);
     } catch (err) {
       setActionError(toUserFriendlyError(err, "Failed to update verification status."));
     }
@@ -117,7 +151,18 @@ export default function AdminVerificationPage() {
 
   const filteredLawyers = (lawyers ?? []).filter((lp: any) => {
     const status = lp.verificationStatus ?? (lp.verified ? "approved" : "pending");
-    if (lawyerFilter !== "all" && status !== lawyerFilter) return false;
+    const aiStatus = lp.aiVerificationStatus || "pending";
+    if (lawyerFilter === "ai_verified" && aiStatus !== "verified") return false;
+    if (lawyerFilter === "needs_review" && aiStatus !== "needs_review") return false;
+    if (lawyerFilter === "verification_failed" && aiStatus !== "verification_failed") return false;
+    if (lawyerFilter === "unable_to_verify" && aiStatus !== "unable_to_verify") return false;
+    if (lawyerFilter === "reverification" && !lp.reverificationRequestedAt) return false;
+    if (
+      ["pending", "approved", "rejected", "revoked"].includes(lawyerFilter) &&
+      status !== lawyerFilter
+    ) {
+      return false;
+    }
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -199,6 +244,10 @@ export default function AdminVerificationPage() {
       navItems={getAdminWorkspaceNav(lang, {
         lawyers: overview?.lawyersPending,
         contacts: overview?.contactsNew,
+        rolls: overview?.rollsCount,
+        monitoring:
+          (overview?.openImpersonationReportsCount ?? 0) +
+          (overview?.reverificationRequestsCount ?? 0),
       })}
       activeId={activeTab}
       onSelect={(id) => setActiveTab(id as AdminTab)}
@@ -218,107 +267,47 @@ export default function AdminVerificationPage() {
     >
       <div className="space-y-6">
           <div className="space-y-6">
-            {/* Overview Metrics */}
+            {/* Automated Verification Intelligence Overview Metrics */}
             {overview && (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="kanoon-card">
-                  <p className="text-[11px] font-bold uppercase text-slate-400">
-                    {lang === "HI" ? "सत्यापन लंबित" : "Pending Lawyers"}
-                  </p>
-                  <p className="mt-1 text-2xl font-black text-amber-600">{overview.lawyersPending}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {overview.lawyersApproved} approved · {overview.lawyersRejected} rejected
-                  </p>
-                </div>
-                <div className="kanoon-card">
-                  <p className="text-[11px] font-bold uppercase text-slate-400">
-                    {lang === "HI" ? "कुल क्लाइंट" : "Registered Clients"}
-                  </p>
-                  <p className="mt-1 text-2xl font-black text-[#081a33]">{overview.clientsTotal}</p>
-                  <p className="text-[11px] text-slate-500">{overview.lawyersTotal} advocates total</p>
-                </div>
-                <div className="kanoon-card">
-                  <p className="text-[11px] font-bold uppercase text-slate-400">
-                    {lang === "HI" ? "नए संपर्क संदेश" : "New Inquiries"}
-                  </p>
-                  <p className="mt-1 text-2xl font-black text-blue-600">{overview.contactsNew}</p>
-                  <p className="text-[11px] text-slate-500">{overview.contactsTotal} total messages</p>
-                </div>
-                <div className="kanoon-card">
-                  <p className="text-[11px] font-bold uppercase text-slate-400">
-                    {lang === "HI" ? "कुल परामर्श बुकिंग" : "Consultations"}
-                  </p>
-                  <p className="mt-1 text-2xl font-black text-emerald-700">{overview.bookingsTotal}</p>
-                  <p className="text-[11px] text-slate-500">Role-scoped bookings</p>
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Applications Received</p>
+                    <p className="mt-1 text-2xl font-black text-[#081a33]">{overview.lawyersTotal}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {overview.lawyersPending} pending · {overview.lawyersApproved} approved · {overview.lawyersRevoked} revoked
+                    </p>
+                  </div>
+                  <div className="kanoon-card border-emerald-200 bg-emerald-50/40">
+                    <p className="text-[11px] font-bold uppercase text-emerald-700">AI Verified (High Confidence)</p>
+                    <p className="mt-1 text-2xl font-black text-emerald-700">{overview.aiVerifiedCount}</p>
+                    <p className="text-[11px] text-emerald-800/80">Official roll &amp; identity aligned</p>
+                  </div>
+                  <div className="kanoon-card border-amber-200 bg-amber-50/40">
+                    <p className="text-[11px] font-bold uppercase text-amber-800">Human Review Required</p>
+                    <p className="mt-1 text-2xl font-black text-amber-700">
+                      {overview.aiNeedsReviewCount + overview.aiUnableToVerifyCount}
+                    </p>
+                    <p className="text-[11px] text-amber-900/80">
+                      {overview.aiNeedsReviewCount} review · {overview.aiUnableToVerifyCount} source unavailable
+                    </p>
+                  </div>
+                  <div className="kanoon-card border-rose-200 bg-rose-50/40">
+                    <p className="text-[11px] font-bold uppercase text-rose-700">Risk &amp; Failure Flags</p>
+                    <p className="mt-1 text-2xl font-black text-rose-700">{overview.aiFailedCount}</p>
+                    <p className="text-[11px] text-rose-800/80">
+                      {overview.duplicateEnrolments} duplicates · {overview.suspiciousDocsCount} suspicious · {overview.openImpersonationReportsCount} reports
+                    </p>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* Tabs + Lock */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("lawyers")}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                    activeTab === "lawyers"
-                      ? "bg-[#081a33] text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Users size={14} />
-                  <span>{lang === "HI" ? "वकील सत्यापन" : "Verification Queue"} ({lawyers?.length ?? 0})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("contacts")}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                    activeTab === "contacts"
-                      ? "bg-[#081a33] text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Inbox size={14} />
-                  <span>{lang === "HI" ? "संपर्क इनबॉक्स" : "Contact Inbox"} ({contacts?.length ?? 0})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("updates")}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                    activeTab === "updates"
-                      ? "bg-[#081a33] text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Newspaper size={14} />
-                  <span>{lang === "HI" ? "कानूनी अपडेट प्रकाशित करें" : "Publish Legal Update"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("audit")}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                    activeTab === "audit"
-                      ? "bg-[#081a33] text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Activity size={14} />
-                  <span>{lang === "HI" ? "ऑडिट लॉग्स" : "Audit Logs"}</span>
-                </button>
+            {actionNotice && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                {actionNotice}
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveKey("");
-                  setEmailMode(false);
-                  setAdminKeyInput("");
-                }}
-                className="btn-outline text-xs py-1.5 px-3"
-              >
-                {lang === "HI" ? "कंसोल लॉक करें" : "Lock Console"}
-              </button>
-            </div>
+            )}
 
             {actionError && (
               <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-center gap-2">
@@ -327,10 +316,38 @@ export default function AdminVerificationPage() {
               </div>
             )}
 
-            {/* Tab 1: Lawyer Verification Queue */}
+            {/* Tab 1: Automated Verification Queue & Consolidated Reports */}
             {activeTab === "lawyers" && (
               <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                  <div className="text-xs text-emerald-950">
+                    <p className="font-black">Automated Fast-Track Approval Workflow</p>
+                    <p className="opacity-85">
+                      Applications whose official Bar Council records &amp; credentials matched at High Confidence can be approved in bulk while retaining final human Administrator authority.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActionError(null);
+                      try {
+                        const res = await bulkApprove({
+                          ...(activeKey ? { adminKey: activeKey } : {}),
+                        });
+                        setActionNotice(
+                          `Fast-track approved ${res.approvedCount} High-Confidence verified application(s).`,
+                        );
+                      } catch (err) {
+                        setActionError(toUserFriendlyError(err));
+                      }
+                    }}
+                    className="btn-primary text-xs py-2 px-4 shrink-0 inline-flex items-center gap-1.5"
+                  >
+                    <Sparkles size={14} /> Bulk Approve AI-Verified Queue ({overview?.aiVerifiedCount ?? 0})
+                  </button>
+                </div>
+
+                <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
                   <div className="relative flex-1 max-w-md">
                     <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
@@ -341,132 +358,466 @@ export default function AdminVerificationPage() {
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(["all", "pending", "approved", "rejected"] as const).map((status) => (
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "ai_verified", label: "Verified (High Conf)" },
+                        { id: "needs_review", label: "Needs Review" },
+                        { id: "verification_failed", label: "Failed" },
+                        { id: "unable_to_verify", label: "Source Unavailable" },
+                        { id: "reverification", label: "Re-verification" },
+                        { id: "pending", label: "Pending Admin" },
+                        { id: "approved", label: "Approved" },
+                        { id: "rejected", label: "Rejected" },
+                        { id: "revoked", label: "Revoked" },
+                      ] as const
+                    ).map((f) => (
                       <button
-                        key={status}
+                        key={f.id}
                         type="button"
-                        onClick={() => setLawyerFilter(status)}
-                        className={`rounded-lg px-3 py-1.5 text-[11px] font-bold capitalize transition ${
-                          lawyerFilter === status
+                        onClick={() => setLawyerFilter(f.id)}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          lawyerFilter === f.id
                             ? "bg-blue-600 text-white"
                             : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                         }`}
                       >
-                        {status}
+                        {f.label}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  {filteredLawyers.map((lp: any) => (
-                    <div key={lp._id} className="kanoon-card space-y-3">
-                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                        <div className="flex items-start gap-3">
-                          {lp.photoUrl ? (
-                            <img
-                              src={lp.photoUrl}
-                              alt={lp.displayName}
-                              className="h-12 w-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-black text-slate-600">
-                              {(lp.displayName || "AD").slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-black text-[#081a33]">{lp.displayName}</h3>
-                              {lp.verified ? (
-                                <span className="badge-success text-[10px]">
-                                  <CheckCircle2 size={11} className="mr-1" /> Approved / Verified
-                                </span>
-                              ) : lp.verificationStatus === "rejected" ? (
-                                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700 inline-flex items-center gap-1">
-                                  <XCircle size={11} /> Rejected
-                                </span>
-                              ) : (
-                                <span className="badge-gold text-[10px]">
-                                  <Clock size={11} className="mr-1" /> Pending Review
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-slate-600">
-                              BCI: <strong>{lp.bciEnrolmentNo || "—"}</strong> ·{" "}
-                              {lp.stateBarCouncil || "State Bar N/A"} · {lp.yearsOfExperience ?? 0} yrs exp ·{" "}
-                              {lp.city || "City N/A"}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              {lp.email} {lp.phone ? `· ${lp.phone}` : ""}
-                              {lp.qualifications?.length ? ` · ${lp.qualifications.join(", ")}` : ""}
-                              {lp.govIdType ? ` · ID: ${lp.govIdType}${lp.govIdLast4 ? ` (****${lp.govIdLast4})` : ""}` : ""}
-                            </p>
-                            <div className="flex flex-wrap gap-2 pt-1">
-                              {lp.govIdUrl && (
-                                <a
-                                  href={lp.govIdUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                <div className="space-y-4">
+                  {filteredLawyers.map((lp: any) => {
+                    const rep = lp.latestReport;
+                    const aiSt = lp.aiVerificationStatus || "pending";
+                    const isExpanded = expandedReportId === lp._id;
+                    return (
+                      <div key={lp._id} className="kanoon-card space-y-3">
+                        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+                          <div className="flex items-start gap-3">
+                            {lp.photoUrl ? (
+                              <img
+                                src={lp.photoUrl}
+                                alt={lp.displayName}
+                                className="h-14 w-14 rounded-xl object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-black text-slate-600">
+                                {(lp.displayName || "AD").slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-base font-black text-[#081a33]">{lp.displayName}</h3>
+                                {lp.verified ? (
+                                  <span className="badge-success text-[10px]">
+                                    <CheckCircle2 size={11} className="mr-1" /> Admin Approved
+                                  </span>
+                                ) : lp.verificationStatus === "revoked" ? (
+                                  <span className="rounded-full bg-rose-200 px-2.5 py-0.5 text-[10px] font-bold text-rose-900">
+                                    Revoked
+                                  </span>
+                                ) : lp.verificationStatus === "rejected" ? (
+                                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700 inline-flex items-center gap-1">
+                                    <XCircle size={11} /> Rejected
+                                  </span>
+                                ) : (
+                                  <span className="badge-gold text-[10px]">
+                                    <Clock size={11} className="mr-1" /> Pending Final Decision
+                                  </span>
+                                )}
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    aiSt === "verified"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : aiSt === "verification_failed"
+                                        ? "bg-rose-100 text-rose-800"
+                                        : aiSt === "unable_to_verify"
+                                          ? "bg-slate-200 text-slate-700"
+                                          : "bg-amber-100 text-amber-800"
+                                  }`}
                                 >
-                                  <ExternalLink size={11} /> View Govt ID
-                                </a>
-                              )}
-                              {lp.barCertificateUrl && (
-                                <a
-                                  href={lp.barCertificateUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                                  AI Decision: {aiSt.replace("_", " ")}
+                                  {lp.aiConfidenceScore !== undefined ? ` (${lp.aiConfidenceScore}%)` : ""}
+                                </span>
+                                {lp.impersonationFlagged && (
+                                  <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                    Impersonation Alert ({lp.impersonationReportsCount || 1})
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-600">
+                                Enrolment: <strong>{lp.bciEnrolmentNo || "—"}</strong> ({lp.enrolmentYear || "Year N/A"}) ·{" "}
+                                {lp.stateBarCouncil || "State Bar N/A"} · DOB: {lp.dateOfBirth || "N/A"} · {lp.city || "City N/A"}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {lp.email} {lp.phone ? `· ${lp.phone}` : ""}
+                                {lp.aibeQualifyingStatus ? ` · AIBE: ${lp.aibeQualifyingStatus}${lp.aibeCertificateNumber ? ` (${lp.aibeCertificateNumber})` : ""}` : ""}
+                              </p>
+
+                              {/* Uploaded Evidence Links */}
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {lp.govIdUrl && (
+                                  <a href={lp.govIdUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
+                                    <ExternalLink size={11} /> Govt ID
+                                  </a>
+                                )}
+                                {lp.barCertificateUrl && (
+                                  <a href={lp.barCertificateUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                                    <ExternalLink size={11} /> Enrolment Cert
+                                  </a>
+                                )}
+                                {lp.barIdCardUrl && (
+                                  <a href={lp.barIdCardUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                                    <ExternalLink size={11} /> Bar ID Card
+                                  </a>
+                                )}
+                                {lp.copUrl && (
+                                  <a href={lp.copUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                                    <ExternalLink size={11} /> COP Cert
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedReportId(isExpanded ? null : lp._id)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50"
                                 >
-                                  <ExternalLink size={11} /> View Bar Certificate
-                                </a>
-                              )}
+                                  <Sparkles size={11} /> {isExpanded ? "Hide Verification Report" : "View Consolidated Report"}
+                                </button>
+                              </div>
                             </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={busyActionId === lp._id}
+                              onClick={async () => {
+                                setBusyActionId(lp._id);
+                                try {
+                                  await triggerAiVerify({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    lawyerProfileId: lp._id,
+                                  });
+                                } catch (err) {
+                                  setActionError(toUserFriendlyError(err));
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
+                              className="btn-outline text-xs py-2 px-3 inline-flex items-center gap-1"
+                            >
+                              <RefreshCw size={12} className={busyActionId === lp._id ? "animate-spin" : ""} />
+                              <span>Run AI Check</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDecision(lp._id, "approved")}
+                              className="btn-primary text-xs py-2 px-3.5"
+                            >
+                              {lp.verificationStatus === "revoked" ? "Reinstate" : "Approve & Verify"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDecision(lp._id, "rejected")}
+                              className="btn-outline text-xs py-2 px-3 text-red-600"
+                            >
+                              Reject
+                            </button>
+                            {lp.verified && (
+                              <button
+                                type="button"
+                                onClick={() => void handleDecision(lp._id, "revoked")}
+                                className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100"
+                              >
+                                Revoke
+                              </button>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => void handleDecision(lp._id, "approved")}
-                            className="btn-primary text-xs py-2 px-3.5"
-                          >
-                            Approve & Verify
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDecision(lp._id, "pending")}
-                            className="btn-outline text-xs py-2 px-3"
-                          >
-                            Pending
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDecision(lp._id, "rejected")}
-                            className="btn-outline text-xs py-2 px-3.5 text-red-600"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      </div>
+                        {/* Consolidated Verification Intelligence Report Drawer */}
+                        {isExpanded && (
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-4 space-y-3 text-xs">
+                            {!rep ? (
+                              <p className="text-slate-500">
+                                No automated screening report generated yet. Click &ldquo;Run AI Check&rdquo; above.
+                              </p>
+                            ) : (
+                              <>
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                                  <span className="font-black text-[#081a33]">
+                                    Consolidated Verification Report ({rep.runType.toUpperCase()})
+                                  </span>
+                                  <span className="text-[11px] text-slate-500">
+                                    Supporting Confidence Score: <strong>{rep.confidenceScore}%</strong> (Supporting indicator only — human Administrator final authority)
+                                  </span>
+                                </div>
+                                <p className="text-slate-700 font-medium">{rep.aiSummary}</p>
 
-                      <input
-                        className="input text-xs"
-                        placeholder="Verification remarks (optional — shown to advocate if rejected or reviewed)"
-                        value={lawyerRemarks[lp._id] ?? lp.verificationRemarks ?? ""}
-                        onChange={(e) =>
-                          setLawyerRemarks({ ...lawyerRemarks, [lp._id]: e.target.value })
-                        }
-                      />
-                    </div>
-                  ))}
+                                <div className="grid gap-3 md:grid-cols-3">
+                                  <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                                    <p className="text-[10px] font-black uppercase text-blue-700">
+                                      1. AI Document Intelligence
+                                    </p>
+                                    <p>Extracted Enrolment: <strong>{rep.extractedFields?.enrolmentNo || "—"}</strong></p>
+                                    <p>Bar Council: <strong>{rep.extractedFields?.barCouncilName || "—"}</strong></p>
+                                    <p>Certificate No: <strong>{rep.extractedFields?.certificateNo || "—"}</strong></p>
+                                    <p>Detected Docs: {(rep.extractedFields?.documentTypesDetected || []).join(", ") || "None extracted"}</p>
+                                    {rep.extractedFields?.missingFields?.length > 0 && (
+                                      <p className="text-amber-700 font-semibold">
+                                        Missing: {rep.extractedFields.missingFields.join(", ")}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                                    <p className="text-[10px] font-black uppercase text-emerald-700">
+                                      2. Official Bar Council Match
+                                    </p>
+                                    <p>Source: <strong>{rep.officialRecordMatch?.sourceName}</strong></p>
+                                    <p>
+                                      Source Available:{" "}
+                                      <strong>{rep.officialRecordMatch?.sourceAvailable ? "Yes" : "Unavailable / Manual Only"}</strong>
+                                    </p>
+                                    {rep.officialRecordMatch?.officialName && (
+                                      <p>Official Name: <strong>{rep.officialRecordMatch.officialName}</strong></p>
+                                    )}
+                                    {rep.officialRecordMatch?.officialStatus && (
+                                      <p>Official Status: <strong className="uppercase">{rep.officialRecordMatch.officialStatus}</strong></p>
+                                    )}
+                                    <p>Name Match Score: <strong>{rep.authenticityIndicators?.nameMatchScore}%</strong></p>
+                                    {rep.officialRecordMatch?.sourceUrl && (
+                                      <a
+                                        href={rep.officialRecordMatch.sourceUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 text-blue-600 font-bold hover:underline"
+                                      >
+                                        <ExternalLink size={11} /> Open Official Bar Portal
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                                    <p className="text-[10px] font-black uppercase text-rose-700">
+                                      3. Discrepancies &amp; Fraud Signals
+                                    </p>
+                                    <p className="text-[11px] text-slate-600">{rep.authenticityIndicators?.nameVariationNote}</p>
+                                    <p className="text-[11px] text-slate-600">{rep.authenticityIndicators?.photoComparisonNote}</p>
+                                    {rep.discrepancies?.length > 0 ? (
+                                      <ul className="text-rose-700 font-semibold space-y-0.5 pt-1">
+                                        {rep.discrepancies.map((d: string, i: number) => (
+                                          <li key={i}>• {d}</li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <p className="text-emerald-700 font-bold pt-1">Zero discrepancies detected.</p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {lp.verificationHistory?.length > 0 && (
+                                  <div className="border-t border-slate-200 pt-2 space-y-1">
+                                    <p className="text-[10px] font-black uppercase text-slate-500">
+                                      Verification &amp; Status Audit History
+                                    </p>
+                                    {lp.verificationHistory.slice(0, 4).map((ev: any) => (
+                                      <div key={ev._id} className="text-[11px] text-slate-600">
+                                        • <strong>{ev.title}</strong> — {ev.detail} ({new Date(ev.createdAt).toLocaleDateString("en-IN")})
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        <input
+                          className="input text-xs"
+                          placeholder="Administrator verification remarks / revocation reason (visible to advocate)"
+                          value={lawyerRemarks[lp._id] ?? lp.verificationRemarks ?? ""}
+                          onChange={(e) =>
+                            setLawyerRemarks({ ...lawyerRemarks, [lp._id]: e.target.value })
+                          }
+                        />
+                      </div>
+                    );
+                  })}
                   {filteredLawyers.length === 0 && (
                     <div className="kanoon-card py-10 text-center text-xs text-slate-500">
-                      No matching lawyer profiles found.
+                      No matching advocate applications in this filter.
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* Tab 2: Official State Bar Council Rolls Manager */}
+            {activeTab === "rolls" && (
+              <div className="space-y-5">
+                <div className="kanoon-card flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-black text-[#081a33] flex items-center gap-2">
+                      <Landmark size={17} className="text-blue-600" />
+                      Permitted State Bar Council Roll Registry
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Authoritative / permitted State Bar Council records used by the Automated Bar Verification Engine (never bypasses restricted portals or CAPTCHAs).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await seedSampleRolls({
+                        ...(activeKey ? { adminKey: activeKey } : {}),
+                      });
+                      setActionNotice(`Loaded ${res.inserted} sample official State Bar Council roll records.`);
+                    }}
+                    className="btn-primary text-xs"
+                  >
+                    Load Sample Bar Rolls (Rajasthan / Delhi / Maharashtra)
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!rollEnrol.trim() || !rollName.trim()) return;
+                    await addBarRoll({
+                      ...(activeKey ? { adminKey: activeKey } : {}),
+                      stateBarCouncil: rollCouncil,
+                      enrolmentNo: rollEnrol,
+                      advocateName: rollName,
+                      enrolmentYear: Number(rollYear) || 2020,
+                      status: rollStatus,
+                    });
+                    setRollEnrol("");
+                    setRollName("");
+                    setActionNotice("Official Bar Council roll entry saved.");
+                  }}
+                  className="kanoon-card space-y-3"
+                >
+                  <h3 className="text-sm font-black text-[#081a33]">Add / Sync Authoritative Roll Record</h3>
+                  <div className="grid gap-3 sm:grid-cols-5">
+                    <input className="input text-xs" value={rollCouncil} onChange={(e) => setRollCouncil(e.target.value)} placeholder="State Bar Council" />
+                    <input required className="input text-xs uppercase" value={rollEnrol} onChange={(e) => setRollEnrol(e.target.value)} placeholder="Enrolment (e.g. R/2045/2018)" />
+                    <input required className="input text-xs" value={rollName} onChange={(e) => setRollName(e.target.value)} placeholder="Official Advocate Name" />
+                    <input type="number" className="input text-xs" value={rollYear} onChange={(e) => setRollYear(e.target.value)} placeholder="Year" />
+                    <select className="input text-xs" value={rollStatus} onChange={(e) => setRollStatus(e.target.value as any)}>
+                      <option value="active">Active</option>
+                      <option value="suspended">Suspended</option>
+                      <option value="removed">Removed</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
+                  <button type="submit" className="btn-outline text-xs">Save Roll Entry</button>
+                </form>
+
+                <div className="space-y-2">
+                  {(barRolls ?? []).map((r: any) => (
+                    <div key={r._id} className="kanoon-card flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span className="font-black text-[#081a33]">{r.advocateName}</span>{" "}
+                        <span className="badge text-[10px] ml-1">{r.enrolmentNo}</span>
+                        <p className="text-[11px] text-slate-500">
+                          {r.stateBarCouncil} · Enrolment Year: {r.enrolmentYear}
+                          {r.copNumber ? ` · COP: ${r.copNumber}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          r.status === "active"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Tab 3: Continuous Monitoring & Impersonation Reports */}
+            {activeTab === "monitoring" && (
+              <div className="space-y-4">
+                <div className="kanoon-card">
+                  <h2 className="text-base font-black text-[#081a33] flex items-center gap-2">
+                    <AlertTriangle size={16} className="text-amber-600" />
+                    Impersonation Reports &amp; Continuous Status Monitoring
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Daily background sweeps monitor document expiry, Bar Council status suspensions, and user-reported impersonation concerns.
+                  </p>
+                </div>
+
+                {(impersonationReports ?? []).length === 0 ? (
+                  <div className="kanoon-card py-10 text-center text-xs text-slate-500">
+                    No impersonation reports filed.
+                  </div>
+                ) : (
+                  (impersonationReports ?? []).map((rep: any) => (
+                    <div key={rep._id} className="kanoon-card space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-black text-[#081a33]">Target: {rep.lawyerName}</span>
+                          <span className="badge-gold text-[10px] uppercase ml-2">{rep.status}</span>
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(rep.createdAt).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      <p className="font-semibold text-rose-700">{rep.reason}</p>
+                      <p className="text-slate-600">{rep.details}</p>
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void resolveImpersonation({
+                              ...(activeKey ? { adminKey: activeKey } : {}),
+                              reportId: rep._id,
+                              status: "investigating",
+                            })
+                          }
+                          className="btn-outline py-1 px-2.5 text-[11px]"
+                        >
+                          Mark Investigating
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void resolveImpersonation({
+                              ...(activeKey ? { adminKey: activeKey } : {}),
+                              reportId: rep._id,
+                              status: "resolved",
+                            })
+                          }
+                          className="btn-primary py-1 px-2.5 text-[11px]"
+                        >
+                          Resolve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void resolveImpersonation({
+                              ...(activeKey ? { adminKey: activeKey } : {}),
+                              reportId: rep._id,
+                              status: "dismissed",
+                            })
+                          }
+                          className="btn-outline py-1 px-2.5 text-[11px]"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             )}
 

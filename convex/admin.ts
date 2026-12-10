@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { api } from "./_generated/api";
+import { action, mutation, query } from "./_generated/server";
 import { fnv1a } from "./lib/hash";
 import { audit, createNotification, currentUserId } from "./model/access";
 
@@ -34,19 +35,53 @@ export const getAdminOverview = query({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey);
-    const [lawyers, profiles, bookings, contactMessages, audits] = await Promise.all([
-      ctx.db.query("lawyerProfiles").collect(),
-      ctx.db.query("userProfiles").collect(),
-      ctx.db.query("bookings").collect(),
-      ctx.db.query("contactMessages").order("desc").take(100),
-      ctx.db.query("auditLogs").order("desc").take(25),
-    ]);
+    const [lawyers, profiles, bookings, contactMessages, audits, verifications, rolls, impersonations] =
+      await Promise.all([
+        ctx.db.query("lawyerProfiles").collect(),
+        ctx.db.query("userProfiles").collect(),
+        ctx.db.query("bookings").collect(),
+        ctx.db.query("contactMessages").order("desc").take(100),
+        ctx.db.query("auditLogs").order("desc").take(40),
+        ctx.db.query("advocateVerifications").collect(),
+        ctx.db.query("barCouncilRolls").collect(),
+        ctx.db.query("impersonationReports").collect(),
+      ]);
+
+    const seenBci: Record<string, number> = {};
+    for (const l of lawyers) {
+      const k = l.bciEnrolmentNo?.trim().toUpperCase();
+      if (k) seenBci[k] = (seenBci[k] ?? 0) + 1;
+    }
+    const duplicateEnrolments = Object.values(seenBci).filter((c) => c > 1).length;
+
+    const latestByLawyer = new Map<string, any>();
+    for (const vRow of verifications) {
+      const prev = latestByLawyer.get(vRow.lawyerProfileId);
+      if (!prev || vRow.createdAt > prev.createdAt) {
+        latestByLawyer.set(vRow.lawyerProfileId, vRow);
+      }
+    }
+    const latestReports = Array.from(latestByLawyer.values());
 
     return {
       lawyersTotal: lawyers.length,
-      lawyersPending: lawyers.filter((l) => (l.verificationStatus ?? (l.verified ? "approved" : "pending")) === "pending").length,
+      lawyersPending: lawyers.filter(
+        (l) => (l.verificationStatus ?? (l.verified ? "approved" : "pending")) === "pending",
+      ).length,
       lawyersApproved: lawyers.filter((l) => l.verified).length,
       lawyersRejected: lawyers.filter((l) => l.verificationStatus === "rejected").length,
+      lawyersRevoked: lawyers.filter((l) => l.verificationStatus === "revoked").length,
+      aiVerifiedCount: lawyers.filter((l) => l.aiVerificationStatus === "verified").length,
+      aiNeedsReviewCount: lawyers.filter((l) => l.aiVerificationStatus === "needs_review").length,
+      aiFailedCount: lawyers.filter((l) => l.aiVerificationStatus === "verification_failed").length,
+      aiUnableToVerifyCount: lawyers.filter((l) => l.aiVerificationStatus === "unable_to_verify").length,
+      duplicateEnrolments,
+      suspiciousDocsCount: latestReports.filter(
+        (r) => r.authenticityIndicators?.suspiciousFlags?.length > 0,
+      ).length,
+      reverificationRequestsCount: lawyers.filter((l) => Boolean(l.reverificationRequestedAt)).length,
+      openImpersonationReportsCount: impersonations.filter((i) => i.status === "open").length,
+      rollsCount: rolls.length,
       clientsTotal: profiles.filter((p) => p.accountType === "citizen").length,
       bookingsTotal: bookings.length,
       contactsNew: contactMessages.filter((c) => (c.status ?? "new") === "new").length,
@@ -63,13 +98,34 @@ export const listLawyersForReview = query({
     const profiles = await ctx.db.query("lawyerProfiles").order("desc").collect();
     return Promise.all(
       profiles.map(async (p) => {
-        const [user, photoUrl, govIdUrl, barCertificateUrl] = await Promise.all([
+        const [
+          user,
+          photoUrl,
+          govIdUrl,
+          barCertificateUrl,
+          barIdCardUrl,
+          copUrl,
+          reports,
+          events,
+        ] = await Promise.all([
           ctx.db.get(p.userId),
           p.photoStorageId ? ctx.storage.getUrl(p.photoStorageId) : Promise.resolve(p.photoUrl ?? null),
           p.govIdStorageId ? ctx.storage.getUrl(p.govIdStorageId) : Promise.resolve(null),
           p.barCertificateStorageId
             ? ctx.storage.getUrl(p.barCertificateStorageId)
             : Promise.resolve(null),
+          p.barIdCardStorageId ? ctx.storage.getUrl(p.barIdCardStorageId) : Promise.resolve(null),
+          p.copStorageId ? ctx.storage.getUrl(p.copStorageId) : Promise.resolve(null),
+          ctx.db
+            .query("advocateVerifications")
+            .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", p._id))
+            .order("desc")
+            .take(3),
+          ctx.db
+            .query("advocateVerificationEvents")
+            .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", p._id))
+            .order("desc")
+            .take(10),
         ]);
         return {
           ...p,
@@ -78,6 +134,10 @@ export const listLawyersForReview = query({
           photoUrl: photoUrl ?? undefined,
           govIdUrl: govIdUrl ?? undefined,
           barCertificateUrl: barCertificateUrl ?? undefined,
+          barIdCardUrl: barIdCardUrl ?? undefined,
+          copUrl: copUrl ?? undefined,
+          latestReport: reports[0] ?? null,
+          verificationHistory: events,
         };
       }),
     );
@@ -88,7 +148,12 @@ export const reviewLawyerProfile = mutation({
   args: {
     adminKey: v.optional(v.string()),
     lawyerProfileId: v.id("lawyerProfiles"),
-    decision: v.union(v.literal("approved"), v.literal("rejected"), v.literal("pending")),
+    decision: v.union(
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("pending"),
+      v.literal("revoked"),
+    ),
     remarks: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -97,26 +162,70 @@ export const reviewLawyerProfile = mutation({
     if (!profile) throw new Error("Lawyer profile not found.");
 
     const verified = args.decision === "approved";
+    const wasRevokedOrRejected =
+      profile.verificationStatus === "revoked" || profile.verificationStatus === "rejected";
     const cleanRemarks = args.remarks?.trim() || undefined;
+    const now = Date.now();
+
     await ctx.db.patch(args.lawyerProfileId, {
       verified,
       verificationStatus: args.decision,
       verificationRemarks: cleanRemarks,
-      verifiedAt: verified ? Date.now() : undefined,
+      verifiedAt: verified ? now : undefined,
+      reverificationRequestedAt: undefined,
+      ...(args.decision === "revoked"
+        ? { suspensionOrRemovalReason: cleanRemarks || "Verification revoked by Administrator." }
+        : verified
+          ? { suspensionOrRemovalReason: undefined }
+          : {}),
+    });
+
+    const latestReport = await ctx.db
+      .query("advocateVerifications")
+      .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", args.lawyerProfileId))
+      .order("desc")
+      .first();
+    if (latestReport) {
+      await ctx.db.patch(latestReport._id, {
+        reviewedByAdminAt: now,
+        adminOutcome: args.decision,
+        adminNotes: cleanRemarks,
+      });
+    }
+
+    const eventType =
+      args.decision === "revoked"
+        ? "revoked"
+        : verified && wasRevokedOrRejected
+          ? "reinstated"
+          : verified
+            ? "approved"
+            : "rejected";
+
+    await ctx.db.insert("advocateVerificationEvents", {
+      lawyerProfileId: args.lawyerProfileId,
+      userId: profile.userId,
+      eventType,
+      title: `Administrator Decision: ${eventType.toUpperCase()}`,
+      detail: cleanRemarks || `Final status set to ${args.decision} by authorized Administrator.`,
+      actor: `Administrator (${auth.via})`,
+      createdAt: now,
     });
 
     await createNotification(ctx, {
       userId: profile.userId,
       title: verified
-        ? "Bar Council Profile Verified"
-        : args.decision === "rejected"
-          ? "Verification Needs Attention"
-          : "Verification Status Updated",
+        ? wasRevokedOrRejected
+          ? "Advocate Verification Reinstated"
+          : "Bar Council Profile Verified"
+        : args.decision === "revoked"
+          ? "Advocate Verification Revoked"
+          : "Verification Needs Attention",
       message: verified
-        ? "Your Bar Council credentials and documents have been approved. Your profile is now live in the NyayaSetu Lawyer Chamber."
+        ? "Your Bar Council credentials have been approved by the Administrator. Your chambers are now live in NyayaSetu Lawyer Chamber."
         : cleanRemarks
           ? `Verification status updated to ${args.decision}: ${cleanRemarks}`
-          : "Your Bar Council profile verification status was updated. Please review your credentials in Profile & Verification.",
+          : "Your Bar Council verification status was updated. Please review your credentials in Profile & KYC.",
       type: "verification",
       link: "/dashboard?tab=profile",
     });
@@ -128,6 +237,223 @@ export const reviewLawyerProfile = mutation({
     });
 
     return { ok: true, verified };
+  },
+});
+
+export const bulkApproveVerifiedLawyers = mutation({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    const auth = await assertAdminAccess(ctx, adminKey);
+    const profiles = await ctx.db.query("lawyerProfiles").collect();
+    const candidates = profiles.filter(
+      (p) =>
+        !p.verified &&
+        (p.verificationStatus ?? "pending") === "pending" &&
+        p.aiVerificationStatus === "verified",
+    );
+    const now = Date.now();
+    for (const p of candidates) {
+      await ctx.db.patch(p._id, {
+        verified: true,
+        verificationStatus: "approved",
+        verifiedAt: now,
+        verificationRemarks: "Approved via Administrator High-Confidence Verification Queue.",
+      });
+      await ctx.db.insert("advocateVerificationEvents", {
+        lawyerProfileId: p._id,
+        userId: p.userId,
+        eventType: "approved",
+        title: "Fast-Track Approved by Administrator",
+        detail: "Official Bar Council match & identity checks passed high confidence; final approval granted by Administrator.",
+        actor: `Administrator (${auth.via})`,
+        createdAt: now,
+      });
+      await createNotification(ctx, {
+        userId: p.userId,
+        title: "Bar Council Profile Verified",
+        message: "Your verified advocate profile is now live in the NyayaSetu Lawyer Chamber.",
+        type: "verification",
+        link: "/dashboard?tab=profile",
+      });
+    }
+    await audit(ctx, "admin.lawyer.bulk_approve", "lawyerProfiles", undefined, {
+      count: candidates.length,
+    });
+    return { approvedCount: candidates.length };
+  },
+});
+
+export const adminTriggerVerification = action({
+  args: {
+    adminKey: v.optional(v.string()),
+    lawyerProfileId: v.id("lawyerProfiles"),
+  },
+  handler: async (ctx, { adminKey, lawyerProfileId }): Promise<any> => {
+    // Verify caller has admin access before executing verification pipeline
+    await ctx.runQuery(api.admin.getAdminOverview, { adminKey });
+    return ctx.runAction(api.barVerification.runAdvocateVerificationPipeline, {
+      lawyerProfileId,
+      runType: "reverification",
+    });
+  },
+});
+
+export const listBarCouncilRolls = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey);
+    return ctx.db.query("barCouncilRolls").order("desc").take(100);
+  },
+});
+
+export const addBarCouncilRollEntry = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    stateBarCouncil: v.string(),
+    enrolmentNo: v.string(),
+    advocateName: v.string(),
+    enrolmentYear: v.number(),
+    status: v.union(
+      v.literal("active"),
+      v.literal("suspended"),
+      v.literal("removed"),
+      v.literal("inactive"),
+    ),
+    aibePassed: v.optional(v.boolean()),
+    copNumber: v.optional(v.string()),
+    sourceUrl: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await assertAdminAccess(ctx, args.adminKey);
+    const normEnrol = args.enrolmentNo.trim().toUpperCase();
+    const existing = await ctx.db
+      .query("barCouncilRolls")
+      .withIndex("by_state_enrolment", (q) =>
+        q.eq("stateBarCouncil", args.stateBarCouncil.trim()).eq("enrolmentNo", normEnrol),
+      )
+      .first();
+    const payload = {
+      stateBarCouncil: args.stateBarCouncil.trim(),
+      enrolmentNo: normEnrol,
+      advocateName: args.advocateName.trim(),
+      enrolmentYear: args.enrolmentYear,
+      status: args.status,
+      aibePassed: args.aibePassed ?? true,
+      copNumber: args.copNumber?.trim() || undefined,
+      sourceType: "imported_roll" as const,
+      sourceName: `${args.stateBarCouncil.trim()} Permitted Roll Record`,
+      sourceUrl: args.sourceUrl?.trim() || undefined,
+      lastSyncedAt: Date.now(),
+    };
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return existing._id;
+    }
+    return ctx.db.insert("barCouncilRolls", payload);
+  },
+});
+
+export const seedSampleBarCouncilRolls = mutation({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey);
+    const samples = [
+      {
+        stateBarCouncil: "Bar Council of Rajasthan",
+        enrolmentNo: "R/2045/2018",
+        advocateName: "Arvind Singh Rathore",
+        enrolmentYear: 2018,
+        status: "active" as const,
+        aibePassed: true,
+        copNumber: "COP/RAJ/2019/4412",
+        sourceUrl: "https://barcouncilofrajasthan.org/",
+      },
+      {
+        stateBarCouncil: "Bar Council of Delhi",
+        enrolmentNo: "D/1842/2016",
+        advocateName: "Meera Nair",
+        enrolmentYear: 2016,
+        status: "active" as const,
+        aibePassed: true,
+        copNumber: "COP/DEL/2017/1190",
+        sourceUrl: "https://delhibarcouncil.com/",
+      },
+      {
+        stateBarCouncil: "Bar Council of Maharashtra & Goa",
+        enrolmentNo: "MAH/4512/2015",
+        advocateName: "Rohan Deshmukh",
+        enrolmentYear: 2015,
+        status: "active" as const,
+        aibePassed: true,
+        copNumber: "COP/MAH/2016/8802",
+        sourceUrl: "https://barcouncilmahgoa.org/",
+      },
+      {
+        stateBarCouncil: "Bar Council of Rajasthan",
+        enrolmentNo: "R/9999/2012",
+        advocateName: "Suspended Sample Counsel",
+        enrolmentYear: 2012,
+        status: "suspended" as const,
+        aibePassed: true,
+        sourceUrl: "https://barcouncilofrajasthan.org/",
+      },
+    ];
+
+    let inserted = 0;
+    for (const s of samples) {
+      const exists = await ctx.db
+        .query("barCouncilRolls")
+        .withIndex("by_state_enrolment", (q) =>
+          q.eq("stateBarCouncil", s.stateBarCouncil).eq("enrolmentNo", s.enrolmentNo),
+        )
+        .first();
+      if (!exists) {
+        await ctx.db.insert("barCouncilRolls", {
+          ...s,
+          sourceType: "imported_roll",
+          sourceName: `${s.stateBarCouncil} Official Roll Record`,
+          lastSyncedAt: Date.now(),
+        });
+        inserted++;
+      }
+    }
+    return { inserted };
+  },
+});
+
+export const listImpersonationReports = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey);
+    const rows = await ctx.db.query("impersonationReports").order("desc").take(50);
+    return Promise.all(
+      rows.map(async (r) => ({
+        ...r,
+        lawyerName: (await ctx.db.get(r.lawyerProfileId))?.displayName ?? "Advocate",
+      })),
+    );
+  },
+});
+
+export const resolveImpersonationReport = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    reportId: v.id("impersonationReports"),
+    status: v.union(v.literal("investigating"), v.literal("resolved"), v.literal("dismissed")),
+    adminNotes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await assertAdminAccess(ctx, args.adminKey);
+    const report = await ctx.db.get(args.reportId);
+    if (!report) throw new Error("Report not found.");
+    await ctx.db.patch(args.reportId, {
+      status: args.status,
+      adminNotes: args.adminNotes?.trim() || undefined,
+    });
+    if (args.status === "dismissed" || args.status === "resolved") {
+      await ctx.db.patch(report.lawyerProfileId, { impersonationFlagged: false });
+    }
+    return { ok: true };
   },
 });
 

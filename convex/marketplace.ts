@@ -19,6 +19,9 @@ export const upsertLawyerProfile = mutation({
     professionalTitle: v.optional(v.string()),
     bciEnrolmentNo: v.optional(v.string()),
     stateBarCouncil: v.optional(v.string()),
+    enrolmentYear: v.optional(v.number()),
+    dateOfBirth: v.optional(v.string()),
+    practiceLocation: v.optional(v.string()),
     yearsOfExperience: v.optional(v.number()),
     bio: v.optional(v.string()),
     qualifications: v.optional(v.array(v.string())),
@@ -32,11 +35,30 @@ export const upsertLawyerProfile = mutation({
     languages: v.array(v.string()),
     city: v.optional(v.string()),
     feeRange: v.optional(v.string()),
+    aibeCertificateNumber: v.optional(v.string()),
+    aibeYear: v.optional(v.number()),
+    aibeQualifyingStatus: v.optional(
+      v.union(v.literal("passed"), v.literal("exempted_pre_2010"), v.literal("pending")),
+    ),
+    copExpiryDate: v.optional(v.string()),
+    barIdExpiryDate: v.optional(v.string()),
+    govIdExpiry: v.optional(v.string()),
+    barCertExpiry: v.optional(v.string()),
     photoStorageId: v.optional(v.id("_storage")),
     govIdType: v.optional(v.string()),
     govIdLast4: v.optional(v.string()),
     govIdStorageId: v.optional(v.id("_storage")),
     barCertificateStorageId: v.optional(v.id("_storage")),
+    barIdCardStorageId: v.optional(v.id("_storage")),
+    copStorageId: v.optional(v.id("_storage")),
+    govIdFileHash: v.optional(v.string()),
+    barCertFileHash: v.optional(v.string()),
+    barIdCardFileHash: v.optional(v.string()),
+    copFileHash: v.optional(v.string()),
+    govIdExtractedText: v.optional(v.string()),
+    barCertExtractedText: v.optional(v.string()),
+    barIdCardExtractedText: v.optional(v.string()),
+    copExtractedText: v.optional(v.string()),
     resubmitForReview: v.optional(v.boolean()),
     listed: v.boolean(),
   },
@@ -48,7 +70,8 @@ export const upsertLawyerProfile = mutation({
       .unique();
 
     const nextVerificationStatus =
-      args.resubmitForReview && existing?.verificationStatus === "rejected"
+      args.resubmitForReview &&
+      (existing?.verificationStatus === "rejected" || existing?.verificationStatus === "revoked")
         ? ("pending" as const)
         : existing?.verificationStatus ?? ("pending" as const);
 
@@ -58,6 +81,9 @@ export const upsertLawyerProfile = mutation({
       professionalTitle: args.professionalTitle?.trim() || existing?.professionalTitle || "Advocate",
       bciEnrolmentNo: args.bciEnrolmentNo?.trim().toUpperCase() || existing?.bciEnrolmentNo,
       stateBarCouncil: args.stateBarCouncil?.trim() || existing?.stateBarCouncil,
+      enrolmentYear: args.enrolmentYear ?? existing?.enrolmentYear,
+      dateOfBirth: args.dateOfBirth?.trim() || existing?.dateOfBirth,
+      practiceLocation: args.practiceLocation?.trim() || args.city?.trim() || existing?.practiceLocation,
       yearsOfExperience: args.yearsOfExperience ?? existing?.yearsOfExperience ?? 0,
       bio: args.bio?.trim() || existing?.bio,
       qualifications: args.qualifications ?? existing?.qualifications,
@@ -71,11 +97,33 @@ export const upsertLawyerProfile = mutation({
       languages: args.languages,
       city: args.city?.trim() || undefined,
       feeRange: args.feeRange?.trim() || undefined,
+      aibeCertificateNumber:
+        args.aibeCertificateNumber?.trim().toUpperCase() || existing?.aibeCertificateNumber,
+      aibeYear: args.aibeYear ?? existing?.aibeYear,
+      aibeQualifyingStatus: args.aibeQualifyingStatus ?? existing?.aibeQualifyingStatus,
+      copExpiryDate: args.copExpiryDate?.trim() || existing?.copExpiryDate,
+      barIdExpiryDate: args.barIdExpiryDate?.trim() || existing?.barIdExpiryDate,
+      govIdExpiry: args.govIdExpiry?.trim() || existing?.govIdExpiry,
+      barCertExpiry: args.barCertExpiry?.trim() || existing?.barCertExpiry,
       photoStorageId: args.photoStorageId ?? existing?.photoStorageId,
       govIdType: args.govIdType?.trim() || existing?.govIdType,
       govIdLast4: args.govIdLast4?.trim().slice(-4) || existing?.govIdLast4,
       govIdStorageId: args.govIdStorageId ?? existing?.govIdStorageId,
       barCertificateStorageId: args.barCertificateStorageId ?? existing?.barCertificateStorageId,
+      barIdCardStorageId: args.barIdCardStorageId ?? existing?.barIdCardStorageId,
+      copStorageId: args.copStorageId ?? existing?.copStorageId,
+      govIdFileHash: args.govIdFileHash ?? existing?.govIdFileHash,
+      barCertFileHash: args.barCertFileHash ?? existing?.barCertFileHash,
+      barIdCardFileHash: args.barIdCardFileHash ?? existing?.barIdCardFileHash,
+      copFileHash: args.copFileHash ?? existing?.copFileHash,
+      govIdExtractedText:
+        args.govIdExtractedText?.slice(0, 6000) ?? existing?.govIdExtractedText,
+      barCertExtractedText:
+        args.barCertExtractedText?.slice(0, 6000) ?? existing?.barCertExtractedText,
+      barIdCardExtractedText:
+        args.barIdCardExtractedText?.slice(0, 6000) ?? existing?.barIdCardExtractedText,
+      copExtractedText:
+        args.copExtractedText?.slice(0, 6000) ?? existing?.copExtractedText,
       listed: args.listed,
       // Verification is NEVER self-serve — preserved from admin approval state.
       verified: existing?.verified ?? false,
@@ -108,6 +156,8 @@ export const myLawyerProfile = query({
       photoUrl: resolvedPhoto,
       govIdUploaded: Boolean(lp.govIdStorageId),
       barCertificateUploaded: Boolean(lp.barCertificateStorageId),
+      barIdCardUploaded: Boolean(lp.barIdCardStorageId),
+      copUploaded: Boolean(lp.copStorageId),
     };
   },
 });

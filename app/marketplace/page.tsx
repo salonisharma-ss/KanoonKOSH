@@ -60,9 +60,15 @@ export default function MarketplacePage() {
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
 
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("Suspected Impersonation / Wrong Identity");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportMsg, setReportMsg] = useState("");
+
   const seed = useMutation(api.marketplace.seedSampleLawyers);
   const requestBooking = useMutation(api.marketplace.requestBooking);
   const toggleSavedLawyer = useMutation(api.marketplace.toggleSavedLawyer);
+  const reportImpersonation = useMutation(api.barVerification.reportImpersonation);
 
   const results = useQuery(api.marketplace.searchDirectory, {
     searchQuery: searchQuery.trim() || undefined,
@@ -599,7 +605,7 @@ export default function MarketplacePage() {
                   )}
                 </div>
 
-                <div className="flex gap-2 pt-2">
+                <div className="flex flex-wrap gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setModalMode("book")}
@@ -607,7 +613,63 @@ export default function MarketplacePage() {
                   >
                     Send Consultation / Hiring Request
                   </button>
+                  {me && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReportOpen((v) => !v);
+                        setReportMsg("");
+                      }}
+                      className="btn-outline py-2.5 px-3 text-xs text-rose-700 border-rose-200"
+                    >
+                      Report Concern
+                    </button>
+                  )}
                 </div>
+
+                {reportOpen && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-2 text-xs">
+                    <p className="font-bold text-rose-900">
+                      Report Impersonation or Credential Discrepancy
+                    </p>
+                    <select
+                      className="input text-xs bg-white"
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                    >
+                      <option>Suspected Impersonation / Wrong Identity</option>
+                      <option>Incorrect Bar Council Enrolment Number</option>
+                      <option>Suspended / Inactive Practice Status</option>
+                      <option>Misleading Qualification / Photo</option>
+                    </select>
+                    <textarea
+                      rows={2}
+                      className="input text-xs bg-white"
+                      placeholder="Provide details or official reference for our Trust & Verification team..."
+                      value={reportDetails}
+                      onChange={(e) => setReportDetails(e.target.value)}
+                    />
+                    {reportMsg && (
+                      <p className="font-semibold text-emerald-700">{reportMsg}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!reportDetails.trim()) return;
+                        await reportImpersonation({
+                          lawyerProfileId: selectedAdvocate._id,
+                          reason: reportReason,
+                          details: reportDetails,
+                        });
+                        setReportDetails("");
+                        setReportMsg("Report submitted to NyayaSetu Continuous Monitoring.");
+                      }}
+                      className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
+                    >
+                      Submit Confidential Report
+                    </button>
+                  </div>
+                )}
               </div>
             ) : !me ? (
               <div className="py-6 text-center space-y-3">

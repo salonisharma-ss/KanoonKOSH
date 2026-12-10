@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   LockKeyhole,
   Mail,
@@ -30,6 +30,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
 import { toUserFriendlyError } from "@/lib/errorMessage";
+import { prepareAndUploadKycFile } from "@/lib/kycDocumentHelper";
 
 function getAuthErrorMessage(error: unknown, flow: "signIn" | "signUp") {
   const friendly = toUserFriendlyError(
@@ -97,15 +98,23 @@ type PendingPostAuth =
         legalTopic?: string;
         bciEnrolmentNo?: string;
         stateBarCouncil?: string;
+        enrolmentYear?: number;
+        dateOfBirth?: string;
+        practiceLocation?: string;
         practiceAreas?: string[];
         yearsOfExperience?: number;
         bio?: string;
         qualifications?: string[];
+        courtAdmissions?: string[];
+        aibeCertificateNumber?: string;
+        aibeQualifyingStatus?: "passed" | "exempted_pre_2010" | "pending";
         govIdType?: string;
         govIdLast4?: string;
         photoFile?: File;
         govIdFile?: File;
         barCertFile?: File;
+        barIdCardFile?: File;
+        copFile?: File;
       };
     }
   | {
@@ -128,6 +137,7 @@ export default function AuthForm({
   const me = useQuery(api.accounts.me);
   const completeRegistration = useMutation(api.accounts.completeRegistration);
   const generateKycUploadUrl = useMutation(api.accounts.generateKycUploadUrl);
+  const runVerification = useAction(api.barVerification.runAdvocateVerificationPipeline);
   const verifyPortalLogin = useMutation(api.accounts.verifyPortalLogin);
   const { t } = useLanguage();
 
@@ -153,12 +163,20 @@ export default function AuthForm({
     ADVOCATE_PRACTICE_AREAS[0],
   ]);
   const [yearsOfExperience, setYearsOfExperience] = useState("3");
+  const [enrolmentYear, setEnrolmentYear] = useState(String(new Date().getFullYear() - 3));
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [practiceLocation, setPracticeLocation] = useState("");
+  const [courtAdmissionsText, setCourtAdmissionsText] = useState("");
+  const [aibeStatus, setAibeStatus] = useState<"passed" | "exempted_pre_2010" | "pending">("passed");
+  const [aibeCertNo, setAibeCertNo] = useState("");
   const [qualificationsText, setQualificationsText] = useState("LL.B.");
   const [govIdType, setGovIdType] = useState("Aadhaar Card");
   const [govIdLast4, setGovIdLast4] = useState("");
   const [photoFile, setPhotoFile] = useState<File | undefined>(undefined);
   const [govIdFile, setGovIdFile] = useState<File | undefined>(undefined);
   const [barCertFile, setBarCertFile] = useState<File | undefined>(undefined);
+  const [barIdCardFile, setBarIdCardFile] = useState<File | undefined>(undefined);
+  const [copFile, setCopFile] = useState<File | undefined>(undefined);
   const [bio, setBio] = useState("");
 
   const [error, setError] = useState<string | null>(null);
@@ -172,18 +190,10 @@ export default function AuthForm({
   const isSignUp = flow === "signUp";
   const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
 
-  async function uploadOptionalKycFile(file?: File) {
+  async function uploadOptionalKycFile(file?: File, extractText = true) {
     if (!file) return undefined;
     try {
-      const uploadUrl = await generateKycUploadUrl({});
-      const res = await fetch(uploadUrl, {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      if (!res.ok) return undefined;
-      const json = await res.json();
-      return json.storageId;
+      return await prepareAndUploadKycFile(file, (a) => generateKycUploadUrl(a), extractText);
     } catch {
       return undefined;
     }
@@ -200,29 +210,50 @@ export default function AuthForm({
     void (async () => {
       try {
         if (step.type === "signUp") {
-          const { photoFile: pFile, govIdFile: gFile, barCertFile: bFile, ...cleanPayload } =
-            step.payload;
-          const [photoStorageId, govIdStorageId, barCertificateStorageId] = await Promise.all([
-            uploadOptionalKycFile(pFile),
-            uploadOptionalKycFile(gFile),
-            uploadOptionalKycFile(bFile),
+          const {
+            photoFile: pFile,
+            govIdFile: gFile,
+            barCertFile: bFile,
+            barIdCardFile: idCardFile,
+            copFile: cFile,
+            ...cleanPayload
+          } = step.payload;
+          const [photoRes, govIdRes, barCertRes, barIdRes, copRes] = await Promise.all([
+            uploadOptionalKycFile(pFile, false),
+            uploadOptionalKycFile(gFile, true),
+            uploadOptionalKycFile(bFile, true),
+            uploadOptionalKycFile(idCardFile, true),
+            uploadOptionalKycFile(cFile, true),
           ]);
           await completeRegistration({
             ...cleanPayload,
-            photoStorageId,
-            govIdStorageId,
-            barCertificateStorageId,
+            photoStorageId: photoRes?.storageId as any,
+            govIdStorageId: govIdRes?.storageId as any,
+            barCertificateStorageId: barCertRes?.storageId as any,
+            barIdCardStorageId: barIdRes?.storageId as any,
+            copStorageId: copRes?.storageId as any,
+            govIdFileHash: govIdRes?.fileHash,
+            barCertFileHash: barCertRes?.fileHash,
+            barIdCardFileHash: barIdRes?.fileHash,
+            copFileHash: copRes?.fileHash,
+            govIdExtractedText: govIdRes?.extractedText,
+            barCertExtractedText: barCertRes?.extractedText,
+            barIdCardExtractedText: barIdRes?.extractedText,
+            copExtractedText: copRes?.extractedText,
           });
+          if (step.payload.accountType === "advocate") {
+            await runVerification({ runType: "initial" }).catch(() => undefined);
+          }
           setSuccess(
             step.payload.accountType === "advocate"
-              ? "Lawyer account & verification documents submitted! Redirecting to Lawyer Chambers..."
-              : "Client account created! Redirecting to your User Dashboard...",
+              ? "Lawyer account & verification screening completed! Redirecting to Advocate Chambers..."
+              : "Client account created! Redirecting to your Client Workspace...",
           );
           setPendingStep(null);
           router.push(step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
         } else {
           const verified = await verifyPortalLogin({ expectedRole: step.expectedRole });
-          setSuccess("Sign in successful! Redirecting to your dashboard...");
+          setSuccess("Sign in successful! Redirecting to your workspace...");
           setPendingStep(null);
           router.push(verified.redirectTo);
         }
@@ -237,7 +268,7 @@ export default function AuthForm({
         runningPostAuthRef.current = false;
       }
     })();
-  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, generateKycUploadUrl, verifyPortalLogin, signOut, router]);
+  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, generateKycUploadUrl, runVerification, verifyPortalLogin, signOut, router]);
 
   function toggleSpecialization(area: string) {
     setSelectedSpecializations((prev) => {
@@ -278,15 +309,21 @@ export default function AuthForm({
 
       setBusy(true);
       try {
-        const [photoStorageId, govIdStorageId, barCertificateStorageId] =
+        const [photoRes, govIdRes, barCertRes, barIdRes, copRes] =
           roleSelection === "advocate"
             ? await Promise.all([
-                uploadOptionalKycFile(photoFile),
-                uploadOptionalKycFile(govIdFile),
-                uploadOptionalKycFile(barCertFile),
+                uploadOptionalKycFile(photoFile, false),
+                uploadOptionalKycFile(govIdFile, true),
+                uploadOptionalKycFile(barCertFile, true),
+                uploadOptionalKycFile(barIdCardFile, true),
+                uploadOptionalKycFile(copFile, true),
               ])
-            : [undefined, undefined, undefined];
+            : [undefined, undefined, undefined, undefined, undefined];
         const parsedQuals = qualificationsText
+          .split(",")
+          .map((q) => q.trim())
+          .filter(Boolean);
+        const parsedCourts = courtAdmissionsText
           .split(",")
           .map((q) => q.trim())
           .filter(Boolean);
@@ -299,17 +336,42 @@ export default function AuthForm({
           bciEnrolmentNo:
             roleSelection === "advocate" ? bciEnrolmentNo.trim().toUpperCase() : undefined,
           stateBarCouncil: roleSelection === "advocate" ? stateBarCouncil : undefined,
+          enrolmentYear:
+            roleSelection === "advocate" ? Number(enrolmentYear) || undefined : undefined,
+          dateOfBirth: roleSelection === "advocate" ? dateOfBirth || undefined : undefined,
+          practiceLocation:
+            roleSelection === "advocate"
+              ? practiceLocation.trim() || city.trim() || undefined
+              : undefined,
           practiceAreas: roleSelection === "advocate" ? selectedSpecializations : undefined,
           yearsOfExperience:
             roleSelection === "advocate" ? Number(yearsOfExperience) || 0 : undefined,
           qualifications: roleSelection === "advocate" && parsedQuals.length ? parsedQuals : undefined,
+          courtAdmissions:
+            roleSelection === "advocate" && parsedCourts.length ? parsedCourts : undefined,
+          aibeQualifyingStatus: roleSelection === "advocate" ? aibeStatus : undefined,
+          aibeCertificateNumber:
+            roleSelection === "advocate" ? aibeCertNo.trim() || undefined : undefined,
           govIdType: roleSelection === "advocate" ? govIdType : undefined,
           govIdLast4: roleSelection === "advocate" ? govIdLast4.trim() || undefined : undefined,
-          photoStorageId,
-          govIdStorageId,
-          barCertificateStorageId,
+          photoStorageId: photoRes?.storageId as any,
+          govIdStorageId: govIdRes?.storageId as any,
+          barCertificateStorageId: barCertRes?.storageId as any,
+          barIdCardStorageId: barIdRes?.storageId as any,
+          copStorageId: copRes?.storageId as any,
+          govIdFileHash: govIdRes?.fileHash,
+          barCertFileHash: barCertRes?.fileHash,
+          barIdCardFileHash: barIdRes?.fileHash,
+          copFileHash: copRes?.fileHash,
+          govIdExtractedText: govIdRes?.extractedText,
+          barCertExtractedText: barCertRes?.extractedText,
+          barIdCardExtractedText: barIdRes?.extractedText,
+          copExtractedText: copRes?.extractedText,
           bio: roleSelection === "advocate" ? bio.trim() || undefined : undefined,
         });
+        if (roleSelection === "advocate") {
+          await runVerification({ runType: "initial" }).catch(() => undefined);
+        }
         setSuccess("Profile setup completed! Redirecting...");
         router.push(roleSelection === "advocate" ? "/dashboard" : "/user-dashboard");
       } catch (err) {
@@ -384,16 +446,35 @@ export default function AuthForm({
               bciEnrolmentNo:
                 roleSelection === "advocate" ? bciEnrolmentNo.trim().toUpperCase() : undefined,
               stateBarCouncil: roleSelection === "advocate" ? stateBarCouncil : undefined,
+              enrolmentYear:
+                roleSelection === "advocate" ? Number(enrolmentYear) || undefined : undefined,
+              dateOfBirth: roleSelection === "advocate" ? dateOfBirth || undefined : undefined,
+              practiceLocation:
+                roleSelection === "advocate"
+                  ? practiceLocation.trim() || city.trim() || undefined
+                  : undefined,
               practiceAreas: roleSelection === "advocate" ? selectedSpecializations : undefined,
               yearsOfExperience:
                 roleSelection === "advocate" ? Number(yearsOfExperience) || 0 : undefined,
               qualifications:
                 roleSelection === "advocate" && parsedQuals.length ? parsedQuals : undefined,
+              courtAdmissions:
+                roleSelection === "advocate" && courtAdmissionsText.trim()
+                  ? courtAdmissionsText
+                      .split(",")
+                      .map((c) => c.trim())
+                      .filter(Boolean)
+                  : undefined,
+              aibeQualifyingStatus: roleSelection === "advocate" ? aibeStatus : undefined,
+              aibeCertificateNumber:
+                roleSelection === "advocate" ? aibeCertNo.trim() || undefined : undefined,
               govIdType: roleSelection === "advocate" ? govIdType : undefined,
               govIdLast4: roleSelection === "advocate" ? govIdLast4.trim() || undefined : undefined,
               photoFile: roleSelection === "advocate" ? photoFile : undefined,
               govIdFile: roleSelection === "advocate" ? govIdFile : undefined,
               barCertFile: roleSelection === "advocate" ? barCertFile : undefined,
+              barIdCardFile: roleSelection === "advocate" ? barIdCardFile : undefined,
+              copFile: roleSelection === "advocate" ? copFile : undefined,
               bio: roleSelection === "advocate" ? bio.trim() || undefined : undefined,
             },
           }
@@ -821,18 +902,108 @@ export default function AuthForm({
               </div>
             </div>
 
-            <div>
-              <label className="label" htmlFor="auth-qual">
-                Professional Qualifications (comma separated)
-              </label>
-              <input
-                id="auth-qual"
-                className="input text-xs sm:text-sm"
-                type="text"
-                placeholder="e.g. B.A. LL.B. (Hons.), LL.M."
-                value={qualificationsText}
-                onChange={(e) => setQualificationsText(e.target.value)}
-              />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label" htmlFor="auth-enrol-year">
+                  Enrolment Year *
+                </label>
+                <input
+                  id="auth-enrol-year"
+                  type="number"
+                  min={1950}
+                  max={new Date().getFullYear()}
+                  required
+                  className="input text-xs sm:text-sm"
+                  value={enrolmentYear}
+                  onChange={(e) => setEnrolmentYear(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-dob">
+                  Date of Birth *
+                </label>
+                <input
+                  id="auth-dob"
+                  type="date"
+                  required
+                  className="input text-xs sm:text-sm"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-practice-loc">
+                  Primary Practice Location
+                </label>
+                <input
+                  id="auth-practice-loc"
+                  type="text"
+                  className="input text-xs sm:text-sm"
+                  placeholder="e.g. Jaipur / Delhi HC"
+                  value={practiceLocation}
+                  onChange={(e) => setPracticeLocation(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="auth-aibe-status">
+                  AIBE / Certificate of Practice Status
+                </label>
+                <select
+                  id="auth-aibe-status"
+                  className="input text-xs sm:text-sm"
+                  value={aibeStatus}
+                  onChange={(e) => setAibeStatus(e.target.value as any)}
+                >
+                  <option value="passed">AIBE Passed (COP Applicable)</option>
+                  <option value="exempted_pre_2010">Pre-2010 Exempted</option>
+                  <option value="pending">AIBE / COP Pending</option>
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-aibe-no">
+                  AIBE / COP Certificate No. (If applicable)
+                </label>
+                <input
+                  id="auth-aibe-no"
+                  type="text"
+                  className="input text-xs sm:text-sm uppercase"
+                  placeholder="e.g. COP/DEL/2019/4120"
+                  value={aibeCertNo}
+                  onChange={(e) => setAibeCertNo(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="auth-qual">
+                  Professional Qualifications (comma separated)
+                </label>
+                <input
+                  id="auth-qual"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  placeholder="e.g. B.A. LL.B. (Hons.), LL.M."
+                  value={qualificationsText}
+                  onChange={(e) => setQualificationsText(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-courts">
+                  Court Admissions (comma separated)
+                </label>
+                <input
+                  id="auth-courts"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  placeholder="e.g. High Court, District Court"
+                  value={courtAdmissionsText}
+                  onChange={(e) => setCourtAdmissionsText(e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -870,7 +1041,7 @@ export default function AuthForm({
 
             <div className="grid gap-2.5 sm:grid-cols-3 pt-1">
               <label className="flex flex-col rounded-xl border border-dashed border-amber-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
-                <span className="font-bold text-[#081a33]">Passport Photo</span>
+                <span className="font-bold text-[#081a33]">Passport Photo *</span>
                 <span className="text-[10px] text-slate-500 truncate mt-0.5">
                   {photoFile ? photoFile.name : "Upload .jpg / .png"}
                 </span>
@@ -883,7 +1054,7 @@ export default function AuthForm({
               </label>
 
               <label className="flex flex-col rounded-xl border border-dashed border-amber-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
-                <span className="font-bold text-[#081a33]">Govt ID Document</span>
+                <span className="font-bold text-[#081a33]">Govt ID Document *</span>
                 <span className="text-[10px] text-slate-500 truncate mt-0.5">
                   {govIdFile ? govIdFile.name : "Upload .pdf / photo"}
                 </span>
@@ -896,7 +1067,7 @@ export default function AuthForm({
               </label>
 
               <label className="flex flex-col rounded-xl border border-dashed border-amber-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
-                <span className="font-bold text-[#081a33]">Bar Certificate / COP</span>
+                <span className="font-bold text-[#081a33]">Enrolment Certificate *</span>
                 <span className="text-[10px] text-slate-500 truncate mt-0.5">
                   {barCertFile ? barCertFile.name : "Upload .pdf / photo"}
                 </span>
@@ -905,6 +1076,32 @@ export default function AuthForm({
                   accept=".pdf,image/*"
                   className="hidden"
                   onChange={(e) => setBarCertFile(e.target.files?.[0])}
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-dashed border-slate-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400">
+                <span className="font-bold text-[#081a33]">Bar Council ID Card</span>
+                <span className="text-[10px] text-slate-500 truncate mt-0.5">
+                  {barIdCardFile ? barIdCardFile.name : "Upload .pdf / photo"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  className="hidden"
+                  onChange={(e) => setBarIdCardFile(e.target.files?.[0])}
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-dashed border-slate-300 bg-white p-2.5 text-[11px] cursor-pointer hover:border-blue-400 sm:col-span-2">
+                <span className="font-bold text-[#081a33]">Certificate of Practice (COP / AIBE — where applicable)</span>
+                <span className="text-[10px] text-slate-500 truncate mt-0.5">
+                  {copFile ? copFile.name : "Upload .pdf / photo"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  className="hidden"
+                  onChange={(e) => setCopFile(e.target.files?.[0])}
                 />
               </label>
             </div>
