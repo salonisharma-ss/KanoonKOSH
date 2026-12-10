@@ -18,6 +18,11 @@ export default defineSchema({
     userId: v.id("users"),
     firmId: v.id("firms"),
     role: v.union(v.literal("firm_admin"), v.literal("lawyer"), v.literal("citizen")),
+    displayName: v.optional(v.string()),
+    email: v.optional(v.string()),
+    specialty: v.optional(v.string()),
+    active: v.optional(v.boolean()),
+    invitedAt: v.optional(v.number()),
   })
     .index("by_user", ["userId"])
     .index("by_firm", ["firmId"])
@@ -32,6 +37,7 @@ export default defineSchema({
     city: v.optional(v.string()),
     state: v.optional(v.string()),
     address: v.optional(v.string()),
+    photoStorageId: v.optional(v.id("_storage")),
     preferredLanguage: v.optional(v.string()),
     legalTopic: v.optional(v.string()),
     emailVerified: v.optional(v.boolean()),
@@ -43,6 +49,15 @@ export default defineSchema({
         caseUpdates: v.boolean(),
       }),
     ),
+    consentSettings: v.optional(
+      v.object({
+        aiProcessing: v.boolean(),
+        lawyerDiscovery: v.boolean(),
+        analytics: v.boolean(),
+        updatedAt: v.number(),
+      }),
+    ),
+    deletionRequestedAt: v.optional(v.number()),
     onboardingComplete: v.boolean(),
     createdAt: v.number(),
   }).index("by_user", ["userId"]),
@@ -65,6 +80,13 @@ export default defineSchema({
     subcategory: v.string(),
     summaryText: v.string(),
     nextHearingDate: v.optional(v.string()),
+    courtName: v.optional(v.string()),
+    caseNumber: v.optional(v.string()),
+    assignedToUserId: v.optional(v.id("users")),
+    assignedToName: v.optional(v.string()),
+    closureReport: v.optional(v.string()),
+    closedAt: v.optional(v.number()),
+    closedBy: v.optional(v.id("users")),
     status: v.union(v.literal("intake"), v.literal("research"), v.literal("drafting"), v.literal("active"), v.literal("closed")),
     createdBy: v.id("users"),
   })
@@ -187,6 +209,20 @@ export default defineSchema({
     casesHandledCount: v.optional(v.number()),
     notableCaseHistory: v.optional(v.array(v.string())),
     availability: v.optional(v.string()),
+    weeklySchedule: v.optional(
+      v.array(
+        v.object({
+          day: v.string(),
+          enabled: v.boolean(),
+          startTime: v.string(),
+          endTime: v.string(),
+          slotMinutes: v.number(),
+        }),
+      ),
+    ),
+    blockedDates: v.optional(v.array(v.string())),
+    govIdExpiry: v.optional(v.string()),
+    barCertExpiry: v.optional(v.string()),
     photoUrl: v.optional(v.string()),
     photoStorageId: v.optional(v.id("_storage")),
     govIdType: v.optional(v.string()),
@@ -232,6 +268,8 @@ export default defineSchema({
     subject: v.optional(v.string()),
     message: v.optional(v.string()),
     lawyerNotes: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
+    respondedAt: v.optional(v.number()),
     createdAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
     status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("completed")),
@@ -279,10 +317,256 @@ export default defineSchema({
     description: v.string(),
     status: v.union(v.literal("open"), v.literal("in_review"), v.literal("counsel_assigned"), v.literal("closed")),
     lawyerUserId: v.optional(v.id("users")),
+    assignedLawyerName: v.optional(v.string()),
+    courtName: v.optional(v.string()),
+    caseNumber: v.optional(v.string()),
     nextHearingDate: v.optional(v.string()),
+    lastActivitySummary: v.optional(v.string()),
+    aiIntelligence: v.optional(
+      v.object({
+        about: v.string(),
+        happenedSoFar: v.string(),
+        availableDocs: v.array(v.string()),
+        importantDates: v.array(v.string()),
+        nextHearing: v.string(),
+        legalProvisions: v.array(v.string()),
+        questionsForAdvocate: v.array(v.string()),
+        generatedAt: v.number(),
+      }),
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_citizen", ["citizenUserId"]),
+
+  citizenCaseEvents: defineTable({
+    caseId: v.id("citizenCases"),
+    citizenUserId: v.id("users"),
+    actorRole: v.union(v.literal("citizen"), v.literal("advocate"), v.literal("system")),
+    actorName: v.string(),
+    eventType: v.string(),
+    title: v.string(),
+    detail: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_case", ["caseId"])
+    .index("by_citizen", ["citizenUserId"]),
+
+  citizenCaseHearings: defineTable({
+    caseId: v.id("citizenCases"),
+    citizenUserId: v.id("users"),
+    hearingDate: v.string(),
+    courtName: v.string(),
+    caseNumber: v.optional(v.string()),
+    stage: v.optional(v.string()),
+    purpose: v.string(),
+    notes: v.optional(v.string()),
+    status: v.union(v.literal("upcoming"), v.literal("completed"), v.literal("adjourned")),
+    reminderEnabled: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_case", ["caseId"])
+    .index("by_citizen", ["citizenUserId"]),
+
+  citizenVaultDocs: defineTable({
+    citizenUserId: v.id("users"),
+    caseId: v.optional(v.id("citizenCases")),
+    folder: v.union(
+      v.literal("notices"),
+      v.literal("agreements"),
+      v.literal("judgments"),
+      v.literal("pleadings"),
+      v.literal("identity"),
+      v.literal("other"),
+    ),
+    title: v.string(),
+    fileName: v.string(),
+    storageId: v.optional(v.id("_storage")),
+    extractedTextStorageId: v.optional(v.id("_storage")),
+    extractedPreview: v.optional(v.string()),
+    importantDates: v.array(v.string()),
+    legalProvisions: v.array(v.string()),
+    versionNumber: v.number(),
+    parentDocId: v.optional(v.id("citizenVaultDocs")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_citizen", ["citizenUserId"])
+    .index("by_case", ["caseId"]),
+
+  supportTickets: defineTable({
+    userId: v.id("users"),
+    userRole: v.union(v.literal("citizen"), v.literal("advocate")),
+    subject: v.string(),
+    category: v.string(),
+    priority: v.union(v.literal("low"), v.literal("normal"), v.literal("high")),
+    description: v.string(),
+    status: v.union(v.literal("open"), v.literal("in_progress"), v.literal("resolved")),
+    adminReply: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
+
+  privacyRequests: defineTable({
+    userId: v.id("users"),
+    requestType: v.union(
+      v.literal("consent_update"),
+      v.literal("data_export"),
+      v.literal("account_deletion"),
+    ),
+    status: v.string(),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_user", ["userId"]),
+
+  matterTasks: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
+    title: v.string(),
+    description: v.optional(v.string()),
+    assignedToUserId: v.optional(v.id("users")),
+    assignedToName: v.optional(v.string()),
+    dueDate: v.optional(v.string()),
+    priority: v.union(v.literal("low"), v.literal("medium"), v.literal("high"), v.literal("urgent")),
+    status: v.union(v.literal("todo"), v.literal("in_progress"), v.literal("completed")),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    completedAt: v.optional(v.number()),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_matter", ["matterId"])
+    .index("by_assignee", ["assignedToUserId"]),
+
+  matterHearings: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.id("matters"),
+    hearingDate: v.string(),
+    courtName: v.string(),
+    caseNumber: v.optional(v.string()),
+    purpose: v.string(),
+    nextAction: v.optional(v.string()),
+    outcome: v.optional(v.string()),
+    status: v.union(v.literal("upcoming"), v.literal("completed"), v.literal("adjourned")),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_matter", ["matterId"]),
+
+  matterNotes: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.id("matters"),
+    authorUserId: v.id("users"),
+    authorName: v.string(),
+    content: v.string(),
+    isPinned: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_matter", ["matterId"]),
+
+  matterMessages: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.id("matters"),
+    senderUserId: v.id("users"),
+    senderRole: v.union(v.literal("advocate"), v.literal("citizen"), v.literal("firm_admin")),
+    senderName: v.string(),
+    body: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_matter", ["matterId"]),
+
+  matterInvoices: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
+    clientId: v.optional(v.id("clients")),
+    invoiceNumber: v.string(),
+    title: v.string(),
+    amountInr: v.number(),
+    taxInr: v.number(),
+    dueDate: v.string(),
+    status: v.union(v.literal("draft"), v.literal("sent"), v.literal("paid"), v.literal("overdue")),
+    paidAt: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_matter", ["matterId"]),
+
+  matterTimeEntries: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.id("matters"),
+    userId: v.id("users"),
+    userName: v.string(),
+    workType: v.union(
+      v.literal("research"),
+      v.literal("drafting"),
+      v.literal("hearing"),
+      v.literal("consultation"),
+      v.literal("filing"),
+    ),
+    minutes: v.number(),
+    hourlyRateInr: v.optional(v.number()),
+    billable: v.boolean(),
+    description: v.string(),
+    entryDate: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_matter", ["matterId"]),
+
+  draftVersions: defineTable({
+    draftId: v.id("drafts"),
+    firmId: v.id("firms"),
+    versionNumber: v.number(),
+    title: v.string(),
+    content: v.string(),
+    status: v.string(),
+    savedBy: v.id("users"),
+    savedByName: v.string(),
+    changeNote: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_draft", ["draftId"])
+    .index("by_firm", ["firmId"]),
+
+  clauseLibrary: defineTable({
+    firmId: v.optional(v.id("firms")),
+    title: v.string(),
+    category: v.string(),
+    body: v.string(),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+  }).index("by_firm", ["firmId"]),
+
+  clientOnboardings: defineTable({
+    firmId: v.id("firms"),
+    clientId: v.id("clients"),
+    matterId: v.optional(v.id("matters")),
+    fullName: v.string(),
+    contact: v.string(),
+    matterType: v.string(),
+    factsSummary: v.string(),
+    checklistCompleted: v.array(v.string()),
+    status: v.union(v.literal("pending"), v.literal("completed")),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_client", ["clientId"]),
+
+  firmDocuments: defineTable({
+    firmId: v.id("firms"),
+    title: v.string(),
+    category: v.string(),
+    fileName: v.optional(v.string()),
+    storageId: v.optional(v.id("_storage")),
+    notes: v.optional(v.string()),
+    uploadedBy: v.id("users"),
+    uploadedByName: v.string(),
+    createdAt: v.number(),
+  }).index("by_firm", ["firmId"]),
 
   documentAnalyses: defineTable({
     userId: v.id("users"),
@@ -300,6 +584,7 @@ export default defineSchema({
     factsAndArguments: v.optional(v.array(v.string())),
     deadlinesAndObligations: v.string(),
     riskLevel: v.string(),
+    advocateAnnotation: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_user", ["userId"]),
 
@@ -308,6 +593,7 @@ export default defineSchema({
     title: v.string(),
     message: v.string(),
     type: v.union(v.literal("booking"), v.literal("case"), v.literal("verification"), v.literal("system")),
+    priority: v.optional(v.union(v.literal("low"), v.literal("normal"), v.literal("high"))),
     link: v.optional(v.string()),
     read: v.boolean(),
     createdAt: v.number(),

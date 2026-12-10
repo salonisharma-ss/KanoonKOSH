@@ -96,7 +96,11 @@ export const ask = action({
       vector: qvec,
       limit: 5,
     });
-    const passages = await ctx.runQuery(internal.lawyerAssistant.checkAdvocateAndChunks, {
+    const passages: Array<{
+      caseName: string;
+      text: string;
+      sourceUrl?: string;
+    }> = await ctx.runQuery(internal.lawyerAssistant.checkAdvocateAndChunks, {
       ids: hits.map((h) => h._id as Id<"corpusChunks">),
     });
 

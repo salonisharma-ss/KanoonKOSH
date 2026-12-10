@@ -181,10 +181,18 @@ export default function Nav() {
 
             <Link
               href="/profile"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 transition"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 transition overflow-hidden"
               title={t.nav.profileSettings}
             >
-              <User size={16} />
+              {me?.photoUrl ? (
+                <img
+                  src={me.photoUrl}
+                  alt={me?.name || "Profile"}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <User size={16} />
+              )}
             </Link>
 
             <button
@@ -267,9 +275,16 @@ export default function Nav() {
                   <Link
                     href="/profile"
                     onClick={() => setMobileOpen(false)}
-                    className="btn-outline-dark w-full justify-center text-xs py-2"
+                    className="btn-outline-dark w-full justify-center text-xs py-2 flex items-center gap-2"
                   >
-                    {t.nav.profileSettings}
+                    {me?.photoUrl && (
+                      <img
+                        src={me.photoUrl}
+                        alt={me?.name || "Profile"}
+                        className="h-5 w-5 rounded-full object-cover"
+                      />
+                    )}
+                    <span>{t.nav.profileSettings}</span>
                   </Link>
                   <button
                     type="button"

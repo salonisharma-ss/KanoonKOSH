@@ -332,6 +332,11 @@ export const me = query({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
 
+    const avatarStorageId = profile.photoStorageId ?? lawyerProfile?.photoStorageId;
+    const photoUrl = avatarStorageId
+      ? await ctx.storage.getUrl(avatarStorageId)
+      : lawyerProfile?.photoUrl ?? null;
+
     return {
       userId,
       email: user?.email ?? profile.email ?? null,
@@ -340,10 +345,18 @@ export const me = query({
       city: profile.city ?? null,
       state: profile.state ?? null,
       address: profile.address ?? null,
+      photoUrl: photoUrl ?? undefined,
       preferredLanguage: profile.preferredLanguage ?? "English",
       legalTopic: profile.legalTopic ?? null,
       emailVerified: profile.emailVerified ?? false,
       mobileVerified: profile.mobileVerified ?? false,
+      consentSettings: profile.consentSettings ?? {
+        aiProcessing: true,
+        lawyerDiscovery: true,
+        analytics: true,
+        updatedAt: profile.createdAt,
+      },
+      deletionRequestedAt: profile.deletionRequestedAt ?? undefined,
       notificationPrefs: profile.notificationPrefs ?? {
         emailAlerts: true,
         appointmentAlerts: true,
@@ -359,6 +372,14 @@ export const me = query({
   },
 });
 
+export const generateProfilePhotoUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx);
+    return ctx.storage.generateUploadUrl();
+  },
+});
+
 export const updateProfile = mutation({
   args: {
     displayName: v.string(),
@@ -366,6 +387,7 @@ export const updateProfile = mutation({
     city: v.optional(v.string()),
     state: v.optional(v.string()),
     address: v.optional(v.string()),
+    photoStorageId: v.optional(v.id("_storage")),
     preferredLanguage: v.optional(v.string()),
     legalTopic: v.optional(v.string()),
   },
@@ -383,10 +405,20 @@ export const updateProfile = mutation({
       city: args.city?.trim() || undefined,
       state: args.state?.trim() || undefined,
       address: args.address?.trim() || undefined,
+      ...(args.photoStorageId ? { photoStorageId: args.photoStorageId } : {}),
       preferredLanguage: args.preferredLanguage?.trim() || profile.preferredLanguage,
       legalTopic: args.legalTopic?.trim() || profile.legalTopic,
       onboardingComplete: true,
     });
+    if (args.photoStorageId && profile.accountType === "advocate") {
+      const lp = await ctx.db
+        .query("lawyerProfiles")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      if (lp) {
+        await ctx.db.patch(lp._id, { photoStorageId: args.photoStorageId });
+      }
+    }
     await ctx.db.patch(userId, {
       name: cleanName,
       phone: args.phone?.trim() || undefined,

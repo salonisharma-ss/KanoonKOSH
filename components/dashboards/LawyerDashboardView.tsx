@@ -40,6 +40,9 @@ import {
   Upload,
   Save,
   FilePlus2,
+  History,
+  BookOpen,
+  Building2,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
@@ -47,6 +50,7 @@ import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/upload
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
+import PracticeOperationsPanel from "@/components/dashboards/practice/PracticeOperationsPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
@@ -174,6 +178,15 @@ export default function LawyerDashboardView() {
           </div>
 
           <div className="relative flex flex-wrap items-center gap-2.5">
+            {me.role === "firm_admin" && (
+              <Link
+                href="/firm-admin"
+                className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/30"
+              >
+                <Building2 size={14} />
+                <span>Law Firm Admin</span>
+              </Link>
+            )}
             <Link
               href="/dashboard/leads"
               className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20"
@@ -286,16 +299,7 @@ export default function LawyerDashboardView() {
             <ClientRequestsPanel bookings={bookings ?? []} />
           )}
 
-          {activeTab === "practice" && (
-            <div className="grid gap-6 xl:grid-cols-12">
-              <div className="xl:col-span-5">
-                <ClientsPanel firmId={me.firmId} />
-              </div>
-              <div className="xl:col-span-7">
-                <MattersPanel firmId={me.firmId} />
-              </div>
-            </div>
-          )}
+          {activeTab === "practice" && <PracticeOperationsPanel firmId={me.firmId} />}
 
           {activeTab === "drafting" && <LawyerDraftingPanel firmId={me.firmId} />}
 
@@ -338,6 +342,7 @@ function LawyerOverview({
   isVerified: boolean;
   onNavigate: (tab: LawyerTab) => void;
 }) {
+  const practiceStats = useQuery(api.practice.getPracticeOverview, { firmId: firmId as any });
   const clients = useQuery(api.crm.listClients, { firmId: firmId as any });
   const matters = useQuery(api.crm.listMatters, { firmId: firmId as any });
   const scheduledMatters = (matters ?? [])
@@ -349,34 +354,40 @@ function LawyerOverview({
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Clients</p>
-          <p className="mt-2 text-3xl font-black text-[#081a33]">{clients?.length ?? 0}</p>
-          <button type="button" onClick={() => onNavigate("practice")} className="mt-2 text-xs font-bold text-blue-600 hover:underline">
-            Open Client CRM →
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Collected Revenue</p>
+          <p className="mt-2 text-2xl font-black text-emerald-700">
+            ₹{(practiceStats?.collectedRevenueInr ?? 0).toLocaleString("en-IN")}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            ₹{(practiceStats?.pendingRevenueInr ?? 0).toLocaleString("en-IN")} pending billing
+          </p>
+        </div>
+
+        <div className="kanoon-card">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Matters &amp; Clients</p>
+          <p className="mt-2 text-2xl font-black text-[#3157d5]">
+            {practiceStats?.pendingMatters ?? matters?.length ?? 0}
+          </p>
+          <button type="button" onClick={() => onNavigate("practice")} className="mt-1 text-xs font-bold text-blue-600 hover:underline">
+            {clients?.length ?? 0} clients · Manage CRM →
           </button>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Matters</p>
-          <p className="mt-2 text-3xl font-black text-[#3157d5]">{matters?.length ?? 0}</p>
-          <button type="button" onClick={() => onNavigate("practice")} className="mt-2 text-xs font-bold text-blue-600 hover:underline">
-            Manage Cases →
-          </button>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Workload &amp; Deadlines</p>
+          <p className="mt-2 text-2xl font-black text-amber-600">
+            {practiceStats?.openTasksCount ?? 0} Tasks
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {practiceStats?.urgentTasksCount ?? 0} urgent · {practiceStats?.totalBillableHours ?? 0}h logged
+          </p>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Client Requests</p>
-          <p className="mt-2 text-3xl font-black text-amber-600">{pendingCount}</p>
-          <button type="button" onClick={() => onNavigate("requests")} className="mt-2 text-xs font-bold text-blue-600 hover:underline">
-            {acceptedCount} scheduled · Review →
-          </button>
-        </div>
-
-        <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Case Summaries</p>
-          <p className="mt-2 text-3xl font-black text-emerald-700">{docsCount}</p>
-          <button type="button" onClick={() => onNavigate("summarizer")} className="mt-2 text-xs font-bold text-blue-600 hover:underline">
-            Document Intelligence →
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Appointments &amp; Docs</p>
+          <p className="mt-2 text-2xl font-black text-[#081a33]">{pendingCount} Pending</p>
+          <button type="button" onClick={() => onNavigate("requests")} className="mt-1 text-xs font-bold text-blue-600 hover:underline">
+            {acceptedCount} scheduled · {docsCount} briefs →
           </button>
         </div>
       </div>
@@ -447,13 +458,17 @@ function ClientRequestsPanel({ bookings }: { bookings: any[] }) {
     }
   }
 
+  const respondedCount = bookings.filter((b: any) => b.status !== "requested").length;
+  const responseRate =
+    bookings.length > 0 ? Math.round((respondedCount / bookings.length) * 100) : 100;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-black text-[#081a33]">Client Requests & Appointments</h2>
+          <h2 className="text-lg font-black text-[#081a33]">Client Requests &amp; Appointments</h2>
           <p className="text-xs text-slate-500">
-            Accept, decline, or mark consultations completed. Clients receive instant notifications.
+            Response Rate: <strong>{responseRate}%</strong> ({respondedCount}/{bookings.length} responded) · 48h request expiry tracking enabled.
           </p>
         </div>
         <Link href="/dashboard/leads" className="btn-outline text-xs py-1.5 px-3">
@@ -467,14 +482,30 @@ function ClientRequestsPanel({ bookings }: { bookings: any[] }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {bookings.map((b: any) => (
-            <div key={b._id} className="kanoon-card space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black text-[#081a33]">{b.citizenName}</h3>
-                    <span className="badge text-[10px] uppercase">{b.requestType || "consultation"}</span>
-                  </div>
+          {bookings.map((b: any) => {
+            const ageHours = b.createdAt
+              ? Math.floor((Date.now() - b.createdAt) / 3600000)
+              : 0;
+            const remainingHours = Math.max(0, 48 - ageHours);
+            return (
+              <div key={b._id} className="kanoon-card space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-black text-[#081a33]">{b.citizenName}</h3>
+                      <span className="badge text-[10px] uppercase">{b.requestType || "consultation"}</span>
+                      {b.status === "requested" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            remainingHours === 0
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {remainingHours === 0 ? "SLA Expired" : `Expires in ${remainingHours}h`}
+                        </span>
+                      )}
+                    </div>
                   <p className="text-xs text-slate-500">
                     {b.subject || "Legal Consultation"} · Preferred Slot: <strong>{b.slot}</strong>
                   </p>
@@ -553,8 +584,9 @@ function ClientRequestsPanel({ bookings }: { bookings: any[] }) {
                   )}
                 </div>
               )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -584,6 +616,10 @@ function LawyerAssistantPanel() {
   const [extractingDoc, setExtractingDoc] = useState(false);
   const [docStatus, setDocStatus] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
+  const [savedResearch, setSavedResearch] = useState<
+    { id: number; title: string; mode: string; content: string; citationsCount: number }[]
+  >([]);
+  const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [messages, setMessages] = useState<
     { role: string; content: string; authorities?: any[] }[]
   >([
@@ -688,20 +724,56 @@ function LawyerAssistantPanel() {
         <div>
           <h2 className="text-lg font-black text-[#081a33]">Legal Assistant for Lawyers</h2>
           <p className="text-xs text-slate-500">
-            Grounded research, statutory provisions, case analysis, and legal drafting assistance.
+            Grounded research, statutory provisions, case analysis, saved research history, and document context.
           </p>
         </div>
-        <select
-          className="input w-auto text-xs font-bold"
-          value={mode}
-          onChange={(e) => setMode(e.target.value as any)}
-        >
-          <option value="research">Legal Research Assistance</option>
-          <option value="provisions">Relevant Legal Provisions</option>
-          <option value="drafting">Legal Drafting Assistance</option>
-          <option value="case_prep">Case Work & Argument Organization</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSavedDrawer((v) => !v)}
+            className="btn-outline py-1.5 px-3 text-xs"
+          >
+            Saved Research ({savedResearch.length})
+          </button>
+          <select
+            className="input w-auto text-xs font-bold"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as any)}
+          >
+            <option value="research">Legal Research Assistance</option>
+            <option value="provisions">Relevant Legal Provisions</option>
+            <option value="drafting">Legal Drafting Assistance</option>
+            <option value="case_prep">Case Work & Argument Organization</option>
+          </select>
+        </div>
       </div>
+
+      {showSavedDrawer && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 text-xs">
+          <p className="font-black text-[#081a33]">Saved Research Memos ({savedResearch.length})</p>
+          {savedResearch.length === 0 ? (
+            <p className="text-slate-500">Click &ldquo;Save Memo&rdquo; below any assistant reply to bookmark it here.</p>
+          ) : (
+            savedResearch.map((item) => (
+              <div key={item.id} className="rounded-xl bg-white border border-slate-200 p-2.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#081a33] truncate">{item.title}</p>
+                  <p className="text-[10px] text-slate-500">{item.mode} · {item.citationsCount} authorities</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMessages((prev) => [...prev, { role: "assistant", content: item.content }])
+                  }
+                  className="text-blue-700 font-bold hover:underline shrink-0"
+                >
+                  Open
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
 
       <div className="space-y-3 max-h-[420px] min-h-[260px] overflow-y-auto pr-1">
         {messages.map((m, i) => (
@@ -748,6 +820,25 @@ function LawyerAssistantPanel() {
                       <span>Copy</span>
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSavedResearch((prev) => [
+                      {
+                        id: Date.now(),
+                        title: m.content.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "Research Memo",
+                        mode,
+                        content: m.content,
+                        citationsCount: m.authorities?.length ?? 0,
+                      },
+                      ...prev,
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50"
+                >
+                  <Save size={10} />
+                  <span>Save Memo</span>
                 </button>
                 <button
                   type="button"
@@ -854,6 +945,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
   const generateUploadUrl = useMutation(api.summarizer.generateUploadUrl);
   const analyzeDocument = useAction(api.summarizer.analyzeDocument);
   const deleteAnalysis = useMutation(api.summarizer.deleteAnalysis);
+  const saveAnnotation = useMutation(api.practice.saveSummaryAnnotation);
 
   const [title, setTitle] = useState("");
   const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
@@ -864,6 +956,10 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any | null>(null);
+  const [annotationText, setAnnotationText] = useState("");
+  const [compareA, setCompareA] = useState("");
+  const [compareB, setCompareB] = useState("");
+  const [showCompare, setShowCompare] = useState(false);
 
   async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -1091,16 +1187,99 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
               </ul>
             </div>
           </div>
+
+          {result._id && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2 text-xs">
+              <p className="font-bold text-amber-900">Advocate Annotation / Strategy Note</p>
+              <div className="flex gap-2">
+                <input
+                  className="input text-xs flex-1 bg-white"
+                  placeholder="Add private chamber annotation for this document..."
+                  value={annotationText || result.advocateAnnotation || ""}
+                  onChange={(e) => setAnnotationText(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await saveAnnotation({
+                      analysisId: result._id,
+                      annotation: annotationText || result.advocateAnnotation || "",
+                    });
+                    setResult({ ...result, advocateAnnotation: annotationText });
+                  }}
+                  className="btn-outline text-xs px-3"
+                >
+                  Save Note
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {analyses.length > 0 && (
-        <div className="kanoon-card space-y-2">
-          <h3 className="text-sm font-black text-[#081a33]">Saved Case Document Analyses ({analyses.length})</h3>
+        <div className="kanoon-card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-[#081a33]">Saved Case Document Analyses ({analyses.length})</h3>
+            {analyses.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => setShowCompare((v) => !v)}
+                className="btn-outline py-1 px-2.5 text-xs"
+              >
+                {showCompare ? "Hide Side-by-Side Compare" : "Compare Two Documents"}
+              </button>
+            )}
+          </div>
+
+          {showCompare && analyses.length >= 2 && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-3 space-y-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select className="input text-xs" value={compareA} onChange={(e) => setCompareA(e.target.value)}>
+                  <option value="">-- Select Document A --</option>
+                  {analyses.map((a: any) => (
+                    <option key={a._id} value={a._id}>{a.title}</option>
+                  ))}
+                </select>
+                <select className="input text-xs" value={compareB} onChange={(e) => setCompareB(e.target.value)}>
+                  <option value="">-- Select Document B --</option>
+                  {analyses.map((a: any) => (
+                    <option key={a._id} value={a._id}>{a.title}</option>
+                  ))}
+                </select>
+              </div>
+              {compareA && compareB && (
+                <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                  {[compareA, compareB].map((cid, idx) => {
+                    const item = analyses.find((x: any) => x._id === cid);
+                    if (!item) return null;
+                    return (
+                      <div key={idx} className="rounded-xl bg-white border border-slate-200 p-3 space-y-1.5">
+                        <p className="font-black text-[#081a33]">{item.title}</p>
+                        <p className="badge-gold text-[10px]">{item.riskLevel}</p>
+                        <p className="text-slate-600">{item.summary}</p>
+                        <p className="text-[11px] font-bold text-blue-700">
+                          Deadlines: {item.deadlinesAndObligations}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="divide-y divide-slate-100">
             {analyses.map((a: any) => (
               <div key={a._id} className="flex items-center justify-between py-2.5 text-xs">
-                <button type="button" onClick={() => setResult(a)} className="text-left font-bold text-slate-800 hover:text-blue-600">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResult(a);
+                    setAnnotationText(a.advocateAnnotation || "");
+                  }}
+                  className="text-left font-bold text-slate-800 hover:text-blue-600"
+                >
                   {a.title} <span className="text-[10px] font-normal text-slate-400">({new Date(a.createdAt).toLocaleDateString("en-IN")})</span>
                 </button>
                 <button type="button" onClick={() => void deleteAnalysis({ analysisId: a._id })} className="text-slate-400 hover:text-red-600">
@@ -1122,11 +1301,26 @@ function AvailabilityAndHistoryPanel({
   lawyerProfile: any;
   bookings: any[];
 }) {
-  const upsert = useMutation(api.marketplace.upsertLawyerProfile);
+  const saveAvail = useMutation(api.practice.saveAvailabilitySettings);
+  const defaultWeek = [
+    { day: "Mon", enabled: true, startTime: "10:00", endTime: "18:30", slotMinutes: 30 },
+    { day: "Tue", enabled: true, startTime: "10:00", endTime: "18:30", slotMinutes: 30 },
+    { day: "Wed", enabled: true, startTime: "10:00", endTime: "18:30", slotMinutes: 30 },
+    { day: "Thu", enabled: true, startTime: "10:00", endTime: "18:30", slotMinutes: 30 },
+    { day: "Fri", enabled: true, startTime: "10:00", endTime: "18:30", slotMinutes: 30 },
+    { day: "Sat", enabled: true, startTime: "10:30", endTime: "15:00", slotMinutes: 30 },
+    { day: "Sun", enabled: false, startTime: "10:00", endTime: "14:00", slotMinutes: 30 },
+  ];
   const [availability, setAvailability] = useState(
-    lawyerProfile?.availability || "Mon–Sat, 10:00 AM – 6:00 PM",
+    lawyerProfile?.availability || "Mon–Sat, 10:00 AM – 6:30 PM",
   );
-  const [feeRange, setFeeRange] = useState(lawyerProfile?.feeRange || "");
+  const [weeklySchedule, setWeeklySchedule] = useState<any[]>(
+    lawyerProfile?.weeklySchedule?.length ? lawyerProfile.weeklySchedule : defaultWeek,
+  );
+  const [blockedDates, setBlockedDates] = useState<string[]>(
+    lawyerProfile?.blockedDates || [],
+  );
+  const [newBlockedDate, setNewBlockedDate] = useState("");
   const [saved, setSaved] = useState(false);
 
   const history = bookings.filter(
@@ -1136,47 +1330,172 @@ function AvailabilityAndHistoryPanel({
   async function saveAvailability(e: React.FormEvent) {
     e.preventDefault();
     if (!lawyerProfile) return;
-    await upsert({
-      displayName: lawyerProfile.displayName,
-      practiceAreas: lawyerProfile.practiceAreas,
-      languages: lawyerProfile.languages,
-      listed: lawyerProfile.listed,
-      city: lawyerProfile.city,
+    await saveAvail({
       availability,
-      feeRange,
+      weeklySchedule,
+      blockedDates,
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   }
 
+  function exportIcsCalendar() {
+    const accepted = bookings.filter((b: any) => b.status === "accepted");
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//NyayaSetu//Chambers Schedule//EN",
+      ...accepted.flatMap((b: any, i: number) => [
+        "BEGIN:VEVENT",
+        `UID:nyayasetu-${b._id || i}@nyayasetu.in`,
+        `SUMMARY:Consultation — ${b.citizenName}`,
+        `DESCRIPTION:${(b.subject || "Legal Consultation").replace(/\n/g, " ")} (${b.slot})`,
+        "END:VEVENT",
+      ]),
+      "END:VCALENDAR",
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "nyayasetu-chamber-calendar.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
-      <form onSubmit={saveAvailability} className="kanoon-card space-y-4">
-        <h2 className="text-lg font-black text-[#081a33]">Availability Management</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={saveAvailability} className="kanoon-card space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <label className="label">Chamber Consultation Hours / Days</label>
-            <input
-              className="input text-xs sm:text-sm"
-              value={availability}
-              onChange={(e) => setAvailability(e.target.value)}
-            />
+            <h2 className="text-lg font-black text-[#081a33]">
+              Weekly Availability, Slots &amp; Calendar Sync
+            </h2>
+            <p className="text-xs text-slate-500">
+              Configure daily consultation windows, slot duration, blocked court-leave dates, and export `.ics` calendar.
+            </p>
           </div>
-          <div>
-            <label className="label">Consultation Fee Range</label>
-            <input
-              className="input text-xs sm:text-sm"
-              value={feeRange}
-              onChange={(e) => setFeeRange(e.target.value)}
-              placeholder="e.g. ₹2,000 – ₹5,000"
-            />
+          <button
+            type="button"
+            onClick={exportIcsCalendar}
+            className="btn-outline text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
+          >
+            <Download size={13} /> Export .ICS Calendar
+          </button>
+        </div>
+
+        <div>
+          <label className="label">Public Chamber Summary Label</label>
+          <input
+            className="input text-xs sm:text-sm"
+            value={availability}
+            onChange={(e) => setAvailability(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <p className="label">Weekly Slot Matrix</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {weeklySchedule.map((row, idx) => (
+              <div
+                key={row.day}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs"
+              >
+                <label className="flex items-center gap-2 font-bold text-[#081a33] w-14">
+                  <input
+                    type="checkbox"
+                    checked={row.enabled}
+                    onChange={(e) =>
+                      setWeeklySchedule((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, enabled: e.target.checked } : item,
+                        ),
+                      )
+                    }
+                  />
+                  {row.day}
+                </label>
+                <input
+                  type="time"
+                  disabled={!row.enabled}
+                  className="input py-1 px-2 text-[11px] w-24"
+                  value={row.startTime}
+                  onChange={(e) =>
+                    setWeeklySchedule((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, startTime: e.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <span className="text-slate-400">to</span>
+                <input
+                  type="time"
+                  disabled={!row.enabled}
+                  className="input py-1 px-2 text-[11px] w-24"
+                  value={row.endTime}
+                  onChange={(e) =>
+                    setWeeklySchedule((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, endTime: e.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+              </div>
+            ))}
           </div>
         </div>
+
+        <div className="space-y-2">
+          <p className="label">Blocked Dates (Holidays / Outstation Court)</p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="date"
+              className="input text-xs w-auto"
+              value={newBlockedDate}
+              onChange={(e) => setNewBlockedDate(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (newBlockedDate && !blockedDates.includes(newBlockedDate)) {
+                  setBlockedDates([...blockedDates, newBlockedDate]);
+                  setNewBlockedDate("");
+                }
+              }}
+              className="btn-outline text-xs"
+            >
+              Block Date
+            </button>
+          </div>
+          {blockedDates.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {blockedDates.map((d) => (
+                <span
+                  key={d}
+                  className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-700"
+                >
+                  {d}
+                  <button
+                    type="button"
+                    onClick={() => setBlockedDates(blockedDates.filter((x) => x !== d))}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         {saved && (
-          <p className="text-xs font-semibold text-emerald-700">Availability updated!</p>
+          <p className="text-xs font-semibold text-emerald-700">
+            Weekly schedule &amp; blocked dates saved!
+          </p>
         )}
         <button type="submit" className="btn-primary text-xs">
-          Save Availability
+          Save Availability &amp; Slots
         </button>
       </form>
 
@@ -1204,13 +1523,20 @@ function AvailabilityAndHistoryPanel({
 
 function LawyerDraftingPanel({ firmId }: { firmId: string }) {
   const { lang } = useLanguage();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const drafts = useQuery(api.drafting.listMyDrafts);
   const matters = useQuery(api.crm.listMatters, { firmId: firmId as any });
   const createOrGenerate = useAction(api.drafting.createOrGenerateChamberDraft);
   const updateDraft = useMutation(api.drafting.updateChamberDraft);
   const deleteDraft = useMutation(api.drafting.deleteChamberDraft);
+  const versions = useQuery(
+    api.practice.listDraftVersions,
+    selectedId ? { draftId: selectedId as any } : "skip",
+  );
+  const clauses = useQuery(api.practice.listClauses, { firmId: firmId as any });
+  const saveVersion = useMutation(api.practice.saveDraftVersion);
+  const restoreVersion = useMutation(api.practice.restoreDraftVersion);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [docType, setDocType] = useState("Legal Notice (Sec 138 NI Act / Civil)");
   const [matterId, setMatterId] = useState("");
@@ -1221,6 +1547,7 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showClauses, setShowClauses] = useState(false);
   const [msg, setMsg] = useState("");
 
   const activeDraft = drafts?.find((d: any) => d._id === selectedId) ?? null;
@@ -1503,6 +1830,23 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
                   <button
                     type="button"
                     onClick={async () => {
+                      await saveVersion({ draftId: selectedId as any });
+                      setMsg("Version snapshot saved.");
+                    }}
+                    className="btn-outline text-xs px-3 py-2 inline-flex items-center gap-1"
+                  >
+                    <History size={13} /> Snapshot Version
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowClauses((v) => !v)}
+                    className="btn-outline text-xs px-3 py-2 inline-flex items-center gap-1"
+                  >
+                    <BookOpen size={13} /> Clause Library
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
                       await navigator.clipboard.writeText(editorContent);
                       setCopied(true);
                       setTimeout(() => setCopied(false), 1800);
@@ -1555,6 +1899,51 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
                   </button>
                 </div>
               </div>
+
+              {showClauses && (
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-3 space-y-2 text-xs">
+                  <p className="font-black text-[#081a33]">Indian Legal Clause Library (Click to Insert)</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(clauses ?? []).map((cl: any) => (
+                      <button
+                        key={cl._id}
+                        type="button"
+                        onClick={() =>
+                          setEditorContent((prev) => `${prev.trimEnd()}\n\n${cl.body}`)
+                        }
+                        className="text-left rounded-xl border border-slate-200 bg-white p-2.5 hover:border-blue-400"
+                      >
+                        <p className="font-bold text-[#081a33]">{cl.title}</p>
+                        <p className="text-[10px] text-blue-700">{cl.category}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {versions && versions.length > 0 && (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-1.5 text-xs">
+                  <p className="font-black text-[#081a33]">Draft Version History ({versions.length})</p>
+                  {versions.map((ver: any) => (
+                    <div key={ver._id} className="flex items-center justify-between">
+                      <span>
+                        <strong>v{ver.versionNumber}</strong> · {ver.changeNote} ({new Date(ver.createdAt).toLocaleString("en-IN")})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const restored = await restoreVersion({ versionId: ver._id });
+                          setEditorTitle(restored.title);
+                          setEditorContent(restored.content);
+                        }}
+                        className="text-blue-700 font-bold hover:underline"
+                      >
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1668,6 +2057,41 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
 
   return (
     <form onSubmit={(e) => void saveProfile(e, false)} className="kanoon-card space-y-5">
+      {(() => {
+        const checks = [
+          Boolean(displayName.trim()),
+          Boolean(bciEnrolmentNo.trim()),
+          Boolean(stateBarCouncil.trim()),
+          Boolean(city.trim()),
+          Boolean(phone.trim()),
+          Boolean(bio.trim()),
+          Boolean(qualifications.trim()),
+          Boolean(photoStorageId || myProfile?.photoUrl),
+          Boolean(govIdStorageId || myProfile?.govIdUploaded),
+          Boolean(barCertificateStorageId || myProfile?.barCertificateUploaded),
+        ];
+        const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
+        return (
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-black text-[#081a33]">
+                Profile Completeness: {pct}%
+              </span>
+              <span className="font-bold uppercase text-blue-700">
+                Verification: {lp?.verificationStatus || (lp?.verified ? "approved" : "pending")}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-blue-100 overflow-hidden">
+              <div className="h-full bg-blue-600 transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            {(!govIdStorageId && !myProfile?.govIdUploaded) || (!barCertificateStorageId && !myProfile?.barCertificateUploaded) ? (
+              <p className="text-[11px] font-semibold text-amber-800">
+                Alert: Upload both Govt ID and Bar Council Certificate below to unlock fast Admin verification.
+              </p>
+            ) : null}
+          </div>
+        );
+      })()}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h2 className="text-lg font-black text-[#081a33]">
@@ -1882,25 +2306,42 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
 function LawyerNotificationsPanel({ notifications }: { notifications: any[] }) {
   const markRead = useMutation(api.notifications.markRead);
   const markAllRead = useMutation(api.notifications.markAllRead);
+  const [cat, setCat] = useState<"all" | "booking" | "case" | "verification" | "system">("all");
+
+  const filtered = notifications.filter((n: any) => (cat === "all" ? true : n.type === cat));
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-black text-[#081a33]">Chambers Notifications</h2>
-        {notifications.some((n) => !n.read) && (
-          <button type="button" onClick={() => void markAllRead({})} className="btn-outline text-xs py-1.5 px-3">
-            Mark All Read
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(["all", "booking", "case", "verification", "system"] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCat(c)}
+              className={`rounded-xl px-2.5 py-1 text-xs font-bold capitalize ${
+                cat === c ? "bg-[#081a33] text-white" : "border border-slate-200 bg-white text-slate-600"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+          {notifications.some((n) => !n.read) && (
+            <button type="button" onClick={() => void markAllRead({})} className="btn-outline text-xs py-1 px-3">
+              Mark All Read
+            </button>
+          )}
+        </div>
       </div>
 
-      {notifications.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="kanoon-card text-center py-12 text-xs text-slate-500">
-          No notifications yet.
+          No notifications in this category yet.
         </div>
       ) : (
         <div className="space-y-2.5">
-          {notifications.map((n: any) => (
+          {filtered.map((n: any) => (
             <div
               key={n._id}
               className={`kanoon-card flex items-start justify-between gap-3 ${

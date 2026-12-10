@@ -91,6 +91,7 @@ function ProfileContent() {
   const { signOut } = useAuthActions();
 
   const updateProfile = useMutation(api.accounts.updateProfile);
+  const genPhotoUrl = useMutation(api.accounts.generateProfilePhotoUploadUrl);
   const upsertLawyer = useMutation(api.marketplace.upsertLawyerProfile);
 
   const [activeTab, setActiveTab] = useState<"profile" | "security">("profile");
@@ -99,6 +100,9 @@ function ProfileContent() {
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
+  const [photoStorageId, setPhotoStorageId] = useState<string | undefined>(undefined);
+  const [photoPreview, setPhotoPreview] = useState<string | undefined>(undefined);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Lawyer Specific State
   const [bciEnrolmentNo, setBciEnrolmentNo] = useState("");
@@ -123,6 +127,7 @@ function ProfileContent() {
       if (account.name && !displayName) setDisplayName(account.name);
       if (account.phone && !phone) setPhone(account.phone);
       if (account.city && !city) setCity(account.city);
+      if (account.photoUrl && !photoPreview) setPhotoPreview(account.photoUrl);
       if (account.lawyerProfile) {
         if (account.lawyerProfile.bciEnrolmentNo && !bciEnrolmentNo) {
           setBciEnrolmentNo(account.lawyerProfile.bciEnrolmentNo);
@@ -168,6 +173,7 @@ function ProfileContent() {
         displayName: displayName.trim(),
         phone: phone.trim() || undefined,
         city: city.trim() || undefined,
+        ...(photoStorageId ? { photoStorageId: photoStorageId as any } : {}),
       });
 
       // 2. If advocate, update lawyer directory profile
@@ -179,6 +185,7 @@ function ProfileContent() {
           languages: selectedLanguages,
           city: city.trim() || undefined,
           feeRange: feeRange.trim() || undefined,
+          ...(photoStorageId ? { photoStorageId: photoStorageId as any } : {}),
           listed,
         });
       }
@@ -208,15 +215,51 @@ function ProfileContent() {
         <div className="h-28 sm:h-36 bg-gradient-to-r from-[#06101e] via-[#0b1728] to-[#1d4ed8]" />
         <div className="px-6 pb-6 sm:px-8">
           <div className="-mt-12 sm:-mt-14 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-3xl border-4 border-white bg-blue-50 text-blue-700 shadow-xl font-bold text-2xl">
-              {displayName
-                ? displayName
+            <div className="flex items-end gap-3">
+              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-3xl border-4 border-white bg-blue-50 text-blue-700 shadow-xl font-bold text-2xl overflow-hidden">
+                {photoPreview || account?.photoUrl ? (
+                  <img
+                    src={photoPreview || account?.photoUrl}
+                    alt={displayName || "Profile"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : displayName ? (
+                  displayName
                     .split(" ")
                     .map((n) => n[0])
                     .join("")
                     .substring(0, 2)
                     .toUpperCase()
-                : "NS"}
+                ) : (
+                  "NS"
+                )}
+              </div>
+              <label className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-sm hover:bg-slate-50 mb-1">
+                {uploadingPhoto ? "Uploading…" : "Change Photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setUploadingPhoto(true);
+                    try {
+                      const url = await genPhotoUrl({});
+                      const res = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": f.type || "image/jpeg" },
+                        body: f,
+                      });
+                      const { storageId } = await res.json();
+                      setPhotoStorageId(storageId);
+                      setPhotoPreview(URL.createObjectURL(f));
+                    } finally {
+                      setUploadingPhoto(false);
+                    }
+                  }}
+                />
+              </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

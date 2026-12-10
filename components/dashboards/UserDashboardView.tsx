@@ -32,6 +32,9 @@ import {
   Check,
   Loader2,
   Star,
+  FolderOpen,
+  HelpCircle,
+  Upload,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
@@ -39,6 +42,12 @@ import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/upload
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
+import CitizenCaseWorkspaceModal from "@/components/dashboards/citizen/CitizenCaseWorkspaceModal";
+import {
+  CitizenVaultPanel,
+  HearingCalendarPanel,
+  SupportAndPrivacyPanel,
+} from "@/components/dashboards/citizen/CitizenVaultAndCalendarPanels";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
@@ -49,10 +58,13 @@ type UserTab =
   | "summarizer"
   | "lawyers"
   | "cases"
+  | "hearings"
+  | "vault"
   | "saved"
   | "appointments"
   | "documents"
   | "notifications"
+  | "support"
   | "settings";
 
 const TABS: { id: UserTab; label: string; icon: any }[] = [
@@ -83,14 +95,17 @@ export default function UserDashboardView() {
 
   const userTabs: { id: UserTab; label: string; icon: any }[] = [
     { id: "overview", label: t.dashboards.userTabs.overview, icon: LayoutDashboard },
+    { id: "cases", label: t.dashboards.userTabs.cases, icon: Briefcase },
+    { id: "hearings", label: "Hearing Calendar", icon: Calendar },
+    { id: "vault", label: "Document Vault", icon: FolderOpen },
     { id: "assistant", label: t.dashboards.userTabs.assistant, icon: MessageSquare },
     { id: "summarizer", label: t.dashboards.userTabs.summarizer, icon: FileSearch },
     { id: "lawyers", label: t.dashboards.userTabs.lawyers, icon: Search },
-    { id: "cases", label: t.dashboards.userTabs.cases, icon: Briefcase },
     { id: "saved", label: t.dashboards.userTabs.saved, icon: Bookmark },
-    { id: "appointments", label: t.dashboards.userTabs.appointments, icon: Calendar },
+    { id: "appointments", label: "Consultation History", icon: Clock },
     { id: "documents", label: t.dashboards.userTabs.documents, icon: FileText },
     { id: "notifications", label: t.dashboards.userTabs.notifications, icon: Bell },
+    { id: "support", label: "Support & Privacy", icon: HelpCircle },
     { id: "settings", label: t.dashboards.userTabs.settings, icon: Settings },
   ];
 
@@ -100,30 +115,40 @@ export default function UserDashboardView() {
       <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-8">
         <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
         <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-amber-300">
-                <UserCheck size={15} />
-              </span>
-              <p className="section-label text-amber-300">{t.dashboards.clientPortalLabel}</p>
-            </div>
-            <h1 className="mt-2 text-2xl sm:text-3xl font-black">
-              {t.dashboards.clientWelcomePrefix}, {me?.name || "NyayaSetu Client"}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-              <span>{me?.email}</span>
-              {me?.city && (
-                <>
-                  <span className="text-slate-500">•</span>
-                  <span className="flex items-center gap-1">
-                    <MapPin size={12} className="text-amber-300" /> {me.city}
-                  </span>
-                </>
+          <div className="flex items-start gap-4">
+            <div className="h-14 w-14 rounded-2xl border border-white/20 bg-white/10 flex items-center justify-center overflow-hidden shrink-0 font-black text-base text-amber-300">
+              {me?.photoUrl ? (
+                <img
+                  src={me.photoUrl}
+                  alt={me?.name || "Client"}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <UserCheck size={22} />
               )}
-              <span className="text-slate-500">•</span>
-              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/20">
-                {t.dashboards.clientActiveBadge}
-              </span>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="section-label text-amber-300">{t.dashboards.clientPortalLabel}</p>
+              </div>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-black">
+                {t.dashboards.clientWelcomePrefix}, {me?.name || "NyayaSetu Client"}
+              </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                <span>{me?.email}</span>
+                {me?.city && (
+                  <>
+                    <span className="text-slate-500">•</span>
+                    <span className="flex items-center gap-1">
+                      <MapPin size={12} className="text-amber-300" /> {me.city}
+                    </span>
+                  </>
+                )}
+                <span className="text-slate-500">•</span>
+                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/20">
+                  {t.dashboards.clientActiveBadge}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -216,6 +241,10 @@ export default function UserDashboardView() {
 
           {activeTab === "cases" && <MyCasesPanel cases={myCases ?? []} />}
 
+          {activeTab === "hearings" && <HearingCalendarPanel cases={myCases ?? []} />}
+
+          {activeTab === "vault" && <CitizenVaultPanel cases={myCases ?? []} />}
+
           {activeTab === "saved" && (
             <SavedLawyersPanel savedLawyers={savedLawyers ?? []} onExplore={() => setActiveTab("lawyers")} />
           )}
@@ -232,6 +261,8 @@ export default function UserDashboardView() {
           {activeTab === "notifications" && (
             <NotificationsPanel notifications={notifications ?? []} />
           )}
+
+          {activeTab === "support" && <SupportAndPrivacyPanel me={me} />}
 
           {activeTab === "settings" && <ClientSettingsPanel me={me} />}
         </div>
@@ -329,6 +360,15 @@ function OverviewPanel({
             </button>
             <button type="button" onClick={() => onNavigate("summarizer")} className="btn-outline text-xs">
               Summarize Notice / PDF
+            </button>
+            <button type="button" onClick={() => onNavigate("cases")} className="btn-outline text-xs">
+              Case Intelligence
+            </button>
+            <button type="button" onClick={() => onNavigate("vault")} className="btn-outline text-xs">
+              Document Vault
+            </button>
+            <button type="button" onClick={() => onNavigate("hearings")} className="btn-outline text-xs">
+              Hearing Calendar
             </button>
             <button type="button" onClick={() => onNavigate("lawyers")} className="btn-outline text-xs">
               Find Nearby Lawyers {me?.city ? `in ${me.city}` : ""}
@@ -1181,7 +1221,11 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
   const [category, setCategory] = useState("Property & Tenancy");
   const [description, setDescription] = useState("");
   const [nextHearingDate, setNextHearingDate] = useState("");
+  const [courtName, setCourtName] = useState("");
+  const [caseNumber, setCaseNumber] = useState("");
+  const [assignedLawyerName, setAssignedLawyerName] = useState("");
   const [caseFilter, setCaseFilter] = useState<"all" | "ongoing" | "completed">("all");
+  const [openCaseId, setOpenCaseId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const filteredCases = cases.filter((c: any) => {
@@ -1200,10 +1244,16 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
         category,
         description,
         nextHearingDate: nextHearingDate || undefined,
+        courtName: courtName || undefined,
+        caseNumber: caseNumber || undefined,
+        assignedLawyerName: assignedLawyerName || undefined,
       });
       setTitle("");
       setDescription("");
       setNextHearingDate("");
+      setCourtName("");
+      setCaseNumber("");
+      setAssignedLawyerName("");
     } finally {
       setBusy(false);
     }
@@ -1240,6 +1290,24 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
             title="Next Hearing / Notice Deadline Date"
             value={nextHearingDate}
             onChange={(e) => setNextHearingDate(e.target.value)}
+          />
+          <input
+            className="input text-xs"
+            placeholder="Court / Forum (Optional)"
+            value={courtName}
+            onChange={(e) => setCourtName(e.target.value)}
+          />
+          <input
+            className="input text-xs"
+            placeholder="Case / CNR Number (Optional)"
+            value={caseNumber}
+            onChange={(e) => setCaseNumber(e.target.value)}
+          />
+          <input
+            className="input text-xs"
+            placeholder="Assigned Advocate Name (Optional)"
+            value={assignedLawyerName}
+            onChange={(e) => setAssignedLawyerName(e.target.value)}
           />
         </div>
         <textarea
@@ -1298,15 +1366,30 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
                       Hearing: {c.nextHearingDate}
                     </span>
                   )}
+                  {c.assignedLawyerName && (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                      Adv. {c.assignedLawyerName}
+                    </span>
+                  )}
                 </div>
                 <h3 className="mt-2 text-sm font-black text-[#081a33]">{c.title}</h3>
                 <p className="mt-1 text-xs text-slate-600">{c.description}</p>
                 <p className="mt-1 text-[10px] text-slate-400">
+                  {c.courtName ? `${c.courtName} · ` : ""}
+                  {c.caseNumber ? `Case No. ${c.caseNumber} · ` : ""}
                   Registered: {new Date(c.createdAt).toLocaleDateString("en-IN")}
-                  {c.updatedAt ? ` · Last updated: ${new Date(c.updatedAt).toLocaleDateString("en-IN")}` : ""}
+                  {c.lastActivitySummary ? ` · ${c.lastActivitySummary}` : ""}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setOpenCaseId(c._id)}
+                  className="btn-primary py-1.5 px-3 text-xs inline-flex items-center gap-1"
+                >
+                  <Sparkles size={13} />
+                  <span>Case Intelligence &amp; Timeline</span>
+                </button>
                 <input
                   type="date"
                   className="input py-1.5 text-xs w-36"
@@ -1341,6 +1424,13 @@ function MyCasesPanel({ cases }: { cases: any[] }) {
           ))
         )}
       </div>
+
+      {openCaseId && (
+        <CitizenCaseWorkspaceModal
+          caseId={openCaseId}
+          onClose={() => setOpenCaseId(null)}
+        />
+      )}
     </div>
   );
 }
@@ -1413,6 +1503,16 @@ function AppointmentsPanel({ bookings }: { bookings: any[] }) {
   const [comment, setComment] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewDoneMsg, setReviewDoneMsg] = useState<string | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<
+    "all" | "upcoming" | "completed" | "cancelled"
+  >("all");
+
+  const filteredBookings = bookings.filter((b: any) => {
+    if (historyFilter === "upcoming") return b.status === "requested" || b.status === "accepted";
+    if (historyFilter === "completed") return b.status === "completed";
+    if (historyFilter === "cancelled") return b.status === "declined";
+    return true;
+  });
 
   async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1435,9 +1535,43 @@ function AppointmentsPanel({ bookings }: { bookings: any[] }) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-black text-[#081a33]">
-        Appointment Requests &amp; Consultation History
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-black text-[#081a33]">
+          Appointment Requests &amp; Consultation History
+        </h2>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: "all", label: `All (${bookings.length})` },
+              {
+                id: "upcoming",
+                label: `Upcoming (${bookings.filter((b: any) => b.status === "requested" || b.status === "accepted").length})`,
+              },
+              {
+                id: "completed",
+                label: `Completed (${bookings.filter((b: any) => b.status === "completed").length})`,
+              },
+              {
+                id: "cancelled",
+                label: `Cancelled (${bookings.filter((b: any) => b.status === "declined").length})`,
+              },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setHistoryFilter(f.id)}
+              className={`rounded-xl px-3 py-1 text-xs font-bold transition ${
+                historyFilter === f.id
+                  ? "bg-[#081a33] text-white"
+                  : "border border-slate-200 bg-white text-slate-600"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {reviewDoneMsg && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
@@ -1445,13 +1579,13 @@ function AppointmentsPanel({ bookings }: { bookings: any[] }) {
         </div>
       )}
 
-      {bookings.length === 0 ? (
+      {filteredBookings.length === 0 ? (
         <div className="kanoon-card text-center py-12 text-xs text-slate-500">
-          No appointment requests yet.
+          No consultations in this status filter yet.
         </div>
       ) : (
         <div className="space-y-3">
-          {bookings.map((b: any) => (
+          {filteredBookings.map((b: any) => (
             <div key={b._id} className="kanoon-card space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1675,29 +1809,50 @@ function UploadedDocumentsPanel({
 function NotificationsPanel({ notifications }: { notifications: any[] }) {
   const markRead = useMutation(api.notifications.markRead);
   const markAllRead = useMutation(api.notifications.markAllRead);
+  const [category, setCategory] = useState<"all" | "booking" | "case" | "system">("all");
+
+  const filtered = notifications.filter((n: any) =>
+    category === "all" ? true : n.type === category,
+  );
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-black text-[#081a33]">Notifications</h2>
-        {notifications.some((n) => !n.read) && (
-          <button
-            type="button"
-            onClick={() => void markAllRead({})}
-            className="btn-outline text-xs py-1.5 px-3"
-          >
-            Mark All Read
-          </button>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-black text-[#081a33]">Notification Centre</h2>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(["all", "booking", "case", "system"] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`rounded-xl px-2.5 py-1 text-xs font-bold capitalize ${
+                category === cat
+                  ? "bg-[#081a33] text-white"
+                  : "border border-slate-200 bg-white text-slate-600"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+          {notifications.some((n) => !n.read) && (
+            <button
+              type="button"
+              onClick={() => void markAllRead({})}
+              className="btn-outline text-xs py-1 px-3"
+            >
+              Mark All Read
+            </button>
+          )}
+        </div>
       </div>
 
-      {notifications.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="kanoon-card text-center py-12 text-xs text-slate-500">
-          You have no notifications yet.
+          No notifications in this category yet.
         </div>
       ) : (
         <div className="space-y-2.5">
-          {notifications.map((n: any) => (
+          {filtered.map((n: any) => (
             <div
               key={n._id}
               className={`kanoon-card flex items-start justify-between gap-3 ${
@@ -1734,12 +1889,16 @@ function NotificationsPanel({ notifications }: { notifications: any[] }) {
 function ClientSettingsPanel({ me }: { me: any }) {
   const updateProfile = useMutation(api.accounts.updateProfile);
   const updatePrefs = useMutation(api.accounts.updateNotificationPrefs);
+  const genPhotoUrl = useMutation(api.accounts.generateProfilePhotoUploadUrl);
 
   const [displayName, setDisplayName] = useState(me?.name || "");
   const [phone, setPhone] = useState(me?.phone || "");
   const [city, setCity] = useState(me?.city || "");
   const [stateName, setStateName] = useState(me?.state || "");
   const [preferredLanguage, setPreferredLanguage] = useState(me?.preferredLanguage || "English");
+  const [photoStorageId, setPhotoStorageId] = useState<string | undefined>(undefined);
+  const [photoPreview, setPhotoPreview] = useState<string | undefined>(me?.photoUrl);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [emailAlerts, setEmailAlerts] = useState(me?.notificationPrefs?.emailAlerts ?? true);
   const [appointmentAlerts, setAppointmentAlerts] = useState(
     me?.notificationPrefs?.appointmentAlerts ?? true,
@@ -1754,8 +1913,27 @@ function ClientSettingsPanel({ me }: { me: any }) {
       setCity(me.city || "");
       setStateName(me.state || "");
       setPreferredLanguage(me.preferredLanguage || "English");
+      if (me.photoUrl) setPhotoPreview(me.photoUrl);
     }
   }, [me]);
+
+  async function handlePhotoUpload(file: File) {
+    setUploadingPhoto(true);
+    try {
+      const url = await genPhotoUrl({});
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "image/jpeg" },
+        body: file,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const { storageId } = await res.json();
+      setPhotoStorageId(storageId);
+      setPhotoPreview(URL.createObjectURL(file));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function saveAll(e: React.FormEvent) {
     e.preventDefault();
@@ -1765,6 +1943,7 @@ function ClientSettingsPanel({ me }: { me: any }) {
       city,
       state: stateName,
       preferredLanguage,
+      ...(photoStorageId ? { photoStorageId: photoStorageId as any } : {}),
     });
     await updatePrefs({ emailAlerts, appointmentAlerts, caseUpdates });
     setSaved(true);
@@ -1773,7 +1952,36 @@ function ClientSettingsPanel({ me }: { me: any }) {
 
   return (
     <form onSubmit={saveAll} className="kanoon-card space-y-5">
-      <h2 className="text-lg font-black text-[#081a33]">User Profile & Account Settings</h2>
+      <h2 className="text-lg font-black text-[#081a33]">User Profile &amp; Account Settings</h2>
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="h-16 w-16 rounded-2xl bg-[#081a33] text-white flex items-center justify-center overflow-hidden shrink-0 font-black text-lg">
+          {photoPreview ? (
+            <img src={photoPreview} alt={displayName || "Profile"} className="h-full w-full object-cover" />
+          ) : (
+            (displayName || "U").slice(0, 2).toUpperCase()
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-black text-[#081a33]">Your Profile Photo</p>
+          <p className="text-[11px] text-slate-500">
+            Displayed in your Navigation header, Client Dashboard, and Advocate consultation chats.
+          </p>
+          <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            <Upload size={13} />
+            <span>{uploadingPhoto ? "Uploading…" : photoPreview ? "Change Profile Photo" : "Upload Profile Photo"}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handlePhotoUpload(f);
+              }}
+            />
+          </label>
+        </div>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
