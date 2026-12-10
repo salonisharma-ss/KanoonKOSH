@@ -431,11 +431,72 @@ function LawyerOverview({
             <button type="button" onClick={() => onNavigate("assistant")} className="btn-outline text-xs">
               Research AI
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                exportFormattedPdf({
+                  title: "Monthly Chambers Productivity & Activity Report",
+                  badge: new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" }),
+                  sections: [
+                    {
+                      heading: "Matter & Revenue Summary",
+                      body:
+                        `Total Matters: ${practiceStats?.totalMatters ?? 0} | Active/Pending: ${practiceStats?.pendingMatters ?? 0} | Completed/Closed: ${practiceStats?.closedMatters ?? 0}\n` +
+                        `Collected Revenue: INR ${(practiceStats?.collectedRevenueInr ?? 0).toLocaleString("en-IN")} | Pending Billing: INR ${(practiceStats?.pendingRevenueInr ?? 0).toLocaleString("en-IN")}\n` +
+                        `Billable Hours Logged: ${practiceStats?.totalBillableHours ?? 0}h | Pending Tasks: ${practiceStats?.openTasksCount ?? 0} | Completed Tasks: ${practiceStats?.completedTasksCount ?? 0}`,
+                    },
+                    {
+                      heading: "Consultation Statistics",
+                      body: `Pending Requests: ${pendingCount} | Accepted Consultations: ${acceptedCount} | Completed: ${bookings.filter((b: any) => b.status === "completed").length}`,
+                    },
+                    {
+                      heading: "Matter Performance Breakdown",
+                      items: (practiceStats?.matterPerformance ?? []).map(
+                        (mp: any) => `${mp.title} [${mp.status.toUpperCase()}] — ${mp.hoursLogged}h logged · ${mp.tasksDone}/${mp.tasksTotal} tasks done`,
+                      ),
+                    },
+                  ],
+                })
+              }
+              className="btn-outline text-xs inline-flex items-center gap-1"
+            >
+              <Download size={12} /> Monthly Activity Report (.pdf)
+            </button>
           </div>
         </div>
 
-        <div className="kanoon-card space-y-2">
-          <h3 className="text-base font-black text-[#081a33]">Upcoming Chamber Hearings &amp; Slots</h3>
+        <div className="kanoon-card space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-black text-[#081a33]">Upcoming Hearings &amp; Workload Analytics</h3>
+            <span className="text-[11px] font-bold text-slate-400">
+              {practiceStats?.completedTasksCount ?? 0} tasks done
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-center text-[11px]">
+            <div>
+              <p className="font-black text-[#081a33]">{practiceStats?.closedMatters ?? 0}</p>
+              <p className="text-slate-500">Completed Matters</p>
+            </div>
+            <div>
+              <p className="font-black text-blue-700">{acceptedCount}</p>
+              <p className="text-slate-500">Active Consults</p>
+            </div>
+            <div>
+              <p className="font-black text-emerald-700">{practiceStats?.totalBillableHours ?? 0}h</p>
+              <p className="text-slate-500">Logged Time</p>
+            </div>
+          </div>
+
+          {practiceStats?.workloadByType && (
+            <div className="flex flex-wrap gap-1.5 text-[10px]">
+              {Object.entries(practiceStats.workloadByType).map(([kind, mins]) => (
+                <span key={kind} className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-700 capitalize">
+                  {kind}: {Math.round(((mins as number) / 60) * 10) / 10}h
+                </span>
+              ))}
+            </div>
+          )}
+
           {scheduledMatters.length === 0 && upcomingSlots.length === 0 ? (
             <p className="text-xs text-slate-500">
               {isVerified ? "Verified & Listed Publicly." : "Pending Bar Council Review."} No upcoming hearing dates or confirmed slots yet.

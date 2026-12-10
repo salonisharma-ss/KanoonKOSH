@@ -20,12 +20,18 @@ import {
   FileCheck2,
   Download,
   Send,
+  FolderOpen,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
+import ClientProfileDrawer from "@/components/dashboards/practice/ClientProfileDrawer";
+import {
+  FirmDocumentManagementPanel,
+  ProfessionalCalendarPanel,
+} from "@/components/dashboards/practice/FirmCalendarAndDmsPanels";
 
-type PracticeSubTab = "crm" | "tasks" | "hearings" | "billing" | "workspace";
+type PracticeSubTab = "crm" | "tasks" | "hearings" | "documents" | "billing" | "workspace";
 
 export default function PracticeOperationsPanel({ firmId }: { firmId: string }) {
   const [subTab, setSubTab] = useState<PracticeSubTab>("crm");
@@ -37,6 +43,7 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
   const invoices = useQuery(api.practice.listFirmInvoices, { firmId: firmId as any });
   const timeEntries = useQuery(api.practice.listTimeEntries, { firmId: firmId as any });
   const onboardings = useQuery(api.practice.listClientOnboardings, { firmId: firmId as any });
+  const bookings = useQuery(api.marketplace.myBookingsAsLawyer);
   const taxonomy = useQuery(api.intake.taxonomy);
 
   const createClient = useMutation(api.crm.createClient);
@@ -57,7 +64,10 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
   // CRM State
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientCity, setClientCity] = useState("");
   const [addingClient, setAddingClient] = useState(false);
+  const [openClientId, setOpenClientId] = useState<string | null>(null);
   const [showWizard, setShowWizard] = useState(false);
   const [wizClientId, setWizClientId] = useState("");
   const [wizCat, setWizCat] = useState("");
@@ -65,6 +75,10 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
   const [wizTitle, setWizTitle] = useState("");
   const [wizSummary, setWizSummary] = useState("");
   const [wizHearing, setWizHearing] = useState("");
+  const [wizCourt, setWizCourt] = useState("");
+  const [wizCaseNo, setWizCaseNo] = useState("");
+  const [wizOpposingParty, setWizOpposingParty] = useState("");
+  const [wizOpposingCounsel, setWizOpposingCounsel] = useState("");
   const [closingMatter, setClosingMatter] = useState<any | null>(null);
   const [closureNotes, setClosureNotes] = useState("");
 
@@ -81,7 +95,12 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
   const [taskTitle, setTaskTitle] = useState("");
   const [taskMatterId, setTaskMatterId] = useState("");
   const [taskDue, setTaskDue] = useState("");
+  const [taskReminder, setTaskReminder] = useState("");
+  const [taskStage, setTaskStage] = useState<
+    "research" | "drafting" | "filing" | "hearing" | "client_followup"
+  >("research");
   const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high" | "urgent">("medium");
+  const [taskFilter, setTaskFilter] = useState<"all" | "pending" | "completed">("all");
 
   // Hearing + Calendar View
   const [calMode, setCalMode] = useState<"monthly" | "weekly" | "daily">("monthly");
@@ -130,8 +149,9 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
         {(
           [
             { id: "crm", label: `Clients & Matters (${matters?.length ?? 0})`, icon: Briefcase },
-            { id: "tasks", label: `Task Manager (${(tasks ?? []).filter((t: any) => t.status !== "completed").length})`, icon: CheckSquare },
-            { id: "hearings", label: `Hearings & Calendar (${hearings?.length ?? 0})`, icon: Calendar },
+            { id: "tasks", label: `Tasks & Workflow (${(tasks ?? []).filter((t: any) => t.status !== "completed").length})`, icon: CheckSquare },
+            { id: "hearings", label: `Pro Calendar (${hearings?.length ?? 0})`, icon: Calendar },
+            { id: "documents", label: "Legal Docs (DMS)", icon: FolderOpen },
             { id: "billing", label: `Billing & Time (${invoices?.length ?? 0})`, icon: IndianRupee },
             { id: "workspace", label: "Notes & Client Comms", icon: Lock },
           ] as const
@@ -188,9 +208,13 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                       firmId: firmId as any,
                       name: clientName.trim(),
                       phone: clientPhone.trim() || undefined,
+                      email: clientEmail.trim() || undefined,
+                      city: clientCity.trim() || undefined,
                     });
                     setClientName("");
                     setClientPhone("");
+                    setClientEmail("");
+                    setClientCity("");
                     setAddingClient(false);
                   }}
                 >
@@ -201,11 +225,26 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                   />
+                  <div className="grid gap-2 grid-cols-2">
+                    <input
+                      className="input text-xs"
+                      placeholder="Phone"
+                      value={clientPhone}
+                      onChange={(e) => setClientPhone(e.target.value)}
+                    />
+                    <input
+                      className="input text-xs"
+                      placeholder="City"
+                      value={clientCity}
+                      onChange={(e) => setClientCity(e.target.value)}
+                    />
+                  </div>
                   <input
+                    type="email"
                     className="input text-xs"
-                    placeholder="Phone / Email"
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
+                    placeholder="Email (Optional)"
+                    value={clientEmail}
+                    onChange={(e) => setClientEmail(e.target.value)}
                   />
                   <button type="submit" className="btn-primary text-xs w-full">
                     Save Client Record
@@ -219,10 +258,16 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                     key={c._id}
                     className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
                   >
-                    <div>
+                    <button
+                      type="button"
+                      onClick={() => setOpenClientId(c._id)}
+                      className="text-left flex-1 hover:text-blue-700"
+                    >
                       <p className="font-bold text-[#081a33]">{c.name}</p>
-                      {c.phone && <p className="text-[11px] text-slate-500">{c.phone}</p>}
-                    </div>
+                      <p className="text-[11px] text-slate-500">
+                        {[c.city, c.phone, c.email].filter(Boolean).join(" · ") || "Click for 360° profile"}
+                      </p>
+                    </button>
                     {c.phone && (
                       <a href={`tel:${c.phone}`} className="text-blue-600 p-1">
                         <Phone size={13} />
@@ -347,10 +392,18 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                     subcategory: wizSub,
                     summaryText: wizSummary,
                     nextHearingDate: wizHearing || undefined,
+                    courtName: wizCourt || undefined,
+                    caseNumber: wizCaseNo || undefined,
+                    opposingParty: wizOpposingParty || undefined,
+                    opposingCounsel: wizOpposingCounsel || undefined,
                   });
                   setWizTitle("");
                   setWizSummary("");
                   setWizHearing("");
+                  setWizCourt("");
+                  setWizCaseNo("");
+                  setWizOpposingParty("");
+                  setWizOpposingCounsel("");
                   setShowWizard(false);
                 }}
                 className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 space-y-2.5"
@@ -371,6 +424,10 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                     <option value="">-- Sub-category --</option>
                     {catObj?.subcategories.map((s: any) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
+                  <input className="input text-xs" placeholder="Court / Forum (Optional)" value={wizCourt} onChange={(e) => setWizCourt(e.target.value)} />
+                  <input className="input text-xs" placeholder="Case / CNR No. (Optional)" value={wizCaseNo} onChange={(e) => setWizCaseNo(e.target.value)} />
+                  <input className="input text-xs" placeholder="Opposing Party Name" value={wizOpposingParty} onChange={(e) => setWizOpposingParty(e.target.value)} />
+                  <input className="input text-xs" placeholder="Opposing Counsel (Optional)" value={wizOpposingCounsel} onChange={(e) => setWizOpposingCounsel(e.target.value)} />
                 </div>
                 <input className="input text-xs" placeholder="Matter Title" value={wizTitle} onChange={(e) => setWizTitle(e.target.value)} />
                 <textarea rows={2} className="input text-xs" placeholder="Chronological case brief..." value={wizSummary} onChange={(e) => setWizSummary(e.target.value)} />
@@ -395,6 +452,9 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                       </Link>
                       <p className="text-[11px] text-slate-500">
                         Client: <strong>{m.clientName}</strong> · {m.category}
+                        {m.courtName ? ` · ${m.courtName}` : ""}
+                        {m.caseNumber ? ` (${m.caseNumber})` : ""}
+                        {m.opposingParty ? ` · vs. ${m.opposingParty}` : ""}
                         {m.assignedToName ? ` · Assigned: ${m.assignedToName}` : ""}
                         {m.nextHearingDate ? ` · Hearing: ${m.nextHearingDate}` : ""}
                       </p>
@@ -468,15 +528,18 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                 matterId: taskMatterId ? (taskMatterId as any) : undefined,
                 title: taskTitle,
                 dueDate: taskDue || undefined,
+                reminderAt: taskReminder || undefined,
+                workflowStage: taskStage,
                 priority: taskPriority,
               });
               setTaskTitle("");
               setTaskDue("");
+              setTaskReminder("");
             }}
             className="kanoon-card space-y-3"
           >
-            <h3 className="text-base font-black text-[#081a33]">Matter Task Management</h3>
-            <div className="grid gap-3 sm:grid-cols-4">
+            <h3 className="text-base font-black text-[#081a33]">Task &amp; Workflow Management</h3>
+            <div className="grid gap-3 sm:grid-cols-5">
               <input
                 required
                 className="input text-xs sm:col-span-2"
@@ -494,38 +557,97 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
                   <option key={m._id} value={m._id}>{m.title}</option>
                 ))}
               </select>
-              <div className="flex gap-2">
-                <input
-                  type="date"
-                  className="input text-xs flex-1"
-                  value={taskDue}
-                  onChange={(e) => setTaskDue(e.target.value)}
-                />
-                <select
-                  className="input text-xs w-28"
-                  value={taskPriority}
-                  onChange={(e) => setTaskPriority(e.target.value as any)}
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="urgent">Urgent</option>
-                </select>
-              </div>
+              <select
+                className="input text-xs"
+                value={taskStage}
+                onChange={(e) => setTaskStage(e.target.value as any)}
+              >
+                <option value="research">Stage: Research</option>
+                <option value="drafting">Stage: Drafting</option>
+                <option value="filing">Stage: Court Filing</option>
+                <option value="hearing">Stage: Hearing Prep</option>
+                <option value="client_followup">Stage: Client Follow-up</option>
+              </select>
+              <select
+                className="input text-xs"
+                value={taskPriority}
+                onChange={(e) => setTaskPriority(e.target.value as any)}
+              >
+                <option value="low">Low Priority</option>
+                <option value="medium">Medium Priority</option>
+                <option value="high">High Priority</option>
+                <option value="urgent">Urgent</option>
+              </select>
             </div>
-            <button type="submit" className="btn-primary text-xs">
-              <Plus size={13} /> Assign Task
-            </button>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input
+                type="date"
+                className="input text-xs"
+                title="Task Deadline"
+                value={taskDue}
+                onChange={(e) => setTaskDue(e.target.value)}
+              />
+              <input
+                type="date"
+                className="input text-xs"
+                title="Reminder Alert Date"
+                value={taskReminder}
+                onChange={(e) => setTaskReminder(e.target.value)}
+              />
+              <button type="submit" className="btn-primary text-xs">
+                <Plus size={13} /> Assign Task
+              </button>
+            </div>
           </form>
 
+          <div className="flex gap-1.5">
+            {(
+              [
+                { id: "all", label: `All (${(tasks ?? []).length})` },
+                { id: "pending", label: `Pending (${(tasks ?? []).filter((t: any) => t.status !== "completed").length})` },
+                { id: "completed", label: `Completed History (${(tasks ?? []).filter((t: any) => t.status === "completed").length})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setTaskFilter(f.id)}
+                className={`rounded-xl px-3 py-1 text-xs font-bold ${
+                  taskFilter === f.id ? "bg-[#081a33] text-white" : "border border-slate-200 bg-white text-slate-600"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           <div className="space-y-2">
-            {(tasks ?? []).map((t: any) => (
+            {(tasks ?? [])
+              .filter((t: any) =>
+                taskFilter === "pending"
+                  ? t.status !== "completed"
+                  : taskFilter === "completed"
+                    ? t.status === "completed"
+                    : true,
+              )
+              .map((t: any) => (
               <div key={t._id} className="kanoon-card flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="badge text-[10px] uppercase">{t.priority}</span>
+                    {t.workflowStage && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 capitalize">
+                        {t.workflowStage.replace("_", " ")}
+                      </span>
+                    )}
                     <span className="text-[11px] font-bold text-blue-700">{t.matterTitle}</span>
                     {t.dueDate && <span className="text-[11px] text-amber-700 font-semibold">Due: {t.dueDate}</span>}
+                    {t.reminderAt && <span className="text-[10px] text-emerald-700 font-semibold">Reminder: {t.reminderAt}</span>}
+                    {t.completedAt && (
+                      <span className="text-[10px] text-slate-400">
+                        Completed {new Date(t.completedAt).toLocaleDateString("en-IN")}
+                      </span>
+                    )}
                   </div>
                   <p className={`text-xs font-black mt-1 ${t.status === "completed" ? "line-through text-slate-400" : "text-[#081a33]"}`}>
                     {t.title}
@@ -557,108 +679,23 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
         </div>
       )}
 
-      {/* SUBTAB 3: HEARING MANAGEMENT & CALENDAR VIEWS */}
+      {/* SUBTAB 3: PROFESSIONAL CALENDAR */}
       {subTab === "hearings" && (
-        <div className="space-y-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!hearMatterId || !hearDate || !hearCourt.trim() || !hearPurpose.trim()) return;
-              await createHearing({
-                firmId: firmId as any,
-                matterId: hearMatterId as any,
-                hearingDate: hearDate,
-                courtName: hearCourt,
-                caseNumber: hearCaseNo || undefined,
-                purpose: hearPurpose,
-                nextAction: hearNextAction || undefined,
-              });
-              setHearDate("");
-              setHearCourt("");
-              setHearCaseNo("");
-              setHearPurpose("");
-              setHearNextAction("");
-            }}
-            className="kanoon-card space-y-3"
-          >
-            <h3 className="text-base font-black text-[#081a33]">Court Hearing Management</h3>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <select required className="input text-xs" value={hearMatterId} onChange={(e) => setHearMatterId(e.target.value)}>
-                <option value="">-- Select Matter --</option>
-                {matters?.map((m: any) => <option key={m._id} value={m._id}>{m.title}</option>)}
-              </select>
-              <input type="date" required className="input text-xs" value={hearDate} onChange={(e) => setHearDate(e.target.value)} />
-              <input required className="input text-xs" placeholder="Court Name" value={hearCourt} onChange={(e) => setHearCourt(e.target.value)} />
-              <input className="input text-xs" placeholder="Case / CNR Number" value={hearCaseNo} onChange={(e) => setHearCaseNo(e.target.value)} />
-              <input required className="input text-xs" placeholder="Hearing Purpose / Stage" value={hearPurpose} onChange={(e) => setHearPurpose(e.target.value)} />
-              <input className="input text-xs" placeholder="Next Action Required" value={hearNextAction} onChange={(e) => setHearNextAction(e.target.value)} />
-            </div>
-            <button type="submit" className="btn-primary text-xs">Record Court Hearing</button>
-          </form>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Calendar View
-            </h4>
-            <div className="flex gap-1.5">
-              {(["monthly", "weekly", "daily"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setCalMode(mode)}
-                  className={`rounded-xl px-3 py-1 text-xs font-bold capitalize ${
-                    calMode === mode ? "bg-[#081a33] text-white" : "border border-slate-200 bg-white text-slate-600"
-                  }`}
-                >
-                  {mode} View
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            {filteredHearingsByCalendar.length === 0 ? (
-              <div className="kanoon-card text-center py-8 text-xs text-slate-500">
-                No hearings match the {calMode} calendar view.
-              </div>
-            ) : (
-              filteredHearingsByCalendar.map((h: any) => (
-                <div key={h._id} className="kanoon-card flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="badge text-[10px] font-bold">{h.hearingDate}</span>
-                      <span className="badge-gold text-[10px] uppercase">{h.status}</span>
-                      <span className="text-xs font-bold text-blue-700">{h.matterTitle}</span>
-                    </div>
-                    <p className="text-xs font-black text-[#081a33] mt-1">
-                      {h.courtName} {h.caseNumber ? `· ${h.caseNumber}` : ""}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {h.purpose} {h.nextAction ? `— Next: ${h.nextAction}` : ""}
-                    </p>
-                  </div>
-                  <select
-                    className="input py-1 text-xs w-auto"
-                    value={h.status}
-                    onChange={(e) =>
-                      void updateHearingStatus({
-                        hearingId: h._id,
-                        status: e.target.value as any,
-                      })
-                    }
-                  >
-                    <option value="upcoming">Upcoming</option>
-                    <option value="completed">Completed</option>
-                    <option value="adjourned">Adjourned</option>
-                  </select>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        <ProfessionalCalendarPanel
+          firmId={firmId}
+          matters={matters ?? []}
+          hearings={hearings ?? []}
+          tasks={tasks ?? []}
+          bookings={bookings ?? []}
+        />
       )}
 
-      {/* SUBTAB 4: BILLING & TIME TRACKING */}
+      {/* SUBTAB 4: ADVANCED LEGAL DOCUMENT MANAGEMENT (DMS) */}
+      {subTab === "documents" && (
+        <FirmDocumentManagementPanel firmId={firmId} matters={matters ?? []} />
+      )}
+
+      {/* SUBTAB 5: BILLING & TIME TRACKING */}
       {subTab === "billing" && (
         <div className="grid gap-6 xl:grid-cols-2">
           {/* Invoices */}
@@ -831,6 +868,10 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
             </div>
           </div>
         </div>
+      )}
+
+      {openClientId && (
+        <ClientProfileDrawer clientId={openClientId} onClose={() => setOpenClientId(null)} />
       )}
     </div>
   );

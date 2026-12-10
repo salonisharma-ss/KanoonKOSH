@@ -31,13 +31,14 @@ export const getPracticeOverview = query({
   args: { firmId: v.id("firms") },
   handler: async (ctx, { firmId }) => {
     await requireFirmMember(ctx, firmId);
-    const [matters, tasks, hearings, invoices, timeEntries, clients] = await Promise.all([
+    const [matters, tasks, hearings, invoices, timeEntries, clients, calendarEvents] = await Promise.all([
       ctx.db.query("matters").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
       ctx.db.query("matterTasks").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
       ctx.db.query("matterHearings").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
       ctx.db.query("matterInvoices").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
       ctx.db.query("matterTimeEntries").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
       ctx.db.query("clients").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
+      ctx.db.query("matterCalendarEvents").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
     ]);
 
     const collectedRevenueInr = invoices
@@ -48,6 +49,7 @@ export const getPracticeOverview = query({
       .reduce((sum, i) => sum + i.amountInr + i.taxInr, 0);
 
     const openTasks = tasks.filter((t) => t.status !== "completed");
+    const completedTasksCount = tasks.filter((t) => t.status === "completed").length;
     const upcomingHearings = hearings
       .filter((h) => h.status === "upcoming")
       .sort((a, b) => a.hearingDate.localeCompare(b.hearingDate));
@@ -55,17 +57,53 @@ export const getPracticeOverview = query({
       .filter((e) => e.billable)
       .reduce((sum, e) => sum + e.minutes, 0);
 
+    const workloadByType: Record<string, number> = {
+      research: 0,
+      drafting: 0,
+      hearing: 0,
+      consultation: 0,
+      filing: 0,
+    };
+    for (const te of timeEntries) {
+      workloadByType[te.workType] = (workloadByType[te.workType] ?? 0) + te.minutes;
+    }
+
+    const matterPerformance = matters
+      .slice(0, 8)
+      .map((m) => {
+        const mMinutes = timeEntries
+          .filter((e) => e.matterId === m._id)
+          .reduce((s, e) => s + e.minutes, 0);
+        const mTasksDone = tasks.filter(
+          (t) => t.matterId === m._id && t.status === "completed",
+        ).length;
+        const mTasksTotal = tasks.filter((t) => t.matterId === m._id).length;
+        return {
+          _id: m._id,
+          title: m.title,
+          status: m.status,
+          hoursLogged: Math.round((mMinutes / 60) * 10) / 10,
+          tasksDone: mTasksDone,
+          tasksTotal: mTasksTotal,
+        };
+      });
+
     return {
       clientsCount: clients.length,
       totalMatters: matters.length,
+      activeMatters: matters.filter((m) => m.status === "active").length,
       pendingMatters: matters.filter((m) => m.status !== "closed").length,
       closedMatters: matters.filter((m) => m.status === "closed").length,
       openTasksCount: openTasks.length,
+      completedTasksCount,
       urgentTasksCount: openTasks.filter((t) => t.priority === "urgent" || t.priority === "high").length,
       upcomingHearings: upcomingHearings.slice(0, 6),
+      calendarEventsCount: calendarEvents.length,
       collectedRevenueInr,
       pendingRevenueInr,
       totalBillableHours: Math.round((totalBillableMinutes / 60) * 10) / 10,
+      workloadByType,
+      matterPerformance,
     };
   },
 });
@@ -78,6 +116,10 @@ export const updateMatterMeta = mutation({
     courtName: v.optional(v.string()),
     caseNumber: v.optional(v.string()),
     nextHearingDate: v.optional(v.string()),
+    opposingParty: v.optional(v.string()),
+    opposingCounsel: v.optional(v.string()),
+    assignedToName: v.optional(v.string()),
+    importantDates: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const matter = await ctx.db.get(args.matterId);
@@ -89,6 +131,16 @@ export const updateMatterMeta = mutation({
       ...(args.nextHearingDate !== undefined
         ? { nextHearingDate: args.nextHearingDate.trim() || undefined }
         : {}),
+      ...(args.opposingParty !== undefined
+        ? { opposingParty: args.opposingParty.trim() || undefined }
+        : {}),
+      ...(args.opposingCounsel !== undefined
+        ? { opposingCounsel: args.opposingCounsel.trim() || undefined }
+        : {}),
+      ...(args.assignedToName !== undefined
+        ? { assignedToName: args.assignedToName.trim() || undefined }
+        : {}),
+      ...(args.importantDates !== undefined ? { importantDates: args.importantDates } : {}),
     });
     await audit(ctx, "matter.update_meta", `matters/${args.matterId}`, matter.firmId);
     return { ok: true };
@@ -144,6 +196,16 @@ export const createTask = mutation({
     title: v.string(),
     description: v.optional(v.string()),
     dueDate: v.optional(v.string()),
+    reminderAt: v.optional(v.string()),
+    workflowStage: v.optional(
+      v.union(
+        v.literal("research"),
+        v.literal("drafting"),
+        v.literal("filing"),
+        v.literal("hearing"),
+        v.literal("client_followup"),
+      ),
+    ),
     priority: v.union(v.literal("low"), v.literal("medium"), v.literal("high"), v.literal("urgent")),
     assignedToUserId: v.optional(v.id("users")),
     assignedToName: v.optional(v.string()),
@@ -159,6 +221,8 @@ export const createTask = mutation({
       assignedToUserId: args.assignedToUserId ?? userId,
       assignedToName: args.assignedToName?.trim() || user?.name || "Advocate",
       dueDate: args.dueDate?.trim() || undefined,
+      reminderAt: args.reminderAt?.trim() || undefined,
+      workflowStage: args.workflowStage ?? "research",
       priority: args.priority,
       status: "todo",
       createdBy: userId,
@@ -693,6 +757,221 @@ export const saveSummaryAnnotation = mutation({
     const doc = await ctx.db.get(analysisId);
     if (!doc || doc.userId !== userId) throw new Error("Analysis not found.");
     await ctx.db.patch(analysisId, { advocateAnnotation: annotation.trim() });
+    return { ok: true };
+  },
+});
+
+// ── Professional Calendar Events (Meetings, Deadlines, Court Dates) ──────────
+
+export const createCalendarEvent = mutation({
+  args: {
+    firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
+    title: v.string(),
+    eventType: v.union(
+      v.literal("meeting"),
+      v.literal("court_date"),
+      v.literal("deadline"),
+      v.literal("reminder"),
+    ),
+    eventDate: v.string(),
+    startTime: v.optional(v.string()),
+    location: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    reminderEnabled: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requireFirmMember(ctx, args.firmId);
+    const id = await ctx.db.insert("matterCalendarEvents", {
+      firmId: args.firmId,
+      matterId: args.matterId,
+      title: args.title.trim(),
+      eventType: args.eventType,
+      eventDate: args.eventDate.trim(),
+      startTime: args.startTime?.trim() || undefined,
+      location: args.location?.trim() || undefined,
+      notes: args.notes?.trim() || undefined,
+      reminderEnabled: args.reminderEnabled,
+      createdBy: userId,
+      createdAt: Date.now(),
+    });
+    await audit(ctx, "calendar.create", `matterCalendarEvents/${id}`, args.firmId);
+    return id;
+  },
+});
+
+export const listFirmCalendarEvents = query({
+  args: { firmId: v.id("firms") },
+  handler: async (ctx, { firmId }) => {
+    await requireFirmMember(ctx, firmId);
+    const events = await ctx.db
+      .query("matterCalendarEvents")
+      .withIndex("by_firm", (q) => q.eq("firmId", firmId))
+      .order("desc")
+      .collect();
+    return Promise.all(
+      events.map(async (ev) => ({
+        ...ev,
+        matterTitle: ev.matterId ? ((await ctx.db.get(ev.matterId))?.title ?? "Matter") : "Chambers Event",
+      })),
+    );
+  },
+});
+
+export const deleteCalendarEvent = mutation({
+  args: { eventId: v.id("matterCalendarEvents") },
+  handler: async (ctx, { eventId }) => {
+    const ev = await ctx.db.get(eventId);
+    if (!ev) throw new Error("Calendar event not found.");
+    await requireFirmMember(ctx, ev.firmId);
+    await ctx.db.delete(eventId);
+    return { ok: true };
+  },
+});
+
+// ── Advanced Legal Document Management System (DMS) ──────────────────────────
+
+export const generateDocUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdvocate(ctx);
+    return ctx.storage.generateUploadUrl();
+  },
+});
+
+export const addFirmDocument = mutation({
+  args: {
+    firmId: v.id("firms"),
+    matterId: v.id("matters"),
+    clientId: v.optional(v.id("clients")),
+    title: v.string(),
+    fileName: v.string(),
+    type: v.string(),
+    storageId: v.optional(v.id("_storage")),
+    extractedTextStorageId: v.optional(v.id("_storage")),
+    ocrText: v.optional(v.string()),
+    sharingPermission: v.optional(v.union(v.literal("firm_only"), v.literal("shared_client"))),
+    annotations: v.optional(v.string()),
+    parentDocId: v.optional(v.id("documents")),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requireFirmMember(ctx, args.firmId);
+    const matter = await ctx.db.get(args.matterId);
+    if (!matter || matter.firmId !== args.firmId) throw new Error("Matter not found.");
+
+    let versionNumber = 1;
+    if (args.parentDocId) {
+      const parent = await ctx.db.get(args.parentDocId);
+      if (parent && parent.firmId === args.firmId) {
+        versionNumber = (parent.versionNumber ?? 1) + 1;
+      }
+    }
+
+    const id = await ctx.db.insert("documents", {
+      firmId: args.firmId,
+      matterId: args.matterId,
+      clientId: args.clientId ?? matter.clientId,
+      title: args.title.trim(),
+      fileName: args.fileName.trim(),
+      type: args.type,
+      storageId: args.storageId,
+      extractedTextStorageId: args.extractedTextStorageId,
+      ocrText: args.ocrText?.slice(0, 6000),
+      piiRedacted: false,
+      versionNumber,
+      parentDocId: args.parentDocId,
+      sharingPermission: args.sharingPermission ?? "firm_only",
+      annotations: args.annotations?.trim() || undefined,
+      archived: false,
+      createdAt: Date.now(),
+      uploadedBy: userId,
+    });
+    await audit(ctx, "document.upload", `documents/${id}`, args.firmId, { versionNumber });
+    return id;
+  },
+});
+
+export const listFirmDocuments = query({
+  args: {
+    firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
+    includeArchived: v.optional(v.boolean()),
+    search: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await requireFirmMember(ctx, args.firmId);
+    const rows = args.matterId
+      ? await ctx.db
+          .query("documents")
+          .withIndex("by_matter", (q) => q.eq("matterId", args.matterId!))
+          .order("desc")
+          .collect()
+      : await ctx.db
+          .query("documents")
+          .withIndex("by_firm", (q) => q.eq("firmId", args.firmId))
+          .order("desc")
+          .collect();
+
+    let filtered = rows.filter((d) => (args.includeArchived ? true : !d.archived));
+    if (args.search?.trim()) {
+      const q = args.search.trim().toLowerCase();
+      filtered = filtered.filter((d) =>
+        [d.title, d.fileName, d.type, d.annotations, d.ocrText]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q),
+      );
+    }
+
+    return Promise.all(
+      filtered.map(async (d) => {
+        const [matter, client, fileUrl] = await Promise.all([
+          ctx.db.get(d.matterId),
+          d.clientId ? ctx.db.get(d.clientId) : Promise.resolve(null),
+          d.storageId ? ctx.storage.getUrl(d.storageId) : Promise.resolve(undefined),
+        ]);
+        return {
+          ...d,
+          matterTitle: matter?.title ?? "Matter",
+          clientName: client?.name,
+          fileUrl,
+        };
+      }),
+    );
+  },
+});
+
+export const updateFirmDocumentMeta = mutation({
+  args: {
+    docId: v.id("documents"),
+    sharingPermission: v.optional(v.union(v.literal("firm_only"), v.literal("shared_client"))),
+    annotations: v.optional(v.string()),
+    archived: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const doc = await ctx.db.get(args.docId);
+    if (!doc) throw new Error("Document not found.");
+    await requireFirmMember(ctx, doc.firmId);
+    await ctx.db.patch(args.docId, {
+      ...(args.sharingPermission !== undefined ? { sharingPermission: args.sharingPermission } : {}),
+      ...(args.annotations !== undefined ? { annotations: args.annotations.trim() || undefined } : {}),
+      ...(args.archived !== undefined ? { archived: args.archived } : {}),
+    });
+    await audit(ctx, "document.update", `documents/${args.docId}`, doc.firmId);
+    return { ok: true };
+  },
+});
+
+export const deleteFirmDocument = mutation({
+  args: { docId: v.id("documents") },
+  handler: async (ctx, { docId }) => {
+    const doc = await ctx.db.get(docId);
+    if (!doc) throw new Error("Document not found.");
+    await requireFirmMember(ctx, doc.firmId);
+    if (doc.storageId) await ctx.storage.delete(doc.storageId);
+    if (doc.extractedTextStorageId) await ctx.storage.delete(doc.extractedTextStorageId);
+    await ctx.db.delete(docId);
     return { ok: true };
   },
 });

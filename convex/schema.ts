@@ -68,7 +68,11 @@ export default defineSchema({
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
     city: v.optional(v.string()),
+    address: v.optional(v.string()),
+    organization: v.optional(v.string()),
+    clientType: v.optional(v.union(v.literal("individual"), v.literal("corporate"))),
     notes: v.optional(v.string()),
+    updatedAt: v.optional(v.number()),
     createdBy: v.id("users"),
   }).index("by_firm", ["firmId"]),
 
@@ -82,6 +86,10 @@ export default defineSchema({
     nextHearingDate: v.optional(v.string()),
     courtName: v.optional(v.string()),
     caseNumber: v.optional(v.string()),
+    opposingParty: v.optional(v.string()),
+    opposingCounsel: v.optional(v.string()),
+    filingDate: v.optional(v.string()),
+    importantDates: v.optional(v.array(v.string())),
     assignedToUserId: v.optional(v.id("users")),
     assignedToName: v.optional(v.string()),
     closureReport: v.optional(v.string()),
@@ -97,12 +105,25 @@ export default defineSchema({
   documents: defineTable({
     firmId: v.id("firms"),
     matterId: v.id("matters"),
+    clientId: v.optional(v.id("clients")),
+    title: v.optional(v.string()),
+    fileName: v.optional(v.string()),
     type: v.string(),
     storageId: v.optional(v.id("_storage")),
+    extractedTextStorageId: v.optional(v.id("_storage")),
     ocrText: v.optional(v.string()),
     piiRedacted: v.boolean(),
+    versionNumber: v.optional(v.number()),
+    parentDocId: v.optional(v.id("documents")),
+    sharingPermission: v.optional(v.union(v.literal("firm_only"), v.literal("shared_client"))),
+    annotations: v.optional(v.string()),
+    archived: v.optional(v.boolean()),
+    createdAt: v.optional(v.number()),
     uploadedBy: v.id("users"),
-  }).index("by_matter", ["matterId"]),
+  })
+    .index("by_matter", ["matterId"])
+    .index("by_firm", ["firmId"])
+    .index("by_client", ["clientId"]),
 
   corpusDocuments: defineTable({
     source: v.string(),
@@ -624,6 +645,16 @@ export default defineSchema({
     assignedToUserId: v.optional(v.id("users")),
     assignedToName: v.optional(v.string()),
     dueDate: v.optional(v.string()),
+    reminderAt: v.optional(v.string()),
+    workflowStage: v.optional(
+      v.union(
+        v.literal("research"),
+        v.literal("drafting"),
+        v.literal("filing"),
+        v.literal("hearing"),
+        v.literal("client_followup"),
+      ),
+    ),
     priority: v.union(v.literal("low"), v.literal("medium"), v.literal("high"), v.literal("urgent")),
     status: v.union(v.literal("todo"), v.literal("in_progress"), v.literal("completed")),
     createdBy: v.id("users"),
@@ -649,6 +680,27 @@ export default defineSchema({
   })
     .index("by_firm", ["firmId"])
     .index("by_matter", ["matterId"]),
+
+  matterCalendarEvents: defineTable({
+    firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
+    title: v.string(),
+    eventType: v.union(
+      v.literal("meeting"),
+      v.literal("court_date"),
+      v.literal("deadline"),
+      v.literal("reminder"),
+    ),
+    eventDate: v.string(),
+    startTime: v.optional(v.string()),
+    location: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    reminderEnabled: v.boolean(),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_date", ["firmId", "eventDate"]),
 
   matterNotes: defineTable({
     firmId: v.id("firms"),

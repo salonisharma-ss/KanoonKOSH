@@ -11,21 +11,94 @@ export const createClient = mutation({
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
     city: v.optional(v.string()),
+    address: v.optional(v.string()),
+    organization: v.optional(v.string()),
+    clientType: v.optional(v.union(v.literal("individual"), v.literal("corporate"))),
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
     const id = await ctx.db.insert("clients", {
       firmId: args.firmId,
-      name: args.name,
-      email: args.email,
-      phone: args.phone,
-      city: args.city,
-      notes: args.notes,
+      name: args.name.trim(),
+      email: args.email?.trim() || undefined,
+      phone: args.phone?.trim() || undefined,
+      city: args.city?.trim() || undefined,
+      address: args.address?.trim() || undefined,
+      organization: args.organization?.trim() || undefined,
+      clientType: args.clientType ?? "individual",
+      notes: args.notes?.trim() || undefined,
+      updatedAt: Date.now(),
       createdBy: userId,
     });
     await audit(ctx, "client.create", `clients/${id}`, args.firmId);
     return id;
+  },
+});
+
+export const updateClient = mutation({
+  args: {
+    clientId: v.id("clients"),
+    name: v.string(),
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    city: v.optional(v.string()),
+    address: v.optional(v.string()),
+    organization: v.optional(v.string()),
+    clientType: v.optional(v.union(v.literal("individual"), v.literal("corporate"))),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const client = await ctx.db.get(args.clientId);
+    if (!client) throw new Error("Client record not found.");
+    await requireFirmMember(ctx, client.firmId);
+    await ctx.db.patch(args.clientId, {
+      name: args.name.trim(),
+      email: args.email?.trim() || undefined,
+      phone: args.phone?.trim() || undefined,
+      city: args.city?.trim() || undefined,
+      address: args.address?.trim() || undefined,
+      organization: args.organization?.trim() || undefined,
+      clientType: args.clientType ?? client.clientType ?? "individual",
+      notes: args.notes?.trim() || undefined,
+      updatedAt: Date.now(),
+    });
+    await audit(ctx, "client.update", `clients/${args.clientId}`, client.firmId);
+    return { ok: true };
+  },
+});
+
+export const getClientWorkspace = query({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => {
+    const client = await ctx.db.get(clientId);
+    if (!client) throw new Error("Client record not found.");
+    await requireFirmMember(ctx, client.firmId);
+
+    const [matters, onboardings, firmDocs, firmMessages, firmAudits] = await Promise.all([
+      ctx.db.query("matters").withIndex("by_client", (q) => q.eq("clientId", clientId)).order("desc").collect(),
+      ctx.db.query("clientOnboardings").withIndex("by_client", (q) => q.eq("clientId", clientId)).order("desc").collect(),
+      ctx.db.query("documents").withIndex("by_client", (q) => q.eq("clientId", clientId)).order("desc").collect(),
+      ctx.db.query("matterMessages").withIndex("by_firm", (q) => q.eq("firmId", client.firmId)).order("desc").take(120),
+      ctx.db.query("auditLogs").withIndex("by_firm", (q) => q.eq("firmId", client.firmId)).order("desc").take(80),
+    ]);
+
+    const matterIdSet = new Set(matters.map((m) => String(m._id)));
+    const communications = firmMessages.filter((m) => matterIdSet.has(String(m.matterId)));
+    const activity = firmAudits.filter(
+      (a) =>
+        a.resource === `clients/${clientId}` ||
+        matters.some((m) => a.resource === `matters/${m._id}`),
+    );
+
+    return {
+      client,
+      matters,
+      onboardings,
+      documents: firmDocs,
+      communications,
+      activity: activity.slice(0, 20),
+    };
   },
 });
 
@@ -51,19 +124,35 @@ export const createMatter = mutation({
     subcategory: v.string(),
     summaryText: v.string(),
     nextHearingDate: v.optional(v.string()),
+    courtName: v.optional(v.string()),
+    caseNumber: v.optional(v.string()),
+    opposingParty: v.optional(v.string()),
+    opposingCounsel: v.optional(v.string()),
+    filingDate: v.optional(v.string()),
+    importantDates: v.optional(v.array(v.string())),
+    assignedToName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
     const client = await ctx.db.get(args.clientId);
     if (!client || client.firmId !== args.firmId) throw new Error("Client not in firm");
+    const user = await ctx.db.get(userId);
     const id = await ctx.db.insert("matters", {
       firmId: args.firmId,
       clientId: args.clientId,
-      title: args.title,
+      title: args.title.trim(),
       category: args.category,
       subcategory: args.subcategory,
-      summaryText: args.summaryText,
+      summaryText: args.summaryText.trim(),
       nextHearingDate: args.nextHearingDate?.trim() || undefined,
+      courtName: args.courtName?.trim() || undefined,
+      caseNumber: args.caseNumber?.trim() || undefined,
+      opposingParty: args.opposingParty?.trim() || undefined,
+      opposingCounsel: args.opposingCounsel?.trim() || undefined,
+      filingDate: args.filingDate?.trim() || undefined,
+      importantDates: args.importantDates?.filter(Boolean) || undefined,
+      assignedToUserId: userId,
+      assignedToName: args.assignedToName?.trim() || user?.name || "Advocate",
       status: "intake",
       createdBy: userId,
     });
