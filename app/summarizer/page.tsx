@@ -296,7 +296,7 @@ export default function SummarizerPage() {
                         : "Click to upload .pdf (up to 1,000 pages), .docx, .txt, or photo"}
                   </span>
                   <span className="mt-1 text-[11px] text-slate-400">
-                    Extracted text stays private &amp; encrypted inside NyayaSetu Secure Vault
+                    Extracted text stays private &amp; encrypted inside KanoonKOSH Secure Vault
                   </span>
                   <input
                     type="file"

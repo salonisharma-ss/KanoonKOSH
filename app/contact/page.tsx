@@ -70,7 +70,7 @@ export default function ContactPage() {
           <div className="page-container text-center max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300">
               <MessageSquare size={14} />
-              <span>Contact NyayaSetu Support</span>
+              <span>Contact KanoonKOSH Support</span>
             </div>
             <h1 className="mt-4 text-3xl sm:text-4xl font-black">{t.pages.contactHeroTitle}</h1>
             <p className="mt-2 text-xs sm:text-sm text-slate-300">
@@ -89,7 +89,7 @@ export default function ContactPage() {
                     <Scale size={20} />
                   </div>
                   <div>
-                    <h2 className="text-base font-black text-[#081a33]">NyayaSetu (LexSynq)</h2>
+                    <h2 className="text-base font-black text-[#081a33]">KanoonKOSH</h2>
                     <p className="text-xs text-slate-500">Intelligent Legal Analytics Platform</p>
                   </div>
                 </div>
@@ -99,7 +99,7 @@ export default function ContactPage() {
                     <Mail size={16} className="mt-0.5 text-blue-600 shrink-0" />
                     <div>
                       <p className="font-bold text-slate-800">Support & Bar Verification</p>
-                      <p>support@nyayasetu.in</p>
+                      <p>support@kanoonkosh.in</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
@@ -135,7 +135,7 @@ export default function ContactPage() {
               <div className="kanoon-card">
                 <h2 className="text-xl font-black text-[#081a33]">Send Us a Message</h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Your inquiry is logged securely and routed to the NyayaSetu support team for follow-up.
+                  Your inquiry is logged securely and routed to the KanoonKOSH support team for follow-up.
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">

@@ -932,7 +932,7 @@ function LawyerAssistantPanel() {
                   type="button"
                   onClick={() =>
                     exportFormattedPdf({
-                      title: "NyayaSetu Advocate Research Brief",
+                      title: "KanoonKOSH Advocate Research Brief",
                       badge: mode.replace("_", " ").toUpperCase(),
                       sections: [{ heading: "Legal Research & Strategy Brief", body: m.content }],
                     })
@@ -1435,10 +1435,10 @@ function AvailabilityAndHistoryPanel({
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//NyayaSetu//Chambers Schedule//EN",
+      "PRODID:-//KanoonKOSH//Chambers Schedule//EN",
       ...accepted.flatMap((b: any, i: number) => [
         "BEGIN:VEVENT",
-        `UID:nyayasetu-${b._id || i}@nyayasetu.in`,
+        `UID:kanoonkosh-${b._id || i}@kanoonkosh.in`,
         `SUMMARY:Consultation — ${b.citizenName}`,
         `DESCRIPTION:${(b.subject || "Legal Consultation").replace(/\n/g, " ")} (${b.slot})`,
         "END:VEVENT",
@@ -1449,7 +1449,7 @@ function AvailabilityAndHistoryPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "nyayasetu-chamber-calendar.ics";
+    a.download = "kanoonkosh-chamber-calendar.ics";
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -1962,7 +1962,7 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
                     onClick={() =>
                       exportSummaryDocx({
                         title: editorTitle || "Legal Draft",
-                        subtitle: `Status: ${editorStatus.toUpperCase()} · NyayaSetu Drafting Studio`,
+                        subtitle: `Status: ${editorStatus.toUpperCase()} · KanoonKOSH Drafting Studio`,
                         badge: "CHAMBER DRAFT",
                         sections: [
                           {
@@ -1981,7 +1981,7 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
                     onClick={() =>
                       exportFormattedPdf({
                         title: editorTitle || "Legal Draft",
-                        subtitle: `Status: ${editorStatus.toUpperCase()} · NyayaSetu Drafting Studio`,
+                        subtitle: `Status: ${editorStatus.toUpperCase()} · KanoonKOSH Drafting Studio`,
                         badge: "CHAMBER DRAFT",
                         sections: [
                           {
@@ -2467,7 +2467,7 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
             Private KYC & Bar Verification Documents (Admin Eyes Only)
           </h3>
           <p className="text-[11px] text-slate-500">
-            Stored inside NyayaSetu&apos;s encrypted private verification vault. Never shown publicly to clients.
+            Stored inside KanoonKOSH&apos;s encrypted private verification vault. Never shown publicly to clients.
           </p>
         </div>
 

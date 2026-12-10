@@ -48,7 +48,7 @@ export function toUserFriendlyError(
     lower.includes("websocket") ||
     lower.includes("timeout")
   ) {
-    return "Unable to reach NyayaSetu services right now. Please check your internet connection and retry.";
+    return "Unable to reach KanoonKOSH services right now. Please check your internet connection and retry.";
   }
 
   // Strip Convex stack traces or bracketed Request IDs if present
@@ -58,7 +58,7 @@ export function toUserFriendlyError(
     .replace(/Uncaught Error:\s*/gi, "")
     .replace(/Called by client.*$/is, "")
     .replace(/at handler.*$/is, "")
-    .replace(/convex/gi, "NyayaSetu")
+    .replace(/convex/gi, "KanoonKOSH")
     .trim();
 
   if (!cleaned || cleaned.length > 220) {

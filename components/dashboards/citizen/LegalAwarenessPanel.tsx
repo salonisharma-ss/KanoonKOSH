@@ -165,8 +165,8 @@ const FAQS = [
     a: "Under Section 12 of the Legal Services Authorities Act 1987, women, children, SC/ST citizens, victims of trafficking/disaster, industrial workmen, persons in custody, and individuals below statutory income thresholds receive free legal representation via NALSA/SLSA/DLSA.",
   },
   {
-    q: "Can NyayaSetu AI represent me in court or provide binding legal advice?",
-    a: "No. All AI summaries, checklists, and guidance in NyayaSetu are strictly informational to help you organize your facts and prepare informed questions for a verified advocate.",
+    q: "Can KanoonKOSH AI represent me in court or provide binding legal advice?",
+    a: "No. All AI summaries, checklists, and guidance in KanoonKOSH are strictly informational to help you organize your facts and prepare informed questions for a verified advocate.",
   },
 ];
 

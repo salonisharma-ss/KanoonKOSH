@@ -95,8 +95,8 @@ export default function Nav() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md">
             <Scale size={20} className="text-white" />
           </div>
-          <span className="text-xl font-bold tracking-tight text-white">
-            Nyaya<span className="text-blue-400">Setu</span>
+          <span className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
+            Kanoon<span className="text-blue-400">KOSH</span>
           </span>
         </Link>
 

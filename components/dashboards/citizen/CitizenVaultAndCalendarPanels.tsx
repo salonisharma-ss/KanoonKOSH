@@ -480,7 +480,7 @@ export function SupportAndPrivacyPanel({ me }: { me: any }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `nyayasetu-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `kanoonkosh-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setPrivacyMsg("Your complete personal data JSON archive has been exported.");

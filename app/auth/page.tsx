@@ -38,7 +38,7 @@ function AuthContent() {
             <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between overflow-hidden bg-[#0b1728] p-8 text-white">
               <Image
                 src="/images/india-legal-system.jpg.avif"
-                alt="NyayaSetu Indian Legal Intelligence"
+                alt="KanoonKOSH Indian Legal Intelligence"
                 fill
                 priority
                 className="object-cover opacity-25"
@@ -92,7 +92,7 @@ function AuthContent() {
               </div>
 
               <div className="relative z-10 text-[11px] text-slate-400 pt-4">
-                © {new Date().getFullYear()} NyayaSetu. Built for India.
+                © {new Date().getFullYear()} KanoonKOSH. Built for India.
               </div>
             </div>
 

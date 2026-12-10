@@ -157,7 +157,7 @@ function AdvocateProfileForm() {
             <div>
               <h2 className="text-lg font-black text-[#081a33]">Credentials & Practice Info</h2>
               <p className="text-xs text-slate-500">
-                Information will be indexed in the NyayaSetu advocate discovery directory
+                Information will be indexed in the KanoonKOSH advocate discovery directory
               </p>
             </div>
           </div>

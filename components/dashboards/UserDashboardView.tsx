@@ -208,7 +208,7 @@ export default function UserDashboardView() {
                 <div>
                   <p className="section-label text-amber-300">{t.dashboards.clientPortalLabel}</p>
                   <h2 className="mt-1 text-2xl sm:text-3xl font-black">
-                    {t.dashboards.clientWelcomePrefix}, {me?.name || "NyayaSetu Client"}
+                    {t.dashboards.clientWelcomePrefix}, {me?.name || "KanoonKOSH Client"}
                   </h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
                     <span>{me?.email}</span>
@@ -699,7 +699,7 @@ function ClientAssistantPanel({
           <div className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-blue-600" />
             <span className="text-xs font-bold text-[#081a33]">
-              {lang === "HI" ? "NyayaSetu एआई कानूनी सहायक" : "NyayaSetu Legal Assistant (EN / HI)"}
+              {lang === "HI" ? "कानूनकोश एआई कानूनी सहायक" : "KanoonKOSH Legal Assistant (EN / HI)"}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -849,7 +849,7 @@ function ClientAssistantPanel({
                     type="button"
                     onClick={() =>
                       exportFormattedPdf({
-                        title: "NyayaSetu Legal Guidance",
+                        title: "KanoonKOSH Legal Guidance",
                         badge: lang === "HI" ? "हिन्दी" : "Indian Law AI",
                         sections: [{ heading: "Legal Guidance & Next Steps", body: m.content }],
                       })

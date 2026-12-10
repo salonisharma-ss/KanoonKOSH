@@ -12,7 +12,7 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("NyayaSetu Error Boundary caught:", error);
+    console.error("KanoonKOSH Error Boundary caught:", error);
   }, [error]);
 
   const looksLikeBackend =
@@ -64,7 +64,7 @@ export default function Error({
         </div>
 
         <div className="mt-6 border-t border-slate-100 pt-4 text-[11px] text-slate-400">
-          NyayaSetu Indian Legal Intelligence System · Support & Diagnostic Mode
+          KanoonKOSH Indian Legal Intelligence System · Support & Diagnostic Mode
         </div>
       </div>
     </div>

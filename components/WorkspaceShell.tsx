@@ -151,8 +151,8 @@ export default function WorkspaceShell({
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-base font-black tracking-tight leading-none">
-                  Nyaya<span className="text-blue-400">Setu</span>
+                <p className="text-sm font-black tracking-tight leading-none whitespace-nowrap">
+                  Kanoon<span className="text-blue-400">KOSH</span>
                 </p>
                 <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 truncate">
                   {roleLabel}
@@ -228,7 +228,7 @@ export default function WorkspaceShell({
               {!collapsed && (
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white truncate">
-                    {me?.name || "NyayaSetu User"}
+                    {me?.name || "KanoonKOSH User"}
                   </p>
                   <p className="text-[10px] text-slate-400 truncate">
                     {t.nav.profileSettings}
@@ -264,7 +264,7 @@ export default function WorkspaceShell({
                   <Scale size={18} />
                 </div>
                 <div>
-                  <p className="text-sm font-black">NyayaSetu</p>
+                  <p className="text-sm font-black">KanoonKOSH</p>
                   <p className="text-[10px] font-bold uppercase text-amber-300">{roleLabel}</p>
                 </div>
               </div>

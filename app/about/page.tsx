@@ -60,7 +60,7 @@ const CORE_VALUES = [
   {
     icon: Users,
     title: "BCI Rule 36 Compliance",
-    desc: "Strict adherence to non-solicitation guidelines. NyayaSetu functions solely as an informational technology platform and neutral advocate directory.",
+    desc: "Strict adherence to non-solicitation guidelines. KanoonKOSH functions solely as an informational technology platform and neutral advocate directory.",
   },
   {
     icon: BrainCircuit,
@@ -84,7 +84,7 @@ export default function AboutPage() {
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-200">
               <Award size={14} className="text-amber-400" />
-              <span>About NyayaSetu (LexSynq)</span>
+              <span>About KanoonKOSH</span>
             </div>
 
             <h1 className="mt-6 text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.15]">
@@ -95,7 +95,7 @@ export default function AboutPage() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              NyayaSetu is an Intelligent Legal Analytics, Judgment Summarization & Practice Management System developed as an academic Major Project in AI & Data Science to empower Indian citizens with plain-language rights and advocates with high-speed grounded research.
+              KanoonKOSH is an Intelligent Legal Analytics, Judgment Summarization & Practice Management System developed as an academic Major Project in AI & Data Science to empower Indian citizens with plain-language rights and advocates with high-speed grounded research.
             </p>
 
             {/* 3D Visual Card */}
@@ -134,7 +134,7 @@ export default function AboutPage() {
               Engineered for Integrity, Privacy & Indian Law
             </h2>
             <p className="mt-3 text-sm text-slate-600">
-              Unlike generic generative AI that fabricates citations, NyayaSetu enforces strict constraints.
+              Unlike generic generative AI that fabricates citations, KanoonKOSH enforces strict constraints.
             </p>
           </div>
 
@@ -206,7 +206,7 @@ export default function AboutPage() {
         {/* Action Call */}
         <section className="border-t border-slate-200 bg-[#06101e] py-16 text-white text-center">
           <div className="page-container max-w-3xl">
-            <h2 className="text-3xl font-black">Experience NyayaSetu Today</h2>
+            <h2 className="text-3xl font-black">Experience KanoonKOSH Today</h2>
             <p className="mt-3 text-sm text-slate-300">
               Get plain-language answers to your legal questions or open your verified advocate chambers.
             </p>

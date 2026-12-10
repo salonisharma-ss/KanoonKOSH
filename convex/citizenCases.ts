@@ -784,7 +784,7 @@ export const saveCaseIntelligenceInternal = internalMutation({
       caseId: args.caseId,
       citizenUserId: args.citizenUserId,
       actorRole: "system",
-      actorName: "NyayaSetu Case Intelligence",
+      actorName: "KanoonKOSH Case Intelligence",
       eventType: "ai_intelligence",
       title: "AI Case Intelligence Refreshed",
       detail: "Generated plain-language case explanation, dates, provisions, and advocate consultation checklist.",
@@ -851,7 +851,7 @@ export const explainCaseWithAi = action({
         `DOCUMENTS:\n${docExcerpts.join("\n\n") || "No documents uploaded yet."}`,
     ).text;
 
-    const system = `You are NyayaSetu's Informational Case Intelligence Assistant for Indian citizens.
+    const system = `You are KanoonKOSH's Informational Case Intelligence Assistant for Indian citizens.
 Explain the citizen's case clearly in plain, jargon-free language. Keep strictly informational (NOT legal advice).
 Return STRICT VALID JSON ONLY:
 {
@@ -969,7 +969,7 @@ export const askCaseAssistant = action({
         `USER QUESTION: ${question}`,
     ).text;
 
-    const system = `You are NyayaSetu's Citizen Case Assistant. Answer the citizen's question in simple, clear English using their case description, hearing dates, and uploaded case documents. Always conclude with a brief note stating that this explanation is informational and not a substitute for formal advice from a qualified advocate.`;
+    const system = `You are KanoonKOSH's Citizen Case Assistant. Answer the citizen's question in simple, clear English using their case description, hearing dates, and uploaded case documents. Always conclude with a brief note stating that this explanation is informational and not a substitute for formal advice from a qualified advocate.`;
 
     const res = await complete("general", system, safePrompt);
 

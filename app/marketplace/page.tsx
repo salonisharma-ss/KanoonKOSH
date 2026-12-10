@@ -173,7 +173,7 @@ export default function MarketplacePage() {
         reason: corrReason,
       });
       setCorrFeedback(
-        "Your correction/removal request has been logged for Administrator review under NyayaSetu Public Data Governance.",
+        "Your correction/removal request has been logged for Administrator review under KanoonKOSH Public Data Governance.",
       );
       setCorrChanges("");
       setCorrReason("");
@@ -257,7 +257,7 @@ export default function MarketplacePage() {
           <div className="relative max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-md">
               <Award size={14} />
-              <span>NyayaSetu Lawyer Marketplace &amp; Public Advocate Discovery</span>
+              <span>KanoonKOSH Lawyer Marketplace &amp; Public Advocate Discovery</span>
             </div>
 
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
@@ -265,7 +265,7 @@ export default function MarketplacePage() {
             </h1>
 
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
-              Search both <strong>Registered Bar Council–Verified NyayaSetu Advocates</strong> (book consultations, message securely, view client reviews) and <strong>Publicly Discovered Advocates</strong> from attributed public court &amp; bar rolls (informational contact details only — strictly unaffiliated and non-bookable on NyayaSetu).
+              Search both <strong>Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations, message securely, view client reviews) and <strong>Publicly Discovered Advocates</strong> from attributed public court &amp; bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
             </p>
           </div>
         </section>
@@ -450,10 +450,10 @@ export default function MarketplacePage() {
 
         {scope !== "public" && (
           <>
-            {/* Directory Results Header — Section A: Registered Verified NyayaSetu Advocates */}
+            {/* Directory Results Header — Section A: Registered Verified KanoonKOSH Advocates */}
             <section className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
               <div>
-                <p className="section-label">SECTION A · REGISTERED NYAYASETU ADVOCATES</p>
+                <p className="section-label">SECTION A · REGISTERED KANOONKOSH ADVOCATES</p>
                 <h2 className="mt-1 text-2xl font-black text-[#081a33]">Verified Chamber Members</h2>
               </div>
 
@@ -630,7 +630,7 @@ export default function MarketplacePage() {
               No Registered Verified Advocates Matched
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-              Try relaxing filters or load sample verified NyayaSetu advocates for demonstration:
+              Try relaxing filters or load sample verified KanoonKOSH advocates for demonstration:
             </p>
             <button
               type="button"
@@ -682,7 +682,7 @@ export default function MarketplacePage() {
                   Informational Public Directory Notice — Strictly Unaffiliated &amp; Non-Bookable
                 </p>
                 <p className="leading-relaxed">
-                  Advocates listed below come from attributed public court rosters and State Bar directories. They are <strong>not registered on NyayaSetu</strong>, carry <strong>no NyayaSetu verification badge or endorsement</strong>, display no platform ratings or availability claims, and <strong>cannot be booked or messaged via NyayaSetu</strong>. Use the original listing link or public office contact below to connect externally.
+                  Advocates listed below come from attributed public court rosters and State Bar directories. They are <strong>not registered on KanoonKOSH</strong>, carry <strong>no KanoonKOSH verification badge or endorsement</strong>, display no platform ratings or availability claims, and <strong>cannot be booked or messaged via KanoonKOSH</strong>. Use the original listing link or public office contact below to connect externally.
                 </p>
               </div>
             </div>
@@ -830,7 +830,7 @@ export default function MarketplacePage() {
         )}
 
         <p className="mx-auto mt-10 max-w-2xl text-center text-[11px] text-slate-400 leading-relaxed">
-          <strong>BCI Compliance &amp; Separation Notice:</strong> In accordance with Bar Council of India Rule 36, NyayaSetu listings are neutral and non-promotional. Registered Verified Advocates undergo document + Bar roll verification; Publicly Discovered Advocates are strictly read-only informational references from attributed public directories with zero endorsement, booking, or ratings on NyayaSetu.
+          <strong>BCI Compliance &amp; Separation Notice:</strong> In accordance with Bar Council of India Rule 36, KanoonKOSH listings are neutral and non-promotional. Registered Verified Advocates undergo document + Bar roll verification; Publicly Discovered Advocates are strictly read-only informational references from attributed public directories with zero endorsement, booking, or ratings on KanoonKOSH.
         </p>
       </main>
 
@@ -1065,7 +1065,7 @@ export default function MarketplacePage() {
                           details: reportDetails,
                         });
                         setReportDetails("");
-                        setReportMsg("Report submitted to NyayaSetu Continuous Monitoring.");
+                        setReportMsg("Report submitted to KanoonKOSH Continuous Monitoring.");
                       }}
                       className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
                     >
@@ -1220,7 +1220,7 @@ export default function MarketplacePage() {
             </div>
 
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900 leading-relaxed">
-              This advocate is <strong>not registered on NyayaSetu</strong>. In-app consultation booking, chat, and reviews are disabled to preserve strict functional separation. Please verify details directly at the attributed public source before contacting externally.
+              This advocate is <strong>not registered on KanoonKOSH</strong>. In-app consultation booking, chat, and reviews are disabled to preserve strict functional separation. Please verify details directly at the attributed public source before contacting externally.
             </div>
 
             <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3.5 border border-slate-100 text-xs">

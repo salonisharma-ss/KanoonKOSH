@@ -36,7 +36,7 @@ export default function Footer() {
               </div>
               <div>
                 <span className="text-xl font-black text-white">
-                  Nyaya<span className="text-blue-400">Setu</span>
+                  Kanoon<span className="text-blue-400">KOSH</span>
                 </span>
                 <span className="mt-1 block text-xs font-medium text-amber-300/90 leading-tight">
                   {t.footer.tagline}

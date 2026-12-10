@@ -305,7 +305,7 @@ function ProfileContent() {
               {isAdvocate ? "LEGAL PRACTITIONER PROFILE" : "CITIZEN LITIGANT ACCOUNT"}
             </p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-black text-slate-900">
-              {displayName || account?.name || "NyayaSetu User"}
+              {displayName || account?.name || "KanoonKOSH User"}
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500 flex items-center gap-1.5">
               <Mail size={13} className="text-slate-400" />

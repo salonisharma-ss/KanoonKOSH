@@ -119,7 +119,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
   function exportFirmOperationsReport(format: "docx" | "pdf") {
     const payload = {
       title: `${firm?.name || "Law Firm"} — Executive Operations Report`,
-      subtitle: `Generated on ${new Date().toLocaleDateString("en-IN")} · NyayaSetu Firm Admin`,
+      subtitle: `Generated on ${new Date().toLocaleDateString("en-IN")} · KanoonKOSH Firm Admin`,
       badge: `PLAN: ${(firm?.plan || "basic").toUpperCase()}`,
       sections: [
         {

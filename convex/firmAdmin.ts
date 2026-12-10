@@ -124,7 +124,7 @@ export const addFirmMemberByEmail = mutation({
 
     if (!account) {
       throw new Error(
-        "No NyayaSetu account found for this email. Ask the advocate to sign up on NyayaSetu first.",
+        "No KanoonKOSH account found for this email. Ask the advocate to sign up on KanoonKOSH first.",
       );
     }
 

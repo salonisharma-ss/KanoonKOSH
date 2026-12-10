@@ -4,7 +4,7 @@ import ConvexClientProvider from "./ConvexClientProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NyayaSetu — Indian Legal Intelligence",
+  title: "KanoonKOSH — Indian Legal Intelligence",
   description:
     "Structured intake → grounded AI legal research → assisted drafting, plus a citizen legal-information assistant and a verified-advocate directory.",
 };

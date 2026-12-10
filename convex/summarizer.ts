@@ -13,7 +13,7 @@ import {
 import { redactPii } from "./lib/pii";
 import { currentUserId, getUserProfile, requireUser } from "./model/access";
 
-const CITIZEN_SYS = `You are NyayaSetu's Intelligent Document & Legal Summarizer for everyday users (clients).
+const CITIZEN_SYS = `You are KanoonKOSH's Intelligent Document & Legal Summarizer for everyday users (clients).
 Read the provided document carefully — whether it is a legal notice, agreement, court judgment, petition, OR a general book/guide/report — and produce a rich, comprehensive, well-organized intelligence report in simple, plain everyday terms.
 
 RULES:
@@ -35,7 +35,7 @@ Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
   "riskLevel": "Informational / Low | Moderate | High (with concise reason)"
 }`;
 
-const ADVOCATE_SYS = `You are NyayaSetu's Advocate Statutory & Case Document Summarizer for Indian legal practice.
+const ADVOCATE_SYS = `You are KanoonKOSH's Advocate Statutory & Case Document Summarizer for Indian legal practice.
 Analyze the provided case filing, judgment, petition, pleading, notice, or reference text thoroughly and produce an authoritative practitioner brief.
 
 RULES:
@@ -632,7 +632,7 @@ export const compareDocuments = action({
 
     const res = await complete(
       "general",
-      `You are NyayaSetu's Document Comparison Assistant for Indian legal documents. Compare two documents accurately without inventing facts. ${langRule}`,
+      `You are KanoonKOSH's Document Comparison Assistant for Indian legal documents. Compare two documents accurately without inventing facts. ${langRule}`,
       prompt,
       { maxTokens: 1600 },
     );

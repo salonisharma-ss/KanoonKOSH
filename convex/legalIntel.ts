@@ -115,7 +115,7 @@ export const analyzeJudgmentDocument = action({
 
     const res = await complete(
       "privileged",
-      `You are NyayaSetu's Indian Judgment Analysis Engine. Analyze numbered paragraphs accurately without fabricating citations or outcomes. ${langRule}
+      `You are KanoonKOSH's Indian Judgment Analysis Engine. Analyze numbered paragraphs accurately without fabricating citations or outcomes. ${langRule}
 Return STRICT VALID JSON ONLY:
 {
   "classification": "Civil / Constitutional / Criminal / Commercial / Consumer / Family / Tax / Writ",
@@ -287,7 +287,7 @@ export const compareJudgmentsEngine = action({
 
     const res = await complete(
       "privileged",
-      `You are NyayaSetu's Judgment Comparison Engine. Compare multiple Indian judgments accurately. ${langRule}
+      `You are KanoonKOSH's Judgment Comparison Engine. Compare multiple Indian judgments accurately. ${langRule}
 Return STRICT VALID JSON ONLY:
 {
   "commonLegalIssues": ["Common issue 1"],
@@ -388,7 +388,7 @@ export const analyzeMultipleDocuments = action({
 
     const res = await complete(
       "privileged",
-      `You are NyayaSetu's Multi-Document Legal Synthesis Engine. Analyze multiple judgments, agreements, petitions, and notices together. Always cite exact sources as [Document Title · Para X]. ${langRule}
+      `You are KanoonKOSH's Multi-Document Legal Synthesis Engine. Analyze multiple judgments, agreements, petitions, and notices together. Always cite exact sources as [Document Title · Para X]. ${langRule}
 Return STRICT VALID JSON ONLY:
 {
   "combinedAnswer": "Direct comprehensive answer to the user's question or unified case brief with [Doc · Para] references",

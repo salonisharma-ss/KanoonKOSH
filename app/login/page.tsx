@@ -70,7 +70,7 @@ function AuthSplitShell({
             <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between overflow-hidden bg-[#0b1728] p-8 text-white">
               <Image
                 src="/images/main.jpg"
-                alt="NyayaSetu Indian Legal Chambers"
+                alt="KanoonKOSH Indian Legal Chambers"
                 fill
                 priority
                 className="object-cover opacity-25"
@@ -87,7 +87,7 @@ function AuthSplitShell({
                   Dedicated Portals for Clients & Advocates
                 </h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                  Dedicated, encrypted NyayaSetu workspaces for citizens and legal practitioners with verified Bar Council onboarding.
+                  Dedicated, encrypted KanoonKOSH workspaces for citizens and legal practitioners with verified Bar Council onboarding.
                 </p>
               </div>
 
@@ -124,7 +124,7 @@ function AuthSplitShell({
               </div>
 
               <div className="relative z-10 text-[11px] text-slate-400 pt-4">
-                © {new Date().getFullYear()} NyayaSetu. Built for India.
+                © {new Date().getFullYear()} KanoonKOSH. Built for India.
               </div>
             </div>
 

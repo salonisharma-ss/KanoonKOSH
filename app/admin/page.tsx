@@ -216,7 +216,7 @@ export default function AdminVerificationPage() {
           <div className="rounded-3xl bg-[#081a33] p-6 text-white shadow-xl text-center">
             <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
               <ShieldCheck size={14} />
-              <span>{lang === "HI" ? "NyayaSetu एडमिन पोर्टल" : "NyayaSetu Admin Portal"}</span>
+              <span>{lang === "HI" ? "कानूनकोश एडमिन पोर्टल" : "KanoonKOSH Admin Portal"}</span>
             </div>
             <h1 className="mt-3 text-2xl font-black">
               {lang === "HI" ? "वकील सत्यापन और संचालन" : "Bar Council Verification & Operations"}
@@ -241,7 +241,7 @@ export default function AdminVerificationPage() {
                 <span>{lang === "HI" ? "एडमिन सुरक्षा कुंजी दर्ज करें" : "Enter Administrator Security Key"}</span>
               </div>
               <p className="text-xs text-slate-500">
-                Authorized NyayaSetu administrators may unlock the governance console using their security key or approved administrator email.
+                Authorized KanoonKOSH administrators may unlock the governance console using their security key or approved administrator email.
               </p>
               <input
                 type="password"

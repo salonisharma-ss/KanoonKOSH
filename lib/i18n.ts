@@ -33,8 +33,8 @@ export const TRANSLATIONS = {
       team: "Team",
       disclaimerTitle: "Statutory Disclaimer:",
       disclaimerBody:
-        "NyayaSetu provides AI-assisted legal research, document summarization, and chambers practice tools for informational and educational purposes only. It does not provide formal legal advice or create an advocate-client relationship. In accordance with Bar Council of India regulations, the advocate directory operates neutrally and does not advertise or solicit work.",
-      copyright: "NyayaSetu (LexSynq) · Built for India.",
+        "KanoonKOSH provides AI-assisted legal research, document summarization, and chambers practice tools for informational and educational purposes only. It does not provide formal legal advice or create an advocate-client relationship. In accordance with Bar Council of India regulations, the advocate directory operates neutrally and does not advertise or solicit work.",
+      copyright: "KanoonKOSH · Built for India.",
       footerNote: "General legal information — not a substitute for advice from a qualified advocate.",
       links: {
         aiAssistant: "AI Legal Assistant",
@@ -51,7 +51,7 @@ export const TRANSLATIONS = {
       },
     },
     auth: {
-      badge: "NyayaSetu Secure Access",
+      badge: "KanoonKOSH Secure Access",
       clientRegTitle: "Client / User Registration",
       lawyerRegTitle: "Lawyer / Advocate Registration",
       clientLoginTitle: "Client / User Login",
@@ -94,7 +94,7 @@ export const TRANSLATIONS = {
       completeSetupBtn: "Complete Profile Setup",
       authenticating: "Authenticating...",
       alreadyHaveAccount: "Already have an account? Login here",
-      newToPlatform: "New to NyayaSetu? Create an account",
+      newToPlatform: "New to KanoonKOSH? Create an account",
       scryptBadge: "Encrypted Account Security",
       rbacBadge: "Dedicated Role Workspaces",
       otpBadge: "Verified Bar Onboarding",
@@ -137,7 +137,7 @@ export const TRANSLATIONS = {
         "General legal information and research assistance — not a substitute for advice from a qualified advocate.",
       tryCitizenAi: "Try Citizen AI",
       suiteLabel: "UNIFIED SUITE",
-      suiteTitle: "Explore the NyayaSetu Platform",
+      suiteTitle: "Explore the KanoonKOSH Platform",
       suiteSubtitle:
         "End-to-end legal intelligence engineered for Indian statutes, court precedents, and chambers practice.",
       exploreCapability: "Explore capability",
@@ -151,7 +151,7 @@ export const TRANSLATIONS = {
         "Explore codified central and state statutes with plain-English guides and court precedents.",
       exploreArrow: "Explore →",
       archLabel: "SYSTEM ARCHITECTURE",
-      archTitle: "How NyayaSetu Processes Legal Intelligence",
+      archTitle: "How KanoonKOSH Processes Legal Intelligence",
       archSubtitle:
         "A 4-step pipeline designed to prevent hallucinations and deliver verified citations.",
       faqLabel: "FAQS",
@@ -159,7 +159,7 @@ export const TRANSLATIONS = {
       faqSubtitle:
         "Everything you need to know about Indian legal AI research, privacy, and BCI compliance.",
       startFreeBadge: "Start Free · No Credit Card Required",
-      startTitle: "Start Researching Indian Law with NyayaSetu",
+      startTitle: "Start Researching Indian Law with KanoonKOSH",
       startSubtitle:
         "Create your free account to access AI legal assistance, grounded precedent search, notice summarization, and chambers practice CRM.",
       topBtn: "Top",
@@ -204,7 +204,7 @@ export const TRANSLATIONS = {
       citizenDocTab: "Notice Summarizer",
       summarizerTitleCitizen: "Plain-Language Legal Document Summarizer",
       summarizerTitleLawyer: "Advocate Case & Document Intelligence",
-      marketplaceHeroTitle: "NyayaSetu Verified Lawyer Chamber",
+      marketplaceHeroTitle: "KanoonKOSH Verified Lawyer Chamber",
       servicesHeroTitle: "Comprehensive Legal Analytics & Practice Management",
       contactHeroTitle: "Get in Touch With Us",
       aboutHeroTitle: "Democratizing Justice for India Through",
@@ -253,8 +253,8 @@ export const TRANSLATIONS = {
       team: "टीम",
       disclaimerTitle: "वैधानिक अस्वीकरण:",
       disclaimerBody:
-        "न्यायसेतु केवल सूचनात्मक और शैक्षिक उद्देश्यों के लिए AI-सहायता प्राप्त कानूनी शोध, दस्तावेज़ सारांश और चैंबर्स प्रैक्टिस टूल प्रदान करता है। यह औपचारिक कानूनी सलाह नहीं देता और न ही वकील-मुवक्किल संबंध बनाता है। बार काउंसिल ऑफ़ इंडिया के नियमों के अनुसार, वकील डायरेक्टरी निष्पक्ष रूप से कार्य करती है।",
-      copyright: "न्यायसेतु (LexSynq) · भारत के लिए निर्मित।",
+        "कानूनकोश (KanoonKOSH) केवल सूचनात्मक और शैक्षिक उद्देश्यों के लिए AI-सहायता प्राप्त कानूनी शोध, दस्तावेज़ सारांश और चैंबर्स प्रैक्टिस टूल प्रदान करता है। यह औपचारिक कानूनी सलाह नहीं देता और न ही वकील-मुवक्किल संबंध बनाता है। बार काउंसिल ऑफ़ इंडिया के नियमों के अनुसार, वकील डायरेक्टरी निष्पक्ष रूप से कार्य करती है।",
+      copyright: "कानूनकोश (KanoonKOSH) · भारत के लिए निर्मित।",
       footerNote: "सामान्य कानूनी जानकारी — योग्य वकील की सलाह का विकल्प नहीं है।",
       links: {
         aiAssistant: "AI कानूनी सहायक",
@@ -271,7 +271,7 @@ export const TRANSLATIONS = {
       },
     },
     auth: {
-      badge: "सुरक्षित न्यायसेतु प्रमाणीकरण",
+      badge: "सुरक्षित कानूनकोश प्रमाणीकरण",
       clientRegTitle: "क्लाइंट / यूज़र पंजीकरण",
       lawyerRegTitle: "वकील / अधिवक्ता पंजीकरण",
       clientLoginTitle: "क्लाइंट / यूज़र लॉगिन",
@@ -314,7 +314,7 @@ export const TRANSLATIONS = {
       completeSetupBtn: "प्रोफ़ाइल सेटअप पूरा करें",
       authenticating: "प्रमाणीकरण हो रहा है...",
       alreadyHaveAccount: "पहले से खाता है? यहाँ लॉगिन करें",
-      newToPlatform: "न्यायसेतु पर नए हैं? नया खाता बनाएं",
+      newToPlatform: "कानूनकोश पर नए हैं? नया खाता बनाएं",
       scryptBadge: "सुरक्षित एन्क्रिप्टेड खाता",
       rbacBadge: "समर्पित रोल कार्यक्षेत्र",
       otpBadge: "सत्यापित बार ऑनबोर्डिंग",
@@ -357,7 +357,7 @@ export const TRANSLATIONS = {
         "सामान्य कानूनी जानकारी और शोध सहायता — यह किसी योग्य अधिवक्ता की सलाह का विकल्प नहीं है।",
       tryCitizenAi: "नागरिक AI आज़माएं",
       suiteLabel: "एकीकृत सूट",
-      suiteTitle: "न्यायसेतु प्लेटफ़ॉर्म की क्षमताएं देखें",
+      suiteTitle: "कानूनकोश प्लेटफ़ॉर्म की क्षमताएं देखें",
       suiteSubtitle:
         "भारतीय अधिनियमों, न्यायालय के निर्णयों और चैंबर्स प्रैक्टिस के लिए विशेष रूप से निर्मित कानूनी AI।",
       exploreCapability: "विस्तार से देखें",
@@ -371,7 +371,7 @@ export const TRANSLATIONS = {
         "सरल भाषा गाइड और न्यायालय के निर्णयों के साथ केंद्रीय व राज्य अधिनियमों को समझें।",
       exploreArrow: "देखें →",
       archLabel: "सिस्टम आर्किटेक्चर",
-      archTitle: "न्यायसेतु कानूनी जानकारी कैसे प्रोसेस करता है",
+      archTitle: "कानूनकोश कानूनी जानकारी कैसे प्रोसेस करता है",
       archSubtitle:
         "गलत उद्धरणों को रोकने और सत्यापित संदर्भ देने के लिए 4-चरणीय प्रक्रिया।",
       faqLabel: "सामान्य प्रश्न",
@@ -379,7 +379,7 @@ export const TRANSLATIONS = {
       faqSubtitle:
         "भारतीय कानूनी AI शोध, गोपनीयता और BCI अनुपालन के बारे में मुख्य जानकारी।",
       startFreeBadge: "मुफ़्त शुरू करें · कोई कार्ड आवश्यक नहीं",
-      startTitle: "न्यायसेतु के साथ भारतीय कानून की खोज शुरू करें",
+      startTitle: "कानूनकोश के साथ भारतीय कानून की खोज शुरू करें",
       startSubtitle:
         "AI कानूनी सहायता, सत्यापित निर्णय शोध, नोटिस सारांश और चैंबर्स प्रैक्टिस CRM के लिए अपना मुफ़्त खाता बनाएं।",
       topBtn: "ऊपर",
@@ -424,7 +424,7 @@ export const TRANSLATIONS = {
       citizenDocTab: "नोटिस सारांश",
       summarizerTitleCitizen: "सरल भाषा कानूनी दस्तावेज़ सारांशक",
       summarizerTitleLawyer: "अधिवक्ता केस और दस्तावेज़ विश्लेषण",
-      marketplaceHeroTitle: "न्यायसेतु सत्यापित लॉयर चैंबर",
+      marketplaceHeroTitle: "कानूनकोश सत्यापित लॉयर चैंबर",
       servicesHeroTitle: "संपूर्ण कानूनी विश्लेषण और प्रैक्टिस प्रबंधन",
       contactHeroTitle: "हमसे संपर्क करें",
       aboutHeroTitle: "भारत में न्याय को सुलभ बनाना",

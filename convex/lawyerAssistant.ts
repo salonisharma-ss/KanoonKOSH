@@ -14,7 +14,7 @@ function buildLawyerSysPrompt(mode: string, language: "EN" | "HI"): string {
       ? "Reply primarily in clear Hindi (Devanagari) with exact English Indian statutory terms and case names."
       : "Reply in crisp, authoritative Indian legal English suitable for practicing advocates.";
 
-  return `You are NyayaSetu's Advocate Legal Research & Practice Assistant strictly for licensed Indian advocates and legal chambers.
+  return `You are KanoonKOSH's Advocate Legal Research & Practice Assistant strictly for licensed Indian advocates and legal chambers.
 Current Focus Mode: ${mode.replace("_", " ").toUpperCase()}.
 ${langRule}
 

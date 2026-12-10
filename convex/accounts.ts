@@ -312,7 +312,7 @@ export const completeRegistration = mutation({
     } else {
       await createNotification(ctx, {
         userId,
-        title: "Welcome to NyayaSetu",
+        title: "Welcome to KanoonKOSH",
         message:
           "Your client account is ready. Use the AI Legal Assistant, Document Summarizer, or Find a Verified Lawyer.",
         type: "system",
@@ -562,7 +562,7 @@ export const verifyAndConsumeResetToken = internalMutation({
     await createNotification(ctx, {
       userId: match.userId,
       title: "Password Reset Completed",
-      message: "Your NyayaSetu account password was successfully updated and prior sessions invalidated.",
+      message: "Your KanoonKOSH account password was successfully updated and prior sessions invalidated.",
       type: "system",
     });
 

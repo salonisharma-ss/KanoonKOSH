@@ -229,7 +229,7 @@ export const reviewLawyerProfile = mutation({
           ? "Advocate Verification Revoked"
           : "Verification Needs Attention",
       message: verified
-        ? "Your Bar Council credentials have been approved by the Administrator. Your chambers are now live in NyayaSetu Lawyer Chamber."
+        ? "Your Bar Council credentials have been approved by the Administrator. Your chambers are now live in KanoonKOSH Lawyer Chamber."
         : cleanRemarks
           ? `Verification status updated to ${args.decision}: ${cleanRemarks}`
           : "Your Bar Council verification status was updated. Please review your credentials in Profile & KYC.",
@@ -278,7 +278,7 @@ export const bulkApproveVerifiedLawyers = mutation({
       await createNotification(ctx, {
         userId: p.userId,
         title: "Bar Council Profile Verified",
-        message: "Your verified advocate profile is now live in the NyayaSetu Lawyer Chamber.",
+        message: "Your verified advocate profile is now live in the KanoonKOSH Lawyer Chamber.",
         type: "verification",
         link: "/dashboard?tab=profile",
       });
@@ -768,7 +768,7 @@ export const listPlatformUsers = query({
         return {
           _id: p._id,
           userId: p.userId,
-          displayName: p.displayName || "NyayaSetu User",
+          displayName: p.displayName || "KanoonKOSH User",
           email: p.email || "",
           phone: p.phone || "",
           city: p.city || "",

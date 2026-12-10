@@ -74,7 +74,7 @@ function Leads() {
             Consented Citizen Inquiries
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-500">
-            Citizens who used the NyayaSetu Assistant and explicitly consented to be contacted by verified advocates.
+            Citizens who used the KanoonKOSH Assistant and explicitly consented to be contacted by verified advocates.
           </p>
         </div>
 

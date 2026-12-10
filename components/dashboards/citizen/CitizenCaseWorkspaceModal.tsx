@@ -235,7 +235,7 @@ export default function CitizenCaseWorkspaceModal({
 
     const payload = {
       title: `Case Report: ${caseItem.title}`,
-      subtitle: `NyayaSetu Citizen Case History · Generated ${new Date().toLocaleDateString("en-IN")}`,
+      subtitle: `KanoonKOSH Citizen Case History · Generated ${new Date().toLocaleDateString("en-IN")}`,
       badge: caseItem.status.replace("_", " ").toUpperCase(),
       sections,
     };

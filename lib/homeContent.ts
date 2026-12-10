@@ -262,24 +262,24 @@ export const HOME_CONTENT: Record<
     ],
     faqs: [
       {
-        q: "What is NyayaSetu and how does it work?",
-        a: "NyayaSetu is an AI-powered legal intelligence, judgment summarization, and practice management platform built specifically for Indian law. It assists citizens in understanding legal notices and rights in plain language, while providing advocates with grounded precedent research, matter checklists, and assisted legal drafting.",
+        q: "What is KanoonKOSH and how does it work?",
+        a: "KanoonKOSH is an AI-powered legal intelligence, judgment summarization, and practice management platform built specifically for Indian law. It assists citizens in understanding legal notices and rights in plain language, while providing advocates with grounded precedent research, matter checklists, and assisted legal drafting.",
       },
       {
         q: "Can citizens ask legal questions for free?",
-        a: "Yes. NyayaSetu offers free access for citizens to ask plain-language questions, analyze notices, and search the verified advocate directory. It provides general statutory information and does not replace the counsel of a licensed advocate.",
+        a: "Yes. KanoonKOSH offers free access for citizens to ask plain-language questions, analyze notices, and search the verified advocate directory. It provides general statutory information and does not replace the counsel of a licensed advocate.",
       },
       {
-        q: "Does NyayaSetu cover the new criminal laws (BNS, BNSS, BSA)?",
+        q: "Does KanoonKOSH cover the new criminal laws (BNS, BNSS, BSA)?",
         a: "Yes. The platform indexes the Bharatiya Nyaya Sanhita (BNS 2023), Bharatiya Nagarik Suraksha Sanhita (BNSS 2023), and Bharatiya Sakshya Adhiniyam (BSA 2023), allowing you to research provisions, bail rules, and procedural changes.",
       },
       {
         q: "Are the legal citations and judgments verified?",
-        a: "Yes. NyayaSetu anchors legal research directly in authentic Indian legal corpora (Supreme Court & High Court judgments and Central Acts). The platform verifies each judicial citation against indexed court records.",
+        a: "Yes. KanoonKOSH anchors legal research directly in authentic Indian legal corpora (Supreme Court & High Court judgments and Central Acts). The platform verifies each judicial citation against indexed court records.",
       },
       {
         q: "How does the platform comply with Bar Council of India (BCI) rules?",
-        a: "As per Rule 36 of the Bar Council of India Rules, advocates are not permitted to advertise or solicit briefs. NyayaSetu operates strictly as an informational technology platform and neutral directory. We do not rank advocates, charge client commissions, or promote legal practices.",
+        a: "As per Rule 36 of the Bar Council of India Rules, advocates are not permitted to advertise or solicit briefs. KanoonKOSH operates strictly as an informational technology platform and neutral directory. We do not rank advocates, charge client commissions, or promote legal practices.",
       },
       {
         q: "Is my personal legal data kept private?",
@@ -507,8 +507,8 @@ export const HOME_CONTENT: Record<
     ],
     faqs: [
       {
-        q: "NyayaSetu क्या है और यह कैसे काम करता है?",
-        a: "NyayaSetu भारतीय कानून के लिए विशेष रूप से बनाया गया एक AI कानूनी विश्लेषण, दस्तावेज़ सारांश और प्रैक्टिस प्रबंधन प्लेटफॉर्म है। यह नागरिकों को सरल भाषा में उनके अधिकार समझाता है और वकीलों को ग्राउंडेड रिसर्च व केस प्रबंधन सुविधा देता है।",
+        q: "KanoonKOSH क्या है और यह कैसे काम करता है?",
+        a: "कानूनकोश (KanoonKOSH) भारतीय कानून के लिए विशेष रूप से बनाया गया एक AI कानूनी विश्लेषण, दस्तावेज़ सारांश और प्रैक्टिस प्रबंधन प्लेटफॉर्म है। यह नागरिकों को सरल भाषा में उनके अधिकार समझाता है और वकीलों को ग्राउंडेड रिसर्च व केस प्रबंधन सुविधा देता है।",
       },
       {
         q: "क्या आम नागरिक मुफ़्त में कानूनी सवाल पूछ सकते हैं?",
@@ -520,11 +520,11 @@ export const HOME_CONTENT: Record<
       },
       {
         q: "क्या AI द्वारा दिए गए केस और धाराएं विश्वसनीय हैं?",
-        a: "हाँ। NyayaSetu प्रामाणिक भारतीय कानूनी स्रोतों और सत्यापित न्यायिक रिकॉर्ड का उपयोग करता है ताकि नकली केस उद्धरण न बनें।",
+        a: "हाँ। KanoonKOSH प्रामाणिक भारतीय कानूनी स्रोतों और सत्यापित न्यायिक रिकॉर्ड का उपयोग करता है ताकि नकली केस उद्धरण न बनें।",
       },
       {
         q: "यह Bar Council of India (BCI) नियमों का पालन कैसे करता है?",
-        a: "BCI नियम 36 के अनुसार वकील विज्ञापन या काम की याचना नहीं कर सकते। NyayaSetu एक तटस्थ सूचना प्लेटफॉर्म है जो वकीलों की रैंकिंग नहीं करता और न ही कोई कमीशन लेता है।",
+        a: "BCI नियम 36 के अनुसार वकील विज्ञापन या काम की याचना नहीं कर सकते। KanoonKOSH एक तटस्थ सूचना प्लेटफॉर्म है जो वकीलों की रैंकिंग नहीं करता और न ही कोई कमीशन लेता है।",
       },
       {
         q: "क्या मेरा व्यक्तिगत डेटा सुरक्षित रहता है?",

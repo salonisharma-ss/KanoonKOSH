@@ -121,7 +121,7 @@ function CitizenPortalContent() {
     {
       role: "assistant",
       content:
-        "Namaste! I am your NyayaSetu Citizen Legal Assistant. Describe your situation in plain words — for example, 'My landlord won’t return my security deposit' or 'I had an accident and need insurance compensation.' I will explain your legal rights, statutory rules, and help you connect with verified advocates.",
+        "Namaste! I am your KanoonKOSH Citizen Legal Assistant. Describe your situation in plain words — for example, 'My landlord won’t return my security deposit' or 'I had an accident and need insurance compensation.' I will explain your legal rights, statutory rules, and help you connect with verified advocates.",
       timestamp: "Just now",
     },
   ]);
@@ -508,7 +508,7 @@ function CitizenPortalContent() {
                 {t.pages.citizenTitle}
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
-                Clear Indian legal rights · Automatic privacy protection · Saved in NyayaSetu Secure Vault.
+                Clear Indian legal rights · Automatic privacy protection · Saved in KanoonKOSH Secure Vault.
               </p>
             </div>
 
@@ -672,7 +672,7 @@ function CitizenPortalContent() {
                                   type="button"
                                   onClick={() =>
                                     exportFormattedPdf({
-                                      title: "NyayaSetu Legal Guidance",
+                                      title: "KanoonKOSH Legal Guidance",
                                       badge: lang === "HI" ? "हिन्दी" : "Indian Law AI",
                                       sections: [{ heading: "Legal Guidance", body: m.content }],
                                     })
@@ -1001,7 +1001,7 @@ function CitizenPortalContent() {
                 <div className="kanoon-card space-y-3">
                   <h3 className="text-sm font-black text-[#081a33]">Upload Legal Document</h3>
                   <p className="text-[11px] text-slate-500">
-                    Supports PDFs up to 1,000 pages, DOCX, TXT &amp; photos. Extracted text stays private and encrypted in NyayaSetu Secure Vault.
+                    Supports PDFs up to 1,000 pages, DOCX, TXT &amp; photos. Extracted text stays private and encrypted in KanoonKOSH Secure Vault.
                   </p>
 
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-xs font-bold text-slate-700 hover:border-blue-400">
@@ -1109,7 +1109,7 @@ function CitizenPortalContent() {
                       Click &ldquo;Summarize Document with AI&rdquo;
                     </h4>
                     <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-                      Your uploaded file and structured summary will be saved securely in your NyayaSetu Vault for download.
+                      Your uploaded file and structured summary will be saved securely in your KanoonKOSH Vault for download.
                     </p>
                   </div>
                 ) : (

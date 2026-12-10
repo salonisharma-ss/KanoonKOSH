@@ -2,7 +2,7 @@
   "name": "nyayasetu",
   "version": "0.1.0",
   "private": true,
-  "description": "NyayaSetu (LexSynq) — Indian LegalTech SaaS on Convex + Next.js.",
+  "description": "KanoonKOSH — Indian LegalTech SaaS on Convex + Next.js.",
   "scripts": {
     "dev": "npm-run-all --parallel dev:web dev:convex",
     "dev:web": "next dev",

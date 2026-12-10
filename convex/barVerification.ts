@@ -160,7 +160,7 @@ export const saveVerificationResultInternal = internalMutation({
       eventType: "ai_run",
       title: `Automated Verification Decision: ${args.decision.replace("_", " ").toUpperCase()}`,
       detail: `${args.aiSummary} (Supporting confidence indicator: ${args.confidenceScore}%)`,
-      actor: "NyayaSetu AI Verification Engine",
+      actor: "KanoonKOSH AI Verification Engine",
       createdAt: now,
     });
 
@@ -282,7 +282,7 @@ export const runAdvocateVerificationPipeline = action({
           `[Govt ID]: ${(lp.govIdExtractedText || "").slice(0, 800)}`;
         const llm = await complete(
           "privileged",
-          "You are NyayaSetu's Bar Verification Document Analyst. Provide a concise 2-sentence verification observation checking name, enrolment number, council consistency, and any red flags without claiming absolute legal proof.",
+          "You are KanoonKOSH's Bar Verification Document Analyst. Provide a concise 2-sentence verification observation checking name, enrolment number, council consistency, and any red flags without claiming absolute legal proof.",
           prompt,
           { maxTokens: 300 },
         );

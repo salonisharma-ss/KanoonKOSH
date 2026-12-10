@@ -71,7 +71,7 @@ export function exportFormattedPdf({
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(title)} — NyayaSetu</title>
+  <title>${escapeHtml(title)} — KanoonKOSH</title>
   <style>
     @page { margin: 18mm 16mm; }
     * { box-sizing: border-box; }
@@ -135,7 +135,7 @@ export function exportFormattedPdf({
 <body>
   <div class="header">
     <div>
-      <div class="brand">Nyaya<span>Setu</span> · Indian Legal Intelligence</div>
+      <div class="brand">Kanoon<span>KOSH</span> · Indian Legal Intelligence</div>
       <h1>${escapeHtml(title)}</h1>
       ${subtitle ? `<p class="sub">${escapeHtml(subtitle)}</p>` : ""}
     </div>
@@ -143,7 +143,7 @@ export function exportFormattedPdf({
   </div>
   ${sectionsHtml}
   <div class="footer">
-    Generated on ${escapeHtml(new Date().toLocaleString("en-IN"))} via NyayaSetu. Informational &amp; research assistance only — review with a qualified Bar Council advocate before formal court filing.
+    Generated on ${escapeHtml(new Date().toLocaleString("en-IN"))} via KanoonKOSH. Informational &amp; research assistance only — review with a qualified Bar Council advocate before formal court filing.
   </div>
   <script>
     window.onload = function() {

@@ -51,7 +51,7 @@ function SignUpShell() {
             <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between overflow-hidden bg-[#0b1728] p-8 text-white">
               <Image
                 src="/images/citizen-help.jpg.avif"
-                alt="NyayaSetu Client & Advocate Registration"
+                alt="KanoonKOSH Client & Advocate Registration"
                 fill
                 priority
                 className="object-cover opacity-25"
@@ -65,7 +65,7 @@ function SignUpShell() {
                 </div>
 
                 <h2 className="mt-5 text-2xl sm:text-3xl font-black text-white leading-snug">
-                  Join NyayaSetu Legal Technology Platform
+                  Join KanoonKOSH Legal Technology Platform
                 </h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-300">
                   Register as a Client / General User or as a Lawyer / Legal Professional with State Bar Council credentials.
@@ -105,7 +105,7 @@ function SignUpShell() {
               </div>
 
               <div className="relative z-10 text-[11px] text-slate-400 pt-4">
-                © {new Date().getFullYear()} NyayaSetu. Built for India.
+                © {new Date().getFullYear()} KanoonKOSH. Built for India.
               </div>
             </div>
 

@@ -1,4 +1,4 @@
-# ⚖️ NyayaSetu — Indian LegalTech & Practice Management Platform
+# ⚖️ KanoonKOSH — Indian LegalTech & Practice Management Platform
 
 ### Bilingual AI Legal Intelligence • Document Summarization • Chambers CRM • Advocate Marketplace
 

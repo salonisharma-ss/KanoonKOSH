@@ -36,14 +36,14 @@ function downloadIcsCalendar(events: UnifiedEvent[]) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//NyayaSetu//Advocate Practice Calendar//EN",
+    "PRODID:-//KanoonKOSH//Advocate Practice Calendar//EN",
   ];
   for (const ev of events) {
     if (!/^\d{4}-\d{2}-\d{2}/.test(ev.date)) continue;
     const stamp = ev.date.replace(/-/g, "").slice(0, 8);
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${ev.id}@nyayasetu.in`,
+      `UID:${ev.id}@kanoonkosh.in`,
       `DTSTART;VALUE=DATE:${stamp}`,
       `SUMMARY:[${ev.kind.toUpperCase()}] ${ev.title.replace(/\r?\n/g, " ")}`,
       `DESCRIPTION:${ev.subtitle.replace(/\r?\n/g, " ")}`,
@@ -55,7 +55,7 @@ function downloadIcsCalendar(events: UnifiedEvent[]) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `nyayasetu-practice-calendar-${new Date().toISOString().slice(0, 10)}.ics`;
+  a.download = `kanoonkosh-practice-calendar-${new Date().toISOString().slice(0, 10)}.ics`;
   a.click();
   URL.revokeObjectURL(url);
 }
