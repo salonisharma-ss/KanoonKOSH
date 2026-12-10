@@ -6,6 +6,9 @@ import { useState, useEffect } from "react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import WorkspaceShell from "@/components/WorkspaceShell";
+import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import {
   ArrowLeft,
   Bell,
@@ -58,35 +61,37 @@ const AVAILABLE_LANGUAGES = [
 
 export default function ProfilePage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900 font-serif">
-      <Nav />
-
+    <>
       <Unauthenticated>
-        <main className="page-container flex-1 py-16 flex items-center justify-center">
-          <div className="card max-w-md w-full text-center p-8 shadow-xl">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-              <Lock size={28} />
+        <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900 font-serif">
+          <Nav />
+          <main className="page-container flex-1 py-16 flex items-center justify-center">
+            <div className="card max-w-md w-full text-center p-8 shadow-xl">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                <Lock size={28} />
+              </div>
+              <h1 className="mt-4 text-2xl font-bold text-slate-900">Sign In Required</h1>
+              <p className="mt-2 text-xs sm:text-sm text-slate-500">
+                Please sign in to view and manage your citizen or advocate profile.
+              </p>
+              <Link href="/auth" className="btn-primary mt-6 w-full py-2.5 font-bold text-sm">
+                Sign In to Your Account
+              </Link>
             </div>
-            <h1 className="mt-4 text-2xl font-bold text-slate-900">Sign In Required</h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-500">
-              Please sign in to view and manage your citizen or advocate profile.
-            </p>
-            <Link href="/auth" className="btn-primary mt-6 w-full py-2.5 font-bold text-sm">
-              Sign In to Your Account
-            </Link>
-          </div>
-        </main>
-        <Footer />
+          </main>
+          <Footer />
+        </div>
       </Unauthenticated>
 
       <Authenticated>
         <ProfileContent />
       </Authenticated>
-    </div>
+    </>
   );
 }
 
 function ProfileContent() {
+  const { t } = useLanguage();
   const account = useQuery(api.accounts.me);
   const { signOut } = useAuthActions();
 
@@ -199,16 +204,27 @@ function ProfileContent() {
     }
   }
 
+  const navItems = isAdvocate
+    ? getAdvocateWorkspaceNav(t, { isFirmAdmin: account?.role === "firm_admin" })
+    : getCitizenWorkspaceNav(t);
+
   return (
-    <main className="page-container flex-1 max-w-4xl space-y-6 py-8">
-      {/* Back Link */}
-      <Link
-        href={isAdvocate ? "/dashboard" : "/user-dashboard"}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline"
-      >
-        <ArrowLeft size={14} />
-        <span>{isAdvocate ? "Back to Lawyer Dashboard" : "Back to User Dashboard"}</span>
-      </Link>
+    <WorkspaceShell
+      roleLabel={isAdvocate ? "Advocate Chambers" : "Client Workspace"}
+      workspaceTitle="Account Profile & Security"
+      workspaceSubtitle="Manage your profile photo, personal particulars, and privacy controls"
+      navItems={navItems}
+      activeId={isAdvocate ? "profile" : "settings"}
+    >
+      <div className="max-w-4xl space-y-6">
+        {/* Back Link */}
+        <Link
+          href={isAdvocate ? "/dashboard" : "/user-dashboard"}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline"
+        >
+          <ArrowLeft size={14} />
+          <span>{isAdvocate ? "Back to Advocate Chambers" : "Back to Client Workspace"}</span>
+        </Link>
 
       {/* Profile Header Hero Card */}
       <section className="card overflow-hidden p-0 border-slate-200/90 shadow-lg">
@@ -595,8 +611,8 @@ function ProfileContent() {
                   <Lock size={18} />
                 </div>
                 <div>
-                  <p className="text-xs sm:text-sm font-bold text-slate-900">Cryptographic Authentication</p>
-                  <p className="text-[11px] text-slate-500">Secured via Convex Auth PBKDF2 cryptographic hashing</p>
+                  <p className="text-xs sm:text-sm font-bold text-slate-900">Encrypted Account Authentication</p>
+                  <p className="text-[11px] text-slate-500">Protected with industry-standard cryptographic password hashing</p>
                 </div>
               </div>
               <span className="badge-success text-[10px] font-bold">Encrypted</span>
@@ -638,6 +654,7 @@ function ProfileContent() {
           </div>
         </div>
       )}
-    </main>
+      </div>
+    </WorkspaceShell>
   );
 }

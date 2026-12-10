@@ -3,6 +3,7 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   MessageSquare,
@@ -42,6 +43,7 @@ import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/upload
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
+import WorkspaceShell from "@/components/WorkspaceShell";
 import CitizenCaseWorkspaceModal from "@/components/dashboards/citizen/CitizenCaseWorkspaceModal";
 import {
   CitizenVaultPanel,
@@ -82,6 +84,7 @@ const TABS: { id: UserTab; label: string; icon: any }[] = [
 
 export default function UserDashboardView() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const me = useQuery(api.accounts.me);
   const myCases = useQuery(api.citizenCases.listMyCases);
   const myBookings = useQuery(api.marketplace.myBookingsAsCitizen);
@@ -93,9 +96,33 @@ export default function UserDashboardView() {
   const [activeTab, setActiveTab] = useState<UserTab>("overview");
   const unreadCount = notifications?.filter((n: any) => !n.read).length ?? 0;
 
-  const userTabs: { id: UserTab; label: string; icon: any }[] = [
+  useEffect(() => {
+    const tabParam = searchParams.get("tab") as UserTab | null;
+    if (
+      tabParam &&
+      [
+        "overview",
+        "cases",
+        "hearings",
+        "vault",
+        "assistant",
+        "summarizer",
+        "lawyers",
+        "saved",
+        "appointments",
+        "documents",
+        "notifications",
+        "support",
+        "settings",
+      ].includes(tabParam)
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  const userTabs: { id: UserTab; label: string; icon: any; badge?: number }[] = [
     { id: "overview", label: t.dashboards.userTabs.overview, icon: LayoutDashboard },
-    { id: "cases", label: t.dashboards.userTabs.cases, icon: Briefcase },
+    { id: "cases", label: t.dashboards.userTabs.cases, icon: Briefcase, badge: myCases?.filter((c: any) => c.status !== "closed").length },
     { id: "hearings", label: "Hearing Calendar", icon: Calendar },
     { id: "vault", label: "Document Vault", icon: FolderOpen },
     { id: "assistant", label: t.dashboards.userTabs.assistant, icon: MessageSquare },
@@ -104,111 +131,107 @@ export default function UserDashboardView() {
     { id: "saved", label: t.dashboards.userTabs.saved, icon: Bookmark },
     { id: "appointments", label: "Consultation History", icon: Clock },
     { id: "documents", label: t.dashboards.userTabs.documents, icon: FileText },
-    { id: "notifications", label: t.dashboards.userTabs.notifications, icon: Bell },
+    { id: "notifications", label: t.dashboards.userTabs.notifications, icon: Bell, badge: unreadCount },
     { id: "support", label: "Support & Privacy", icon: HelpCircle },
     { id: "settings", label: t.dashboards.userTabs.settings, icon: Settings },
   ];
 
+  const activeTabMeta = userTabs.find((x) => x.id === activeTab);
+
   return (
-    <div className="space-y-6">
-      {/* Personalized Welcome Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-8">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
-        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="flex items-start gap-4">
-            <div className="h-14 w-14 rounded-2xl border border-white/20 bg-white/10 flex items-center justify-center overflow-hidden shrink-0 font-black text-base text-amber-300">
-              {me?.photoUrl ? (
-                <img
-                  src={me.photoUrl}
-                  alt={me?.name || "Client"}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <UserCheck size={22} />
-              )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="section-label text-amber-300">{t.dashboards.clientPortalLabel}</p>
-              </div>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-black">
-                {t.dashboards.clientWelcomePrefix}, {me?.name || "NyayaSetu Client"}
-              </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                <span>{me?.email}</span>
-                {me?.city && (
-                  <>
-                    <span className="text-slate-500">•</span>
-                    <span className="flex items-center gap-1">
-                      <MapPin size={12} className="text-amber-300" /> {me.city}
-                    </span>
-                  </>
-                )}
-                <span className="text-slate-500">•</span>
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/20">
-                  {t.dashboards.clientActiveBadge}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("assistant")}
-              className="btn-primary text-xs px-4 py-2"
-            >
-              <MessageSquare size={14} />
-              <span>{t.dashboards.askLegalAi}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("lawyers")}
-              className="btn-outline-dark text-xs px-4 py-2"
-            >
-              <Search size={14} />
-              <span>{t.dashboards.findLawyer}</span>
-            </button>
-          </div>
+    <WorkspaceShell
+      roleLabel={t.dashboards.clientPortalLabel}
+      workspaceTitle={activeTabMeta?.label || "Client Legal Workspace"}
+      workspaceSubtitle={`${me?.name || "Client"}${me?.city ? ` · ${me.city}` : ""} · ${t.dashboards.clientActiveBadge}`}
+      navItems={userTabs}
+      activeId={activeTab}
+      onSelect={(id) => setActiveTab(id as UserTab)}
+      quickActions={
+        <div className="hidden md:flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("assistant")}
+            className="btn-primary text-xs px-3 py-1.5"
+          >
+            <MessageSquare size={13} />
+            <span>{t.dashboards.askLegalAi}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("lawyers")}
+            className="btn-outline text-xs px-3 py-1.5"
+          >
+            <Search size={13} />
+            <span>{t.dashboards.findLawyer}</span>
+          </button>
         </div>
-      </section>
-
-      {/* Dashboard Shell: Sidebar + Main Content */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Sidebar Navigation */}
-        <aside className="lg:col-span-3">
-          <div className="kanoon-card p-3 space-y-1">
-            {userTabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                    active
-                      ? "bg-[#081a33] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-[#081a33]"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon size={15} className={active ? "text-amber-300" : "text-slate-400"} />
-                    <span>{tab.label}</span>
-                  </span>
-                  {tab.id === "notifications" && unreadCount > 0 && (
-                    <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">
-                      {unreadCount}
-                    </span>
+      }
+    >
+      <div className="space-y-6">
+        {/* Personalized Client Header Strip */}
+        {activeTab === "overview" && (
+          <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-xl sm:p-7">
+            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
+            <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+              <div className="flex items-start gap-4">
+                <div className="h-14 w-14 rounded-2xl border border-white/20 bg-white/10 flex items-center justify-center overflow-hidden shrink-0 font-black text-base text-amber-300">
+                  {me?.photoUrl ? (
+                    <img
+                      src={me.photoUrl}
+                      alt={me?.name || "Client"}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <UserCheck size={22} />
                   )}
-                </button>
-              );
-            })}
-          </div>
-        </aside>
+                </div>
+                <div>
+                  <p className="section-label text-amber-300">{t.dashboards.clientPortalLabel}</p>
+                  <h2 className="mt-1 text-2xl sm:text-3xl font-black">
+                    {t.dashboards.clientWelcomePrefix}, {me?.name || "NyayaSetu Client"}
+                  </h2>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                    <span>{me?.email}</span>
+                    {me?.city && (
+                      <>
+                        <span className="text-slate-500">•</span>
+                        <span className="flex items-center gap-1">
+                          <MapPin size={12} className="text-amber-300" /> {me.city}
+                        </span>
+                      </>
+                    )}
+                    <span className="text-slate-500">•</span>
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/20">
+                      {t.dashboards.clientActiveBadge}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-        {/* Active Panel */}
-        <div className="lg:col-span-9 space-y-6">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("cases")}
+                  className="btn-primary text-xs px-4 py-2"
+                >
+                  <Briefcase size={14} />
+                  <span>Open Case Intelligence</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("vault")}
+                  className="btn-outline-dark text-xs px-4 py-2"
+                >
+                  <FolderOpen size={14} />
+                  <span>Document Vault</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Full-Width Workspace Content */}
+        <div className="space-y-6">
           {activeTab === "overview" && (
             <OverviewPanel
               me={me}
@@ -267,7 +290,7 @@ export default function UserDashboardView() {
           {activeTab === "settings" && <ClientSettingsPanel me={me} />}
         </div>
       </div>
-    </div>
+    </WorkspaceShell>
   );
 }
 

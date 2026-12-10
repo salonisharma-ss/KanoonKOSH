@@ -4,8 +4,10 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
-import Nav from "@/components/Nav";
 import RoleGuard from "@/components/RoleGuard";
+import WorkspaceShell from "@/components/WorkspaceShell";
+import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav } from "@/lib/workspaceNav";
 import {
   Users,
   Phone,
@@ -28,16 +30,19 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 export default function LeadsPage() {
+  const { t } = useLanguage();
   return (
-    <div className="flex min-h-screen flex-col bg-[#f6f8fc] text-[#081a33]">
-      <Nav />
-
-      <main className="page-container flex-1 py-8">
-        <RoleGuard requiredRole="advocate">
-          <Leads />
-        </RoleGuard>
-      </main>
-    </div>
+    <RoleGuard requiredRole="advocate">
+      <WorkspaceShell
+        roleLabel="Advocate Chambers"
+        workspaceTitle="Consented Citizen Leads"
+        workspaceSubtitle="Citizens who explicitly requested legal guidance and consented to share their intake summary"
+        navItems={getAdvocateWorkspaceNav(t)}
+        activeId="leads"
+      >
+        <Leads />
+      </WorkspaceShell>
+    </RoleGuard>
   );
 }
 

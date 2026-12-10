@@ -23,7 +23,9 @@ import {
 import { api } from "@/convex/_generated/api";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
+import WorkspaceShell from "@/components/WorkspaceShell";
 import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
@@ -113,8 +115,8 @@ export default function SummarizerPage() {
       const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
       setExtractNotice(
         lang === "HI"
-          ? `${prepared.fileName} (${pagesLabel}बैकएंड में सुरक्षित) — सारांश के लिए तैयार।`
-          : `${prepared.fileName} (${pagesLabel}stored securely in backend) — ready to summarize.`,
+          ? `${prepared.fileName} (${pagesLabel}वॉल्ट में सुरक्षित) — सारांश के लिए तैयार।`
+          : `${prepared.fileName} (${pagesLabel}secured in vault) — ready to summarize.`,
       );
     } catch (err) {
       setPreparedDoc(null);
@@ -208,10 +210,22 @@ export default function SummarizerPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
-      <Nav />
-
-      <main className="page-container flex-1 py-8 space-y-6">
+    <WorkspaceShell
+      roleLabel={mode === "advocate" ? "Advocate Chambers" : "Client Workspace"}
+      workspaceTitle={
+        mode === "advocate"
+          ? t.pages.summarizerTitleLawyer
+          : t.pages.summarizerTitleCitizen
+      }
+      workspaceSubtitle="Supports PDFs up to 1,000 pages, DOCX, TXT & images with Word & PDF export"
+      navItems={
+        mode === "advocate"
+          ? getAdvocateWorkspaceNav(t)
+          : getCitizenWorkspaceNav(t)
+      }
+      activeId="summarizer"
+    >
+      <div className="space-y-6">
         {/* Header */}
         <section className="rounded-3xl bg-[#081a33] p-6 sm:p-8 text-white shadow-xl">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -275,13 +289,13 @@ export default function SummarizerPage() {
                   )}
                   <span className="text-xs font-bold text-slate-700">
                     {extracting
-                      ? "Processing document in backend..."
+                      ? "Reading and securing document..."
                       : preparedDoc
                         ? `Ready: ${preparedDoc.fileName}`
                         : "Click to upload .pdf (up to 1,000 pages), .docx, .txt, or photo"}
                   </span>
                   <span className="mt-1 text-[11px] text-slate-400">
-                    Extracted text stays hidden &amp; encrypted in Convex backend
+                    Extracted text stays private &amp; encrypted inside NyayaSetu Secure Vault
                   </span>
                   <input
                     type="file"
@@ -298,7 +312,7 @@ export default function SummarizerPage() {
                       <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
                       <span className="truncate font-semibold">
                         {preparedDoc.fileName}
-                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored in backend
+                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Secured in Vault
                       </span>
                     </div>
                     <button
@@ -569,7 +583,7 @@ export default function SummarizerPage() {
             )}
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </WorkspaceShell>
   );
 }

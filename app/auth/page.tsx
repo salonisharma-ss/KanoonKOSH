@@ -55,7 +55,7 @@ function AuthContent() {
                   Accessible Justice, Powered by AI
                 </h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                  Separate Client and Lawyer portals with role-based access control, plain-language legal guidance, document summaries, and verified advocate discovery.
+                  Dedicated Client and Advocate portals with encrypted privacy, plain-language legal guidance, document summaries, and verified advocate discovery.
                 </p>
               </div>
 

@@ -87,7 +87,7 @@ function AuthSplitShell({
                   Dedicated Portals for Clients & Advocates
                 </h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                  Role-isolated authentication powered by Convex Auth with Scrypt password hashing, protected dashboards, and verified Bar Council onboarding.
+                  Dedicated, encrypted NyayaSetu workspaces for citizens and legal practitioners with verified Bar Council onboarding.
                 </p>
               </div>
 
@@ -97,8 +97,8 @@ function AuthSplitShell({
                     <CheckCircle2 size={16} />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-white">Role-Based Access Control</p>
-                    <p className="text-[11px] text-slate-300">Strict separation of Client and Lawyer dashboards</p>
+                    <p className="text-xs font-bold text-white">Dedicated Client &amp; Advocate Portals</p>
+                    <p className="text-[11px] text-slate-300">Role-specific workspace isolation and private case files</p>
                   </div>
                 </div>
 

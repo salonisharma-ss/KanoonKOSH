@@ -135,7 +135,7 @@ export default function ContactPage() {
               <div className="kanoon-card">
                 <h2 className="text-xl font-black text-[#081a33]">Send Us a Message</h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Your message is stored securely in our Convex database for follow-up.
+                  Your inquiry is logged securely and routed to the NyayaSetu support team for follow-up.
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">

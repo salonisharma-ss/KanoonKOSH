@@ -29,42 +29,19 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 
 function getAuthErrorMessage(error: unknown, flow: "signIn" | "signUp") {
-  const raw = error instanceof Error ? error.message : "";
-  const message = raw.toLowerCase();
-
-  if (message.includes("role mismatch")) {
-    return raw;
-  }
-  if (
-    message.includes("already exists") ||
-    message.includes("already registered") ||
-    message.includes("account exists")
-  ) {
-    return "An account with this email already exists. Please switch to Login or use Forgot Password.";
-  }
-  if (message.includes("invalid credentials") || message.includes("invalidsecret")) {
-    return "Invalid email or password. Please check your credentials and try again.";
-  }
-  if (message.includes("invalid password") || message.includes("password")) {
-    return flow === "signUp"
-      ? "Your password must be at least 8 characters long."
-      : "The email or password entered is incorrect.";
-  }
-  if (
-    message.includes("network") ||
-    message.includes("fetch") ||
-    message.includes("websocket")
-  ) {
-    return "The authentication service could not be reached. Ensure Convex is running and try again.";
-  }
-
-  return raw && raw.length < 180
-    ? raw
-    : flow === "signUp"
+  const friendly = toUserFriendlyError(
+    error,
+    flow === "signUp"
       ? "Could not create account. Please verify your details and try again."
-      : "Invalid email or password. Please try again.";
+      : "Invalid email or password. Please try again.",
+  );
+  if (friendly.toLowerCase().includes("password") && flow === "signUp") {
+    return "Your password must be at least 8 characters long.";
+  }
+  return friendly;
 }
 
 const CITIZEN_LEGAL_TOPICS = [

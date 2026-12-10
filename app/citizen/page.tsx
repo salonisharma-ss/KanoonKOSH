@@ -9,9 +9,11 @@ import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
+import WorkspaceShell from "@/components/WorkspaceShell";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 import {
@@ -450,50 +452,62 @@ function CitizenPortalContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
-      <Nav />
-
+    <>
       {/* Redirecting Unauthenticated Visitors to Sign Up */}
       <Unauthenticated>
-        <main className="mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-4 py-16">
-          <div className="kanoon-card w-full text-center py-10 space-y-3">
-            <Loader2 size={28} className="mx-auto animate-spin text-blue-600" />
-            <h1 className="text-lg font-black text-[#081a33]">
-              {lang === "HI" ? "साइन अप आवश्यक है" : "Sign Up Required"}
-            </h1>
-            <p className="text-xs text-slate-500">
-              {lang === "HI"
-                ? "AI Legal Assistant और Document Summarizer का उपयोग करने के लिए साइन अप या लॉग इन करें।"
-                : "Please create a client account or sign in to access the Legal Assistant and Document Summarizer."}
-            </p>
-            <div className="pt-2 flex justify-center gap-2.5">
-              <Link href="/signup?role=citizen" className="btn-primary text-xs px-5 py-2.5">
-                Create Free Client Account
-              </Link>
-              <Link href="/login?role=citizen" className="btn-outline text-xs px-5 py-2.5">
-                Sign In
-              </Link>
+        <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+          <Nav />
+          <main className="mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-4 py-16">
+            <div className="kanoon-card w-full text-center py-10 space-y-3">
+              <Loader2 size={28} className="mx-auto animate-spin text-blue-600" />
+              <h1 className="text-lg font-black text-[#081a33]">
+                {lang === "HI" ? "साइन अप आवश्यक है" : "Sign Up Required"}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {lang === "HI"
+                  ? "AI Legal Assistant और Document Summarizer का उपयोग करने के लिए साइन अप या लॉग इन करें।"
+                  : "Please create a client account or sign in to access the Legal Assistant and Document Summarizer."}
+              </p>
+              <div className="pt-2 flex justify-center gap-2.5">
+                <Link href="/signup?role=citizen" className="btn-primary text-xs px-5 py-2.5">
+                  Create Free Client Account
+                </Link>
+                <Link href="/login?role=citizen" className="btn-outline text-xs px-5 py-2.5">
+                  Sign In
+                </Link>
+              </div>
             </div>
-          </div>
-        </main>
+          </main>
+        </div>
       </Unauthenticated>
 
       {/* Authenticated Experience */}
       <Authenticated>
-        <div className="border-b border-slate-200/80 bg-white">
+        <WorkspaceShell
+          roleLabel={me?.accountType === "advocate" ? "Advocate Chambers" : "Client Workspace"}
+          workspaceTitle={t.pages.citizenTitle}
+          workspaceSubtitle="Clear Indian legal guidance · Automatic privacy protection · Saved in your secure vault"
+          navItems={
+            me?.accountType === "advocate"
+              ? getAdvocateWorkspaceNav(t)
+              : getCitizenWorkspaceNav(t)
+          }
+          activeId="assistant"
+        >
+        <div className="border-b border-slate-200/80 bg-white rounded-2xl mb-6">
           <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:px-6">
             <div>
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-[#3157d5]">
                   <Scale size={17} />
                 </span>
-                <p className="section-label">LEGAL ASSISTANT & SUMMARIZER</p>
+                <p className="section-label">LEGAL ASSISTANT &amp; SUMMARIZER</p>
               </div>
               <h1 className="mt-1 text-2xl font-black text-[#081a33]">
                 {t.pages.citizenTitle}
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
-                Clear Indian legal rights · Automatic privacy protection · Saved in Convex.
+                Clear Indian legal rights · Automatic privacy protection · Saved in NyayaSetu Secure Vault.
               </p>
             </div>
 
@@ -539,7 +553,7 @@ function CitizenPortalContent() {
           </div>
         </div>
 
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-2.5 text-xs text-blue-900">
             <div className="flex items-center gap-2">
               <ShieldCheck size={16} className="text-[#3157d5] shrink-0" />
@@ -1021,7 +1035,7 @@ function CitizenPortalContent() {
                 <div className="kanoon-card space-y-3">
                   <h3 className="text-sm font-black text-[#081a33]">Upload Legal Document</h3>
                   <p className="text-[11px] text-slate-500">
-                    Supports PDFs up to 1,000 pages, DOCX, TXT &amp; photos. Extracted text stays hidden &amp; secured in backend.
+                    Supports PDFs up to 1,000 pages, DOCX, TXT &amp; photos. Extracted text stays private and encrypted in NyayaSetu Secure Vault.
                   </p>
 
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-xs font-bold text-slate-700 hover:border-blue-400">
@@ -1032,7 +1046,7 @@ function CitizenPortalContent() {
                     )}
                     <span>
                       {docExtracting
-                        ? "Processing in backend..."
+                        ? "Processing securely..."
                         : preparedDoc
                           ? `Ready: ${preparedDoc.fileName}`
                           : "Upload .pdf (up to 1,000 pages), .docx, .txt, or photo"}
@@ -1050,7 +1064,7 @@ function CitizenPortalContent() {
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
                       <span className="truncate font-semibold">
                         {preparedDoc.fileName}
-                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Stored in backend
+                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Secured in Vault
                       </span>
                       <button
                         type="button"
@@ -1129,7 +1143,7 @@ function CitizenPortalContent() {
                       Click &ldquo;Summarize Document with AI&rdquo;
                     </h4>
                     <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-                      Your uploaded file and summary will be extracted, saved in Convex, and available for download.
+                      Your uploaded file and structured summary will be saved securely in your NyayaSetu Vault for download.
                     </p>
                   </div>
                 ) : (
@@ -1223,8 +1237,9 @@ function CitizenPortalContent() {
               </div>
             </div>
           )}
-        </main>
+        </div>
+        </WorkspaceShell>
       </Authenticated>
-    </div>
+    </>
   );
 }

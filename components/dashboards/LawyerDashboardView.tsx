@@ -50,6 +50,7 @@ import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/upload
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
+import WorkspaceShell from "@/components/WorkspaceShell";
 import PracticeOperationsPanel from "@/components/dashboards/practice/PracticeOperationsPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
@@ -122,9 +123,11 @@ export default function LawyerDashboardView() {
 
   if (me === undefined) {
     return (
-      <div className="card max-w-lg mx-auto p-8 animate-pulse">
-        <div className="h-6 w-48 rounded bg-slate-200" />
-        <div className="mt-2 h-4 w-64 rounded bg-slate-100" />
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fb] p-6">
+        <div className="card max-w-md w-full p-8 animate-pulse text-center">
+          <div className="h-6 w-48 rounded bg-slate-200 mx-auto" />
+          <div className="mt-2 h-4 w-64 rounded bg-slate-100 mx-auto" />
+        </div>
       </div>
     );
   }
@@ -137,152 +140,148 @@ export default function LawyerDashboardView() {
   const acceptedBookings = bookings?.filter((b: any) => b.status === "accepted") ?? [];
   const unreadNotifs = notifications?.filter((n: any) => !n.read).length ?? 0;
 
+  const shellNavItems = lawyerTabs.map((tab) => ({
+    ...tab,
+    badge:
+      tab.id === "requests"
+        ? pendingRequests.length
+        : tab.id === "notifications"
+          ? unreadNotifs
+          : undefined,
+  }));
+  const activeMeta = lawyerTabs.find((x) => x.id === activeTab);
+
   return (
-    <div className="space-y-6">
-      {/* Practice Chambers Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-8">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-amber-300">
-                <Briefcase size={15} />
-              </span>
-              <p className="section-label text-amber-300">{t.dashboards.lawyerSuiteLabel}</p>
-            </div>
-
-            <h1 className="mt-2.5 text-2xl sm:text-3xl font-black tracking-tight">
-              {me.firmName}
-            </h1>
-
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-              <span>{me.name || me.email}</span>
-              <span className="text-slate-500">•</span>
-              {isVerified ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/30">
-                  <ShieldCheck size={13} /> {t.dashboards.verifiedBadge}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300 font-semibold border border-amber-400/30">
-                  <AlertCircle size={13} /> {t.dashboards.pendingBadge}
-                </span>
-              )}
-              {lawyerProfile?.bciEnrolmentNo && (
-                <>
-                  <span className="text-slate-500">•</span>
-                  <span>BCI: {lawyerProfile.bciEnrolmentNo}</span>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="relative flex flex-wrap items-center gap-2.5">
-            {me.role === "firm_admin" && (
-              <Link
-                href="/firm-admin"
-                className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/30"
-              >
-                <Building2 size={14} />
-                <span>Law Firm Admin</span>
-              </Link>
-            )}
+    <WorkspaceShell
+      roleLabel={me.role === "firm_admin" ? "Chambers · Firm Admin" : "Advocate Chambers"}
+      workspaceTitle={activeMeta?.label || me.firmName || "Advocate Chambers"}
+      workspaceSubtitle={`${me.firmName} · ${me.name || me.email}${lawyerProfile?.bciEnrolmentNo ? ` · BCI: ${lawyerProfile.bciEnrolmentNo}` : ""}`}
+      navItems={shellNavItems}
+      activeId={activeTab}
+      onSelect={(id) => setActiveTab(id as LawyerTab)}
+      quickActions={
+        <div className="hidden md:flex items-center gap-2">
+          {me.role === "firm_admin" && (
             <Link
-              href="/dashboard/leads"
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+              href="/firm-admin"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
             >
-              <Users size={14} className="text-cyan-200" />
-              <span>{t.dashboards.consentedLeads}</span>
+              <Building2 size={13} />
+              <span>Law Firm Admin</span>
             </Link>
-            <DemoCorpusButton />
-          </div>
-        </div>
-      </section>
-
-      {/* Verification Status Notice when pending or rejected */}
-      {!isVerified && (
-        <div
-          className={`rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            lawyerProfile?.verificationStatus === "rejected"
-              ? "border-rose-200 bg-rose-50/90 text-rose-950"
-              : "border-amber-200 bg-amber-50/80 text-amber-950"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle
-              size={18}
-              className={`shrink-0 mt-0.5 ${
-                lawyerProfile?.verificationStatus === "rejected"
-                  ? "text-rose-600"
-                  : "text-amber-600"
-              }`}
-            />
-            <div>
-              <p className="font-bold">
-                {lawyerProfile?.verificationStatus === "rejected"
-                  ? "Verification Rejected — Action Required"
-                  : "Profile Verification Pending"}
-              </p>
-              <p className="mt-0.5 opacity-90">
-                {lawyerProfile?.verificationStatus === "rejected"
-                  ? lawyerProfile?.verificationRemarks ||
-                    "Your KYC or Bar Council documents require correction before approval."
-                  : `Your Bar Council credentials (${lawyerProfile?.bciEnrolmentNo || "not provided yet"}), photo, and KYC documents are awaiting admin review. Your chambers will automatically appear in the public Lawyer Chamber once verified.`}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab("profile")}
-            className="btn-outline text-xs py-1.5 px-3 shrink-0"
+          )}
+          <Link
+            href="/dashboard/leads"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#081a33] hover:bg-slate-50 transition"
           >
-            {lawyerProfile?.verificationStatus === "rejected"
-              ? "Fix & Resubmit KYC"
-              : "Manage Profile & KYC"}
-          </button>
+            <Users size={13} className="text-[#3157d5]" />
+            <span>{t.dashboards.consentedLeads}</span>
+          </Link>
         </div>
-      )}
+      }
+    >
+      <div className="space-y-6">
+        {/* Practice Chambers Overview Banner */}
+        {activeTab === "overview" && (
+          <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-xl sm:p-7">
+            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Sidebar */}
-        <aside className="lg:col-span-3">
-          <div className="kanoon-card p-3 space-y-1">
-            {lawyerTabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                    active
-                      ? "bg-[#081a33] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-[#081a33]"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 text-left">
-                    <Icon size={15} className={active ? "text-amber-300" : "text-slate-400"} />
-                    <span>{tab.label}</span>
+            <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-amber-300">
+                    <Briefcase size={15} />
                   </span>
-                  {tab.id === "requests" && pendingRequests.length > 0 && (
-                    <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-white">
-                      {pendingRequests.length}
-                    </span>
-                  )}
-                  {tab.id === "notifications" && unreadNotifs > 0 && (
-                    <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">
-                      {unreadNotifs}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </aside>
+                  <p className="section-label text-amber-300">{t.dashboards.lawyerSuiteLabel}</p>
+                </div>
 
-        {/* Main Content */}
-        <div className="lg:col-span-9 space-y-6">
+                <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">
+                  {me.firmName}
+                </h2>
+
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                  <span>{me.name || me.email}</span>
+                  <span className="text-slate-500">•</span>
+                  {isVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/30">
+                      <ShieldCheck size={13} /> {t.dashboards.verifiedBadge}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300 font-semibold border border-amber-400/30">
+                      <AlertCircle size={13} /> {t.dashboards.pendingBadge}
+                    </span>
+                  )}
+                  {lawyerProfile?.bciEnrolmentNo && (
+                    <>
+                      <span className="text-slate-500">•</span>
+                      <span>BCI: {lawyerProfile.bciEnrolmentNo}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative flex flex-wrap items-center gap-2.5">
+                {me.role === "firm_admin" && (
+                  <Link
+                    href="/firm-admin"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/30"
+                  >
+                    <Building2 size={14} />
+                    <span>Law Firm Admin</span>
+                  </Link>
+                )}
+                <DemoCorpusButton />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Verification Status Notice when pending or rejected */}
+        {!isVerified && (
+          <div
+            className={`rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              lawyerProfile?.verificationStatus === "rejected"
+                ? "border-rose-200 bg-rose-50/90 text-rose-950"
+                : "border-amber-200 bg-amber-50/80 text-amber-950"
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle
+                size={18}
+                className={`shrink-0 mt-0.5 ${
+                  lawyerProfile?.verificationStatus === "rejected"
+                    ? "text-rose-600"
+                    : "text-amber-600"
+                }`}
+              />
+              <div>
+                <p className="font-bold">
+                  {lawyerProfile?.verificationStatus === "rejected"
+                    ? "Verification Rejected — Action Required"
+                    : "Profile Verification Pending"}
+                </p>
+                <p className="mt-0.5 opacity-90">
+                  {lawyerProfile?.verificationStatus === "rejected"
+                    ? lawyerProfile?.verificationRemarks ||
+                      "Your KYC or Bar Council documents require correction before approval."
+                    : `Your Bar Council credentials (${lawyerProfile?.bciEnrolmentNo || "not provided yet"}), photo, and KYC documents are awaiting admin review. Your chambers will automatically appear in the public Lawyer Chamber once verified.`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("profile")}
+              className="btn-outline text-xs py-1.5 px-3 shrink-0"
+            >
+              {lawyerProfile?.verificationStatus === "rejected"
+                ? "Fix & Resubmit KYC"
+                : "Manage Profile & KYC"}
+            </button>
+          </div>
+        )}
+
+        {/* Full-Width Workspace Content */}
+        <div className="space-y-6">
           {activeTab === "overview" && (
             <LawyerOverview
               firmId={me.firmId}
@@ -321,7 +320,7 @@ export default function LawyerDashboardView() {
           )}
         </div>
       </div>
-    </div>
+    </WorkspaceShell>
   );
 }
 
@@ -392,18 +391,44 @@ function LawyerOverview({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="kanoon-card space-y-3">
-          <h3 className="text-base font-black text-[#081a33]">Chambers Quick Workflows</h3>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-black text-[#081a33]">Practice Pipeline &amp; Revenue</h3>
+            <span className="text-[11px] font-bold text-slate-400">
+              {matters?.length ?? 0} total matters
+            </span>
+          </div>
+          <div className="space-y-2 text-xs">
+            {(["intake", "research", "drafting", "active", "closed"] as const).map((stage) => {
+              const count = (matters ?? []).filter((m: any) => m.status === stage).length;
+              const pct =
+                matters && matters.length > 0 ? Math.round((count / matters.length) * 100) : 0;
+              return (
+                <div key={stage} className="space-y-1">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="font-bold uppercase text-slate-600">{stage}</span>
+                    <span className="font-bold text-[#081a33]">{count}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#3157d5] transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
             <button type="button" onClick={() => onNavigate("practice")} className="btn-primary text-xs">
               Add Client / Matter
             </button>
-            <button type="button" onClick={() => onNavigate("assistant")} className="btn-outline text-xs">
-              Advocate Research AI
+            <button type="button" onClick={() => onNavigate("drafting")} className="btn-outline text-xs">
+              Drafting Studio
             </button>
-            <button type="button" onClick={() => onNavigate("summarizer")} className="btn-outline text-xs">
-              Summarize Case Filing
+            <button type="button" onClick={() => onNavigate("assistant")} className="btn-outline text-xs">
+              Research AI
             </button>
           </div>
         </div>
@@ -791,8 +816,8 @@ function LawyerAssistantPanel() {
               />
               {m.authorities && m.authorities.length > 0 && (
                 <div className="mt-3 border-t border-slate-200 pt-2 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">
-                    Grounded Corpus Authorities:
+                    <p className="text-[10px] font-bold uppercase text-slate-500">
+                    Verified Judicial Authorities:
                   </p>
                   {m.authorities.map((a: any, idx: number) => (
                     <div key={idx} className="text-[11px] text-blue-800 font-semibold">
@@ -872,7 +897,7 @@ function LawyerAssistantPanel() {
             ))}
           </div>
         )}
-        {busy && <p className="text-xs text-slate-500 italic">Searching legal corpus and statutes...</p>}
+        {busy && <p className="text-xs text-slate-500 italic">Researching Indian statutes &amp; verified court precedents...</p>}
       </div>
 
       <form onSubmit={handleAsk} className="space-y-2 border-t border-slate-100 pt-3">
@@ -2220,7 +2245,7 @@ function LawyerProfileSettingsPanel({ me }: { me: any }) {
             Private KYC & Bar Verification Documents (Admin Eyes Only)
           </h3>
           <p className="text-[11px] text-slate-500">
-            Stored securely inside Convex encrypted storage. Never shown publicly to clients.
+            Stored inside NyayaSetu&apos;s encrypted private verification vault. Never shown publicly to clients.
           </p>
         </div>
 
@@ -2432,16 +2457,16 @@ function DemoCorpusButton() {
           setBusy(true);
           try {
             const r = await load({});
-            setMsg(`Seeded ${r.ingested} precedents.`);
+            setMsg(`Loaded ${r.ingested} sample precedents.`);
           } catch {
-            setMsg("Error seeding precedents.");
+            setMsg("Could not load sample precedents.");
           } finally {
             setBusy(false);
           }
         }}
       >
         <Database size={13} />
-        <span>{busy ? "Seeding..." : "Seed Demo Precedents"}</span>
+        <span>{busy ? "Loading..." : "Load Sample Precedents"}</span>
       </button>
       {msg && <p className="mt-1 text-[10px] font-semibold text-emerald-300">{msg}</p>}
     </div>

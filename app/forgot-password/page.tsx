@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { useLanguage } from "@/components/LanguageProvider";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 
 export default function ForgotPasswordPage() {
   const { t } = useLanguage();
@@ -31,7 +32,7 @@ export default function ForgotPasswordPage() {
       const res = await requestReset({ email: email.trim().toLowerCase() });
       setResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not initiate password reset.");
+      setError(toUserFriendlyError(err, "Could not initiate password reset. Please try again."));
     } finally {
       setBusy(false);
     }

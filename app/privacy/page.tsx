@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
                 4. Data Security & Storage
               </h2>
               <p>
-                All data in transit is encrypted using TLS 1.3. Persistent application state is managed securely via Convex reactive cloud infrastructure with row-level identity checks and token authentication.
+                All data in transit is encrypted using TLS 1.3. Persistent application records are protected within NyayaSetu&apos;s encrypted cloud infrastructure with strict identity-scoped access isolation and verified session security.
               </p>
             </section>
           </div>

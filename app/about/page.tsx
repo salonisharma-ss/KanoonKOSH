@@ -36,7 +36,7 @@ const TEAM_MEMBERS = [
     name: "Rohit Kumar Rai",
     role: "Full-Stack & Systems Architect",
     dept: "Dept. of AI & Data Science",
-    badge: "Cloud & Convex Architecture",
+    badge: "Cloud & Scalable Legal Architecture",
   },
   {
     name: "Priyanshu Yadav",

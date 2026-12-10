@@ -5,8 +5,10 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
-import Nav from "@/components/Nav";
 import RoleGuard from "@/components/RoleGuard";
+import WorkspaceShell from "@/components/WorkspaceShell";
+import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav } from "@/lib/workspaceNav";
 import {
   ArrowLeft,
   Briefcase,
@@ -27,15 +29,19 @@ import {
 } from "lucide-react";
 
 export default function MatterPage() {
+  const { t } = useLanguage();
   return (
-    <div className="flex min-h-screen flex-col bg-[#f6f8fc] text-[#081a33]">
-      <Nav />
-      <main className="page-container flex-1 py-8">
-        <RoleGuard requiredRole="advocate">
-          <MatterDetailContent />
-        </RoleGuard>
-      </main>
-    </div>
+    <RoleGuard requiredRole="advocate">
+      <WorkspaceShell
+        roleLabel="Advocate Chambers"
+        workspaceTitle="Matter Research & Case File"
+        workspaceSubtitle="Verified precedent research, citation verification, and pleading preparation"
+        navItems={getAdvocateWorkspaceNav(t)}
+        activeId="practice"
+      >
+        <MatterDetailContent />
+      </WorkspaceShell>
+    </RoleGuard>
   );
 }
 

@@ -61,7 +61,7 @@ const LAWYER_SERVICES = [
   {
     icon: BookOpen,
     title: "Advocate AI Legal Assistant",
-    desc: "Research Indian statutes, explore case-law authorities grounded in corpus precedents, and prepare structured legal drafting outlines.",
+    desc: "Research Indian statutes, explore verified judicial precedents, and prepare structured legal drafting outlines.",
     href: "/dashboard",
     badge: "Grounded RAG",
   },

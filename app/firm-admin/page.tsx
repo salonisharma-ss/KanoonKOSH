@@ -2,21 +2,27 @@
 
 import { useQuery } from "convex/react";
 import Link from "next/link";
-import Nav from "@/components/Nav";
 import RoleGuard from "@/components/RoleGuard";
 import FirmAdminPanel from "@/components/dashboards/FirmAdminPanel";
+import WorkspaceShell from "@/components/WorkspaceShell";
+import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav } from "@/lib/workspaceNav";
 import { api } from "@/convex/_generated/api";
 
 export default function FirmAdminPage() {
+  const { t } = useLanguage();
   return (
-    <div className="flex min-h-screen flex-col bg-[#f6f8fc] text-[#081a33]">
-      <Nav />
-      <main className="page-container flex-1 py-8">
-        <RoleGuard requiredRole="advocate">
-          <FirmAdminLoader />
-        </RoleGuard>
-      </main>
-    </div>
+    <RoleGuard requiredRole="advocate">
+      <WorkspaceShell
+        roleLabel="Law Firm Admin"
+        workspaceTitle="Law Firm Operations Console"
+        workspaceSubtitle="Manage advocates, assign matters & tasks, govern firm documents, and audit compliance"
+        navItems={getAdvocateWorkspaceNav(t, { isFirmAdmin: true })}
+        activeId="firm-admin"
+      >
+        <FirmAdminLoader />
+      </WorkspaceShell>
+    </RoleGuard>
   );
 }
 
@@ -25,7 +31,7 @@ function FirmAdminLoader() {
   if (me === undefined) {
     return (
       <div className="card max-w-lg mx-auto p-8 text-center text-xs text-slate-500">
-        Loading Firm Admin Console…
+        Loading Law Firm Operations Console…
       </div>
     );
   }
@@ -34,10 +40,10 @@ function FirmAdminLoader() {
       <div className="card max-w-lg mx-auto p-8 text-center space-y-3">
         <h1 className="text-lg font-black text-[#081a33]">Firm Admin Access Required</h1>
         <p className="text-xs text-slate-600">
-          Only Law Firm Administrators (`firm_admin`) can access the multi-advocate firm console.
+          Only Law Firm Administrators can access the multi-advocate firm console.
         </p>
         <Link href="/dashboard" className="btn-primary text-xs inline-block">
-          Return to Advocate Dashboard
+          Return to Advocate Chambers
         </Link>
       </div>
     );

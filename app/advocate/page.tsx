@@ -13,9 +13,10 @@ import {
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
 import RoleGuard from "@/components/RoleGuard";
+import WorkspaceShell from "@/components/WorkspaceShell";
+import { useLanguage } from "@/components/LanguageProvider";
+import { getAdvocateWorkspaceNav } from "@/lib/workspaceNav";
 
 const practiceAreas = [
   "Motor Vehicle",
@@ -44,18 +45,19 @@ const languages = [
 ];
 
 export default function AdvocatePortalPage() {
+  const { t } = useLanguage();
   return (
-    <div className="flex min-h-screen flex-col bg-[#f6f8fc] text-[#081a33]">
-      <Nav />
-
-      <main className="page-container flex-1 py-8">
-        <RoleGuard requiredRole="advocate">
-          <AdvocateProfileForm />
-        </RoleGuard>
-      </main>
-
-      <Footer />
-    </div>
+    <RoleGuard requiredRole="advocate">
+      <WorkspaceShell
+        roleLabel="Advocate Chambers"
+        workspaceTitle="Public Chamber Profile Editor"
+        workspaceSubtitle="Maintain your verified directory profile, consultation availability, and languages"
+        navItems={getAdvocateWorkspaceNav(t)}
+        activeId="profile"
+      >
+        <AdvocateProfileForm />
+      </WorkspaceShell>
+    </RoleGuard>
   );
 }
 

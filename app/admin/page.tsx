@@ -17,8 +17,10 @@ import {
   Newspaper,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
-import Nav from "@/components/Nav";
+import WorkspaceShell from "@/components/WorkspaceShell";
 import { useLanguage } from "@/components/LanguageProvider";
+import { getAdminWorkspaceNav } from "@/lib/workspaceNav";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 
 type AdminTab = "lawyers" | "contacts" | "updates" | "audit";
 
@@ -68,7 +70,7 @@ export default function AdminVerificationPage() {
         remarks: lawyerRemarks[lawyerProfileId],
       });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to update verification status.");
+      setActionError(toUserFriendlyError(err, "Failed to update verification status."));
     }
   }
 
@@ -92,7 +94,7 @@ export default function AdminVerificationPage() {
       setUpdUrl("");
       setUpdSaved(true);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to publish legal update.");
+      setActionError(toUserFriendlyError(err, "Failed to publish legal update."));
     }
   }
 
@@ -109,7 +111,7 @@ export default function AdminVerificationPage() {
         adminNotes: noteInputs[messageId],
       });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to update inquiry.");
+      setActionError(toUserFriendlyError(err, "Failed to update inquiry."));
     }
   }
 
@@ -126,28 +128,26 @@ export default function AdminVerificationPage() {
     );
   });
 
-  return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
-      <Nav />
-
-      <main className="page-container flex-1 py-10 max-w-6xl space-y-6">
-        <div className="rounded-3xl bg-[#081a33] p-6 sm:p-8 text-white shadow-xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
-            <ShieldCheck size={14} />
-            <span>{lang === "HI" ? "बार काउंसिल सत्यापन और एडमिन कंसोल" : "Bar Council Verification & Admin Console"}</span>
+  if (!unlocked) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f6fb] px-4 py-12 text-[#081a33]">
+        <div className="w-full max-w-md space-y-5">
+          <div className="rounded-3xl bg-[#081a33] p-6 text-white shadow-xl text-center">
+            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
+              <ShieldCheck size={14} />
+              <span>{lang === "HI" ? "NyayaSetu एडमिन पोर्टल" : "NyayaSetu Admin Portal"}</span>
+            </div>
+            <h1 className="mt-3 text-2xl font-black">
+              {lang === "HI" ? "वकील सत्यापन और संचालन" : "Bar Council Verification & Operations"}
+            </h1>
+            <p className="mt-1 text-xs text-slate-300">
+              {lang === "HI"
+                ? "अधिकृत प्लेटफ़ॉर्म प्रशासक के रूप में प्रवेश करें।"
+                : "Sign in as an authorized platform administrator to review advocate KYC and manage updates."}
+            </p>
           </div>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-black">
-            {lang === "HI" ? "वकील सत्यापन और सहायता प्रबंधन" : "Lawyer Verification & Operations Console"}
-          </h1>
-          <p className="mt-1.5 text-xs sm:text-sm text-slate-300">
-            {lang === "HI"
-              ? "बार काउंसिल नामांकन संख्या सत्यापित करें, संपर्क संदेश देखें और ऑडिट लॉग ट्रैक करें।"
-              : "Review State Bar Council enrolment numbers, manage contact inquiries, and monitor audit activity."}
-          </p>
-        </div>
 
-        {!unlocked ? (
-          <div className="kanoon-card max-w-md mx-auto space-y-4">
+          <div className="kanoon-card space-y-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -157,21 +157,21 @@ export default function AdminVerificationPage() {
             >
               <div className="flex items-center gap-2 text-sm font-black text-[#081a33]">
                 <KeyRound size={18} className="text-blue-600" />
-                <span>{lang === "HI" ? "एडमिन सत्यापन कुंजी दर्ज करें" : "Enter Admin Verification Key"}</span>
+                <span>{lang === "HI" ? "एडमिन सुरक्षा कुंजी दर्ज करें" : "Enter Administrator Security Key"}</span>
               </div>
               <p className="text-xs text-slate-500">
-                Validated server-side against <code>ADMIN_ACCESS_KEY</code> (or signed-in email in <code>ADMIN_EMAILS</code>).
+                Authorized NyayaSetu administrators may unlock the governance console using their security key or approved administrator email.
               </p>
               <input
                 type="password"
                 required
                 className="input text-xs sm:text-sm"
-                placeholder="Enter ADMIN_ACCESS_KEY"
+                placeholder="Enter administrator security key"
                 value={adminKeyInput}
                 onChange={(e) => setAdminKeyInput(e.target.value)}
               />
               <button type="submit" className="btn-primary w-full py-2.5 text-xs font-bold">
-                {lang === "HI" ? "एडमिन कंसोल खोलें" : "Unlock Admin Console"}
+                {lang === "HI" ? "एडमिन कंसोल खोलें" : "Unlock Admin Workspace"}
               </button>
             </form>
             <div className="border-t border-slate-100 pt-3 text-center">
@@ -181,12 +181,42 @@ export default function AdminVerificationPage() {
                 className="text-xs font-semibold text-blue-600 hover:underline"
               >
                 {lang === "HI"
-                  ? "या अधिकृत एडमिन ईमेल से जारी रखें →"
-                  : "Or sign in via allowlisted Admin Email →"}
+                  ? "या अधिकृत एडमिन खाते से जारी रखें →"
+                  : "Continue with Authorized Admin Account →"}
               </button>
             </div>
           </div>
-        ) : (
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <WorkspaceShell
+      roleLabel="Platform Admin"
+      workspaceTitle={lang === "HI" ? "वकील सत्यापन और सहायता प्रबंधन" : "Lawyer Verification & Governance Console"}
+      workspaceSubtitle="Review Bar Council KYC credentials, publish legal updates, and monitor platform inquiries"
+      navItems={getAdminWorkspaceNav(lang, {
+        lawyers: overview?.lawyersPending,
+        contacts: overview?.contactsNew,
+      })}
+      activeId={activeTab}
+      onSelect={(id) => setActiveTab(id as AdminTab)}
+      quickActions={
+        <button
+          type="button"
+          onClick={() => {
+            setActiveKey("");
+            setEmailMode(false);
+            setAdminKeyInput("");
+          }}
+          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+        >
+          {lang === "HI" ? "कंसोल लॉक करें" : "Lock Console"}
+        </button>
+      }
+    >
+      <div className="space-y-6">
           <div className="space-y-6">
             {/* Overview Metrics */}
             {overview && (
@@ -595,8 +625,7 @@ export default function AdminVerificationPage() {
               </div>
             )}
           </div>
-        )}
-      </main>
-    </div>
+      </div>
+    </WorkspaceShell>
   );
 }

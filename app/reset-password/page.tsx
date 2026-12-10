@@ -18,6 +18,7 @@ import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { useLanguage } from "@/components/LanguageProvider";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 
 function ResetPasswordForm() {
   const { t } = useLanguage();
@@ -58,7 +59,7 @@ function ResetPasswordForm() {
       setDone(true);
       setTimeout(() => router.push("/login"), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset password.");
+      setError(toUserFriendlyError(err, "Failed to reset password. Please check your verification code."));
     } finally {
       setBusy(false);
     }
