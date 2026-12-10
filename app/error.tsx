@@ -27,12 +27,12 @@ export default function Error({
 
         <p className="section-label mt-5">SYSTEM NOTIFICATION</p>
         <h1 className="mt-2 text-2xl font-black text-[#081a33]">
-          {looksLikeBackend ? "Backend Service Synchronizing" : "An Unexpected Issue Occurred"}
+          {looksLikeBackend ? "Service Synchronizing" : "An Unexpected Issue Occurred"}
         </h1>
 
         {looksLikeBackend ? (
           <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-600">
-            The platform is attempting to connect to its Convex backend service. If running locally, ensure your backend is active (<code>npm run dev</code> or <code>npx convex dev</code>).
+            KanoonKOSH is reconnecting to your secure workspace services. Please wait a moment and click Try Again.
           </p>
         ) : (
           <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-600">

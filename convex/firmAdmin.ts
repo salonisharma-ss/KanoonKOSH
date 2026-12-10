@@ -1,7 +1,30 @@
 import { v } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { audit, createNotification, requireAdvocate, requireFirmMember } from "./model/access";
+import { audit, createNotification, requireAdvocate, requireFirmMember, requireUser } from "./model/access";
+
+const PLAN_SEAT_LIMITS: Record<string, number> = {
+  basic: 3,
+  professional: 10,
+  enterprise: 50,
+};
+
+function getFirmSeatLimit(firm: any): number {
+  return firm?.seatLimit ?? PLAN_SEAT_LIMITS[firm?.plan || "basic"] ?? 3;
+}
+
+async function generateInviteTokenHash(seed: string): Promise<{ raw: string; hash: string }> {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const raw = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${raw}:${seed}`));
+  const hash = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return { raw, hash };
+}
 
 async function requireFirmAdmin(ctx: any, firmId: Id<"firms">) {
   const { userId, role } = await requireFirmMember(ctx, firmId);
@@ -16,7 +39,7 @@ export const getFirmDashboard = query({
   handler: async (ctx, { firmId }) => {
     await requireFirmMember(ctx, firmId);
     const firm = await ctx.db.get(firmId);
-    const [memberships, clients, matters, tasks, hearings, invoices, timeEntries, firmDocs, auditLogs] =
+    const [memberships, clients, matters, tasks, hearings, invoices, timeEntries, firmDocs, auditLogs, invitations] =
       await Promise.all([
         ctx.db.query("memberships").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
         ctx.db.query("clients").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").collect(),
@@ -27,6 +50,7 @@ export const getFirmDashboard = query({
         ctx.db.query("matterTimeEntries").withIndex("by_firm", (q) => q.eq("firmId", firmId)).collect(),
         ctx.db.query("firmDocuments").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").collect(),
         ctx.db.query("auditLogs").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").take(50),
+        ctx.db.query("firmInvitations").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").take(30),
       ]);
 
     const team = await Promise.all(
@@ -80,9 +104,14 @@ export const getFirmDashboard = query({
       .filter((i) => i.status === "sent" || i.status === "overdue")
       .reduce((s, i) => s + i.amountInr + i.taxInr, 0);
 
+    const seatLimit = getFirmSeatLimit(firm);
+    const activeTeamCount = team.filter((t) => t.active !== false).length;
+
     return {
       firm,
+      seatLimit,
       team,
+      invitations: invitations.filter((inv) => inv.status !== "expired"),
       clients,
       matters: enrichedMatters,
       tasks,
@@ -91,7 +120,9 @@ export const getFirmDashboard = query({
       firmDocs: docsWithUrls,
       auditLogs,
       stats: {
-        teamCount: team.filter((t) => t.active !== false).length,
+        teamCount: activeTeamCount,
+        seatLimit,
+        pendingInvitesCount: invitations.filter((inv) => inv.status === "pending" && inv.expiresAt > Date.now()).length,
         clientsCount: clients.length,
         activeMattersCount: matters.filter((m) => m.status !== "closed").length,
         pendingTasksCount: tasks.filter((t) => t.status !== "completed").length,
@@ -136,6 +167,13 @@ export const addFirmMemberByEmail = mutation({
       throw new Error("Only Lawyer / Advocate accounts can be added to a law firm team.");
     }
 
+    const [firm, firmMembers] = await Promise.all([
+      ctx.db.get(args.firmId),
+      ctx.db.query("memberships").withIndex("by_firm", (q) => q.eq("firmId", args.firmId)).collect(),
+    ]);
+    const seatLimit = getFirmSeatLimit(firm);
+    const activeSeats = firmMembers.filter((m) => m.active !== false).length;
+
     const existing = await ctx.db
       .query("memberships")
       .withIndex("by_user_firm", (q) => q.eq("userId", account.userId).eq("firmId", args.firmId))
@@ -143,6 +181,9 @@ export const addFirmMemberByEmail = mutation({
 
     const user = await ctx.db.get(account.userId);
     if (existing) {
+      if (existing.active === false && activeSeats >= seatLimit) {
+        throw new Error(`Seat limit reached (${activeSeats}/${seatLimit}). Upgrade plan or deactivate a seat first.`);
+      }
       await ctx.db.patch(existing._id, {
         role: args.role,
         specialty: args.specialty?.trim() || existing.specialty,
@@ -153,6 +194,10 @@ export const addFirmMemberByEmail = mutation({
         role: args.role,
       });
       return existing._id;
+    }
+
+    if (activeSeats >= seatLimit) {
+      throw new Error(`Firm seat limit reached (${activeSeats}/${seatLimit}). Revoke an unused seat or upgrade plan.`);
     }
 
     const id = await ctx.db.insert("memberships", {
@@ -289,6 +334,171 @@ export const deleteFirmDocument = mutation({
     if (!doc || doc.firmId !== firmId) throw new Error("Document not found.");
     await ctx.db.delete(docId);
     await audit(ctx, "firm.doc_delete", `firmDocuments/${docId}`, firmId);
+    return { ok: true };
+  },
+});
+
+export const createFirmInvitation = mutation({
+  args: {
+    firmId: v.id("firms"),
+    email: v.string(),
+    role: v.union(v.literal("firm_admin"), v.literal("lawyer")),
+    specialty: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requireFirmAdmin(ctx, args.firmId);
+    const cleanEmail = args.email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      throw new Error("Please enter a valid advocate email address.");
+    }
+
+    const [firm, inviter, memberships, existingInvites] = await Promise.all([
+      ctx.db.get(args.firmId),
+      ctx.db.get(userId),
+      ctx.db.query("memberships").withIndex("by_firm", (q) => q.eq("firmId", args.firmId)).collect(),
+      ctx.db.query("firmInvitations").withIndex("by_firm", (q) => q.eq("firmId", args.firmId)).collect(),
+    ]);
+
+    const seatLimit = getFirmSeatLimit(firm);
+    const activeMembers = memberships.filter((m) => m.active !== false).length;
+    const activeInvites = existingInvites.filter(
+      (i) => i.status === "pending" && i.expiresAt > Date.now(),
+    ).length;
+    if (activeMembers + activeInvites >= seatLimit) {
+      throw new Error(`Seat quota reached (${activeMembers} active + ${activeInvites} pending of ${seatLimit} seats).`);
+    }
+
+    const existingPending = existingInvites.find(
+      (i) => i.email === cleanEmail && i.status === "pending" && i.expiresAt > Date.now(),
+    );
+    if (existingPending) {
+      throw new Error("An active invitation is already pending for this email.");
+    }
+
+    const { raw, hash } = await generateInviteTokenHash(cleanEmail);
+    const now = Date.now();
+    const expiresAt = now + 7 * 24 * 60 * 60 * 1000;
+    const invId = await ctx.db.insert("firmInvitations", {
+      firmId: args.firmId,
+      email: cleanEmail,
+      role: args.role,
+      specialty: args.specialty?.trim() || undefined,
+      tokenHash: hash,
+      status: "pending",
+      invitedByUserId: userId,
+      invitedByName: inviter?.name || "Firm Admin",
+      expiresAt,
+      createdAt: now,
+    });
+
+    const targetAccount = await ctx.db
+      .query("authAccounts")
+      .withIndex("providerAndAccountId", (q) =>
+        q.eq("provider", "password").eq("providerAccountId", cleanEmail),
+      )
+      .unique();
+    if (targetAccount) {
+      await createNotification(ctx, {
+        userId: targetAccount.userId,
+        title: `Chambers Invitation: ${firm?.name || "Law Firm"}`,
+        message: `${inviter?.name || "A managing partner"} invited you to join as ${args.role.replace("_", " ")}. Review in Profile → Security.`,
+        type: "system",
+        link: "/profile",
+      });
+    }
+
+    await audit(ctx, "firm.invitation_create", `firmInvitations/${invId}`, args.firmId, {
+      email: cleanEmail,
+      role: args.role,
+    });
+
+    return { invitationId: invId, inviteCode: raw, expiresAt };
+  },
+});
+
+export const revokeFirmInvitation = mutation({
+  args: { firmId: v.id("firms"), invitationId: v.id("firmInvitations") },
+  handler: async (ctx, { firmId, invitationId }) => {
+    await requireFirmAdmin(ctx, firmId);
+    const inv = await ctx.db.get(invitationId);
+    if (!inv || inv.firmId !== firmId) throw new Error("Invitation not found.");
+    await ctx.db.patch(invitationId, { status: "revoked" });
+    await audit(ctx, "firm.invitation_revoke", `firmInvitations/${invitationId}`, firmId, {
+      email: inv.email,
+    });
+    return { ok: true };
+  },
+});
+
+export const acceptFirmInvitation = mutation({
+  args: { invitationId: v.id("firmInvitations") },
+  handler: async (ctx, { invitationId }) => {
+    const userId = await requireUser(ctx);
+    const user = await ctx.db.get(userId);
+    const inv = await ctx.db.get(invitationId);
+    if (!inv) throw new Error("Invitation not found.");
+    if (inv.status !== "pending" || inv.expiresAt < Date.now()) {
+      throw new Error("This firm invitation is no longer valid.");
+    }
+    const userEmail = (user?.email || "").trim().toLowerCase();
+    if (!userEmail || userEmail !== inv.email) {
+      throw new Error("This invitation belongs to a different email address.");
+    }
+
+    const existingMem = await ctx.db
+      .query("memberships")
+      .withIndex("by_user_firm", (q) => q.eq("userId", userId).eq("firmId", inv.firmId))
+      .unique();
+
+    if (existingMem) {
+      await ctx.db.patch(existingMem._id, {
+        role: inv.role,
+        specialty: inv.specialty || existingMem.specialty,
+        active: true,
+      });
+    } else {
+      await ctx.db.insert("memberships", {
+        userId,
+        firmId: inv.firmId,
+        role: inv.role,
+        displayName: user?.name || userEmail,
+        email: userEmail,
+        specialty: inv.specialty,
+        active: true,
+        invitedAt: inv.createdAt,
+      });
+    }
+
+    await ctx.db.patch(inv._id, { status: "accepted", acceptedAt: Date.now() });
+    await audit(ctx, "firm.invitation_accept", `firmInvitations/${inv._id}`, inv.firmId, {
+      email: userEmail,
+      role: inv.role,
+    });
+    return { ok: true, firmId: inv.firmId };
+  },
+});
+
+export const removeFirmMember = mutation({
+  args: { firmId: v.id("firms"), membershipId: v.id("memberships") },
+  handler: async (ctx, { firmId, membershipId }) => {
+    const { userId } = await requireFirmAdmin(ctx, firmId);
+    const membership = await ctx.db.get(membershipId);
+    if (!membership || membership.firmId !== firmId) {
+      throw new Error("Team member not found.");
+    }
+    if (membership.userId === userId) {
+      throw new Error("Firm admin cannot remove their own seat.");
+    }
+    await ctx.db.delete(membershipId);
+    await createNotification(ctx, {
+      userId: membership.userId,
+      title: "Law Firm Access Revoked",
+      message: "Your chambers membership access was removed by the firm administrator.",
+      type: "system",
+    });
+    await audit(ctx, "firm.member_remove", `memberships/${membershipId}`, firmId, {
+      email: membership.email,
+    });
     return { ok: true };
   },
 });

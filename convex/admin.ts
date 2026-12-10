@@ -6,18 +6,41 @@ import { classifyReliability, parseApprovedSourcePayload } from "./lib/publicDis
 import { audit, createNotification, currentUserId } from "./model/access";
 import { ingestNormalizedRecordsHelper } from "./publicDiscovery";
 
-async function assertAdminAccess(ctx: any, adminKey?: string) {
+type AdminRole = "super_admin" | "verification_officer" | "compliance_auditor";
+
+async function assertAdminAccess(
+  ctx: any,
+  adminKey?: string,
+  requiredRoles?: AdminRole[],
+): Promise<{ via: "email" | "key"; actorId?: any; adminRole: AdminRole; adminEmail?: string }> {
   const userId = await currentUserId(ctx);
   const configuredEmails = (process.env.ADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-  if (userId && configuredEmails.length > 0) {
+  if (userId) {
     const user = await ctx.db.get(userId);
     const email = (user?.email || "").toLowerCase();
     if (email && configuredEmails.includes(email)) {
-      return { via: "email" as const, actorId: userId };
+      return { via: "email" as const, actorId: userId, adminRole: "super_admin", adminEmail: email };
+    }
+    if (email) {
+      const adminRow = await ctx.db
+        .query("adminAccounts")
+        .withIndex("by_email", (q: any) => q.eq("email", email))
+        .unique();
+      if (adminRow && adminRow.active) {
+        if (requiredRoles && !requiredRoles.includes(adminRow.role)) {
+          throw new Error(`Forbidden: Requires ${requiredRoles.join(" or ")} permissions.`);
+        }
+        return {
+          via: "email" as const,
+          actorId: userId,
+          adminRole: adminRow.role,
+          adminEmail: email,
+        };
+      }
     }
   }
 
@@ -30,7 +53,7 @@ async function assertAdminAccess(ctx: any, adminKey?: string) {
   if (!adminKey || adminKey !== configuredKey) {
     throw new Error("Invalid Admin Verification Key.");
   }
-  return { via: "key" as const, actorId: userId ?? undefined };
+  return { via: "key" as const, actorId: userId ?? undefined, adminRole: "super_admin" };
 }
 
 export const getAdminOverview = query({
@@ -780,8 +803,134 @@ export const listPlatformUsers = query({
           verificationStatus: lp?.verificationStatus ?? (lp?.verified ? "approved" : undefined),
           bciEnrolmentNo: lp?.bciEnrolmentNo,
           firmRole: mem?.role,
+          emailVerified: Boolean(p.emailVerified),
+          mobileVerified: Boolean(p.mobileVerified),
+          mfaEnabled: Boolean(p.mfaEnabled),
+          lastLoginAt: p.lastLoginAt,
         };
       }),
     );
+  },
+});
+
+export const getAdminSecurityGovernance = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    const auth = await assertAdminAccess(ctx, adminKey);
+    const [adminRows, suspiciousEvents, allAudits] = await Promise.all([
+      ctx.db.query("adminAccounts").order("desc").collect(),
+      ctx.db.query("loginEvents").withIndex("by_created").order("desc").take(60),
+      ctx.db.query("auditLogs").order("desc").take(80),
+    ]);
+
+    return {
+      currentRole: auth.adminRole,
+      currentVia: auth.via,
+      adminAccounts: adminRows,
+      securityEvents: suspiciousEvents,
+      blockedEventsCount: suspiciousEvents.filter(
+        (e) => e.status === "failed" || e.status === "blocked",
+      ).length,
+      adminAudits: allAudits,
+    };
+  },
+});
+
+export const upsertAdminAccount = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    email: v.string(),
+    name: v.string(),
+    role: v.union(
+      v.literal("super_admin"),
+      v.literal("verification_officer"),
+      v.literal("compliance_auditor"),
+    ),
+    mfaRequired: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey, ["super_admin"]);
+    const cleanEmail = args.email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      throw new Error("Valid administrator email is required.");
+    }
+    const existing = await ctx.db
+      .query("adminAccounts")
+      .withIndex("by_email", (q) => q.eq("email", cleanEmail))
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        name: args.name.trim() || existing.name,
+        role: args.role,
+        mfaRequired: args.mfaRequired,
+        active: true,
+      });
+      await audit(ctx, "admin.account_update", `adminAccounts/${existing._id}`, undefined, {
+        email: cleanEmail,
+        role: args.role,
+        via: auth.via,
+      });
+      return existing._id;
+    }
+
+    const id = await ctx.db.insert("adminAccounts", {
+      email: cleanEmail,
+      name: args.name.trim() || cleanEmail,
+      role: args.role,
+      mfaRequired: args.mfaRequired,
+      active: true,
+      createdBy: auth.adminEmail || auth.via,
+      createdAt: Date.now(),
+    });
+    await audit(ctx, "admin.account_create", `adminAccounts/${id}`, undefined, {
+      email: cleanEmail,
+      role: args.role,
+      via: auth.via,
+    });
+    return id;
+  },
+});
+
+export const toggleAdminAccountStatus = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    adminAccountId: v.id("adminAccounts"),
+    active: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey, ["super_admin"]);
+    const row = await ctx.db.get(args.adminAccountId);
+    if (!row) throw new Error("Administrator record not found.");
+    if (auth.adminEmail && row.email === auth.adminEmail && !args.active) {
+      throw new Error("You cannot deactivate your own active administrator account.");
+    }
+    await ctx.db.patch(args.adminAccountId, { active: args.active });
+    await audit(ctx, "admin.account_status", `adminAccounts/${args.adminAccountId}`, undefined, {
+      email: row.email,
+      active: args.active,
+    });
+    return { ok: true };
+  },
+});
+
+export const recordAdminAccessAttempt = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    status: v.union(v.literal("success"), v.literal("blocked")),
+    detail: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    const user = userId ? await ctx.db.get(userId) : null;
+    await ctx.db.insert("loginEvents", {
+      userId: userId ?? undefined,
+      email: user?.email,
+      eventType: args.status === "success" ? "admin_unlock" : "admin_access_denied",
+      status: args.status,
+      detail: args.detail,
+      createdAt: Date.now(),
+    });
+    return { ok: true };
   },
 });

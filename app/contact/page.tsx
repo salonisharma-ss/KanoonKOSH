@@ -17,6 +17,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export default function ContactPage() {
@@ -68,6 +69,9 @@ export default function ContactPage() {
       <main className="flex-1">
         <section className="bg-[#0b1728] py-14 text-white">
           <div className="page-container text-center max-w-3xl">
+            <div className="mb-4 flex justify-center">
+              <PageBreadcrumb dark items={[{ label: "Contact" }]} />
+            </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300">
               <MessageSquare size={14} />
               <span>Contact KanoonKOSH Support</span>

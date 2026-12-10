@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const CLIENT_SERVICES = [
@@ -94,6 +95,9 @@ export default function ServicesPage() {
           <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-amber-500/15 blur-[120px]" />
 
           <div className="relative page-container text-center max-w-4xl">
+            <div className="mb-4 flex justify-center">
+              <PageBreadcrumb dark items={[{ label: "Services" }]} />
+            </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-200">
               <Scale size={14} className="text-amber-400" />
               <span>AI-Powered Legal Technology Services</span>

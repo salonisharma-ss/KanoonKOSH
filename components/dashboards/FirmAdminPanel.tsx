@@ -36,7 +36,10 @@ type FirmAdminTab =
 export default function FirmAdminPanel({ firmId }: { firmId: string }) {
   const data = useQuery(api.firmAdmin.getFirmDashboard, { firmId: firmId as any });
   const addMember = useMutation(api.firmAdmin.addFirmMemberByEmail);
+  const createInvitation = useMutation(api.firmAdmin.createFirmInvitation);
+  const revokeInvitation = useMutation(api.firmAdmin.revokeFirmInvitation);
   const updateMember = useMutation(api.firmAdmin.updateFirmMember);
+  const removeMember = useMutation(api.firmAdmin.removeFirmMember);
   const assignMatter = useMutation(api.firmAdmin.assignMatterToAdvocate);
   const createTask = useMutation(api.practice.createTask);
   const updateTaskStatus = useMutation(api.practice.updateTaskStatus);
@@ -50,6 +53,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
   const [inviteSpecialty, setInviteSpecialty] = useState("");
   const [inviteMsg, setInviteMsg] = useState("");
   const [inviteError, setInviteError] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   // Task assignment state
   const [taskTitle, setTaskTitle] = useState("");
@@ -72,7 +76,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
     );
   }
 
-  const { firm, team, clients, matters, tasks, hearings, firmDocs, auditLogs, stats } = data;
+  const { firm, seatLimit = 3, team, invitations = [], clients, matters, tasks, hearings, firmDocs, auditLogs, stats } = data;
 
   async function handleAddAdvocate(e: React.FormEvent) {
     e.preventDefault();
@@ -285,10 +289,79 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
               </p>
             )}
             {inviteMsg && <p className="text-xs text-emerald-700 font-semibold">{inviteMsg}</p>}
-            <button type="submit" className="btn-primary text-xs">
-              Add / Update Firm Member
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" className="btn-primary text-xs">
+                  Add Existing Advocate Now
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setInviteError("");
+                    setInviteMsg("");
+                    try {
+                      await createInvitation({
+                        firmId: firmId as any,
+                        email: inviteEmail,
+                        role: inviteRole,
+                        specialty: inviteSpecialty || undefined,
+                      });
+                      setInviteMsg(`Formal chambers invitation sent to ${inviteEmail}.`);
+                      setInviteEmail("");
+                      setInviteSpecialty("");
+                    } catch (err: any) {
+                      setInviteError(err?.message || "Could not send invitation.");
+                    }
+                  }}
+                  className="btn-outline text-xs"
+                >
+                  Send Formal Invitation
+                </button>
+              </div>
+              <span className="text-[11px] font-bold text-slate-600">
+                Seats: <strong className="text-[#081a33]">{stats.teamCount} / {seatLimit}</strong> active ·{" "}
+                {invitations.filter((i: any) => i.status === "pending").length} pending invites
+              </span>
+            </div>
           </form>
+
+          {invitations.length > 0 && (
+            <div className="kanoon-card space-y-2.5">
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                Team Invitations ({invitations.length})
+              </h3>
+              <div className="divide-y divide-slate-100">
+                {invitations.map((inv: any) => (
+                  <div key={inv._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                    <div>
+                      <span className="font-bold text-[#081a33]">{inv.email}</span>
+                      <span className="ml-2 badge text-[10px] uppercase">{inv.role.replace("_", " ")}</span>
+                      <span
+                        className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          inv.status === "accepted"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : inv.status === "revoked"
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {inv.status}
+                      </span>
+                    </div>
+                    {inv.status === "pending" && (
+                      <button
+                        type="button"
+                        onClick={() => void revokeInvitation({ firmId: firmId as any, invitationId: inv._id })}
+                        className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-50"
+                      >
+                        Revoke Invite
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2.5">
             {team.map((m: any) => (
@@ -348,6 +421,42 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
                   >
                     <Shield size={12} /> {m.active === false ? "Activate" : "Deactivate"}
                   </button>
+                  {confirmRemoveId === m._id ? (
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2 py-1 text-[11px]">
+                      <span className="font-bold text-rose-800">Remove seat?</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await removeMember({ firmId: firmId as any, membershipId: m._id });
+                            setConfirmRemoveId(null);
+                          } catch (err: any) {
+                            setInviteError(err?.message || "Could not remove member.");
+                            setConfirmRemoveId(null);
+                          }
+                        }}
+                        className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white"
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveId(null)}
+                        className="font-bold text-slate-600 px-1"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemoveId(m._id)}
+                      className="rounded-xl border border-rose-200 bg-rose-50/60 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                      title="Remove member & revoke access"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

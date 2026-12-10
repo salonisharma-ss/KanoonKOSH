@@ -81,6 +81,7 @@ export function getAdminWorkspaceNav(
     { id: "users", label: lang === "HI" ? "उपयोगकर्ता और विश्लेषण" : "Users & Analytics", icon: Users },
     { id: "contacts", label: lang === "HI" ? "संपर्क और सहायता" : "Inquiries & Support", icon: Inbox, badge: counts?.contacts },
     { id: "updates", label: lang === "HI" ? "कानूनी अपडेट प्रकाशित करें" : "Publish Legal Update", icon: FileText },
+    { id: "security", label: lang === "HI" ? "प्रशासक और सुरक्षा" : "Admins & Security", icon: ShieldCheck },
     { id: "audit", label: lang === "HI" ? "ऑडिट लॉग्स" : "Audit & Monitoring", icon: Clock },
   ];
 }

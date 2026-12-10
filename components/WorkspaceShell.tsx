@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useQuery } from "convex/react";
-import { ReactNode, useState } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { ReactNode, useEffect, useState } from "react";
 import {
   Scale,
   Menu,
@@ -57,10 +57,20 @@ export default function WorkspaceShell({
   const pathname = usePathname();
   const me = useQuery(api.accounts.me);
   const notifications = useQuery(api.notifications.listMine);
+  const recordSignIn = useMutation(api.security.recordSignInActivity);
   const { lang, setLang, t } = useLanguage();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!me?.userId || typeof window === "undefined") return;
+    const key = `kanoonkosh_session_logged_${me.userId}`;
+    if (!window.sessionStorage.getItem(key)) {
+      window.sessionStorage.setItem(key, "1");
+      void recordSignIn({ summary: `Workspace opened (${pathname || "/"})` }).catch(() => {});
+    }
+  }, [me?.userId]);
 
   const unreadNotifs = notifications?.filter((n: any) => !n.read).length ?? 0;
 

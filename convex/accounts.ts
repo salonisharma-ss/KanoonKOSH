@@ -9,6 +9,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { dispatchOtpMessage } from "./lib/otp";
 import {
   audit,
   createNotification,
@@ -559,6 +560,14 @@ export const verifyAndConsumeResetToken = internalMutation({
     }
 
     await ctx.db.patch(match._id, { usedAt: now });
+    await ctx.db.insert("loginEvents", {
+      userId: match.userId,
+      email: args.email,
+      eventType: "password_reset",
+      status: "success",
+      detail: "Password reset verified and prior sessions invalidated",
+      createdAt: now,
+    });
     await createNotification(ctx, {
       userId: match.userId,
       title: "Password Reset Completed",
@@ -617,16 +626,24 @@ export const requestPasswordReset = action({
       expiresAt,
     });
 
-    // OTP-Ready Hook: When an external email/SMS provider is configured via env vars,
-    // dispatch `rawToken` / `otpCode` via that provider and omit them from the client payload.
-    const externalOtpConfigured = process.env.OTP_PROVIDER_ENABLED === "true";
+    const dispatched = await dispatchOtpMessage({
+      channel: "email",
+      target: email,
+      code: otpCode,
+      purposeLabel: "Password Reset",
+    });
+
+    const hideCodeFromClient =
+      process.env.OTP_PROVIDER_ENABLED === "true" || dispatched.deliveredExternal;
 
     return {
       ok: true,
-      message: externalOtpConfigured
-        ? "Password reset instructions have been sent to your registered email."
-        : "Password reset token generated. Use the reset link or 6-digit code below (OTP service ready for production integration).",
-      ...(externalOtpConfigured ? {} : { resetToken: rawToken, otpCode }),
+      message: dispatched.deliveredExternal
+        ? "Password reset verification code has been emailed to your registered address."
+        : process.env.OTP_PROVIDER_ENABLED === "true"
+          ? "Password reset instructions have been sent to your registered email."
+          : "Password reset token generated. Use the reset link or 6-digit code below (live email/SMS delivery activates when provider keys are configured).",
+      ...(hideCodeFromClient ? {} : { resetToken: rawToken, otpCode }),
       expiresInMinutes: 15,
     };
   },

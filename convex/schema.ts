@@ -12,6 +12,7 @@ export default defineSchema({
     name: v.string(),
     ownerUserId: v.id("users"),
     plan: v.union(v.literal("basic"), v.literal("professional"), v.literal("enterprise")),
+    seatLimit: v.optional(v.number()),
   }).index("by_owner", ["ownerUserId"]),
 
   memberships: defineTable({
@@ -41,7 +42,12 @@ export default defineSchema({
     preferredLanguage: v.optional(v.string()),
     legalTopic: v.optional(v.string()),
     emailVerified: v.optional(v.boolean()),
+    emailVerifiedAt: v.optional(v.number()),
     mobileVerified: v.optional(v.boolean()),
+    mobileVerifiedAt: v.optional(v.number()),
+    mfaEnabled: v.optional(v.boolean()),
+    mfaChannel: v.optional(v.union(v.literal("email"), v.literal("phone"))),
+    lastLoginAt: v.optional(v.number()),
     notificationPrefs: v.optional(
       v.object({
         emailAlerts: v.boolean(),
@@ -1053,4 +1059,82 @@ export default defineSchema({
   })
     .index("by_source", ["sourceId"])
     .index("by_ran", ["ranAt"]),
+
+  otpVerifications: defineTable({
+    userId: v.id("users"),
+    target: v.string(),
+    purpose: v.union(
+      v.literal("email_verify"),
+      v.literal("phone_verify"),
+      v.literal("mfa_challenge"),
+      v.literal("admin_mfa"),
+    ),
+    channel: v.union(v.literal("email"), v.literal("sms")),
+    codeHash: v.string(),
+    expiresAt: v.number(),
+    attempts: v.number(),
+    verifiedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_target", ["target"]),
+
+  loginEvents: defineTable({
+    userId: v.optional(v.id("users")),
+    email: v.optional(v.string()),
+    eventType: v.union(
+      v.literal("sign_in"),
+      v.literal("sign_out_all"),
+      v.literal("email_verified"),
+      v.literal("phone_verified"),
+      v.literal("mfa_enabled"),
+      v.literal("mfa_disabled"),
+      v.literal("mfa_verified"),
+      v.literal("password_reset"),
+      v.literal("admin_unlock"),
+      v.literal("admin_access_denied"),
+    ),
+    status: v.union(v.literal("success"), v.literal("failed"), v.literal("blocked")),
+    detail: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_created", ["createdAt"]),
+
+  adminAccounts: defineTable({
+    email: v.string(),
+    name: v.string(),
+    role: v.union(
+      v.literal("super_admin"),
+      v.literal("verification_officer"),
+      v.literal("compliance_auditor"),
+    ),
+    mfaRequired: v.boolean(),
+    active: v.boolean(),
+    lastUnlockAt: v.optional(v.number()),
+    createdBy: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_email", ["email"]),
+
+  firmInvitations: defineTable({
+    firmId: v.id("firms"),
+    email: v.string(),
+    role: v.union(v.literal("firm_admin"), v.literal("lawyer")),
+    specialty: v.optional(v.string()),
+    tokenHash: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("revoked"),
+      v.literal("expired"),
+    ),
+    invitedByUserId: v.id("users"),
+    invitedByName: v.optional(v.string()),
+    expiresAt: v.number(),
+    acceptedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_firm", ["firmId"])
+    .index("by_email", ["email"])
+    .index("by_token_hash", ["tokenHash"]),
 });

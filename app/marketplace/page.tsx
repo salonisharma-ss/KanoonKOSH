@@ -27,6 +27,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
@@ -255,6 +256,9 @@ export default function MarketplacePage() {
           <div className="absolute inset-0 bg-gradient-to-r from-[#081a33] via-[#081a33]/80 to-transparent" />
 
           <div className="relative max-w-2xl">
+            <div className="mb-4">
+              <PageBreadcrumb dark items={[{ label: "Lawyer Chamber" }]} />
+            </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-md">
               <Award size={14} />
               <span>KanoonKOSH Lawyer Marketplace &amp; Public Advocate Discovery</span>
@@ -630,16 +634,23 @@ export default function MarketplacePage() {
               No Registered Verified Advocates Matched
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-              Try relaxing filters or load sample verified KanoonKOSH advocates for demonstration:
+              Try relaxing your city, state, specialization, or court filters above.
             </p>
-            <button
-              type="button"
-              className="btn mt-4 text-xs py-2 px-5"
-              onClick={() => void seed()}
-            >
-              <Sparkles size={14} className="mr-1.5 text-amber-300" />
-              <span>Load Sample Verified Advocates</span>
-            </button>
+            {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
+              <div className="mt-5 inline-flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Demonstration Preview Only
+                </span>
+                <button
+                  type="button"
+                  className="btn-outline text-xs py-1.5 px-4"
+                  onClick={() => void seed()}
+                >
+                  <Sparkles size={13} className="mr-1.5 text-amber-500" />
+                  <span>Load Sample Verified Advocates</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
           </>
@@ -815,15 +826,17 @@ export default function MarketplacePage() {
                   No External Public Directory Records Loaded
                 </h3>
                 <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                  Relax your filters or load approved sample public directory records to explore state-wise public discovery:
+                  Adjust filters or wait for Administrator public directory ingestion.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void seedPublicDirectory({})}
-                  className="btn-outline mt-4 py-2 px-4 text-xs"
-                >
-                  Load Sample Public Advocate Directory
-                </button>
+                {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
+                  <button
+                    type="button"
+                    onClick={() => void seedPublicDirectory({})}
+                    className="btn-outline mt-4 py-2 px-4 text-xs"
+                  >
+                    Preview Sample Public Directory Records
+                  </button>
+                )}
               </div>
             ) : null}
           </section>

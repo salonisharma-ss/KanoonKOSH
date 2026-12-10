@@ -35,6 +35,7 @@ type AdminTab =
   | "users"
   | "contacts"
   | "updates"
+  | "security"
   | "audit";
 
 export default function AdminVerificationPage() {
@@ -97,6 +98,12 @@ export default function AdminVerificationPage() {
   const [corrAdminNotes, setCorrAdminNotes] = useState<Record<string, string>>({});
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | "citizen" | "advocate">("all");
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [newAdminName, setNewAdminName] = useState("");
+  const [newAdminRole, setNewAdminRole] = useState<
+    "super_admin" | "verification_officer" | "compliance_auditor"
+  >("verification_officer");
+  const [newAdminMfa, setNewAdminMfa] = useState(true);
 
   const keyArg = activeKey ? { adminKey: activeKey } : emailMode ? {} : "skip";
 
@@ -107,6 +114,10 @@ export default function AdminVerificationPage() {
   const barRolls = useQuery(api.admin.listBarCouncilRolls, keyArg as any);
   const impersonationReports = useQuery(api.admin.listImpersonationReports, keyArg as any);
   const publicOverview = useQuery(api.admin.getPublicDiscoveryOverview, keyArg as any);
+  const adminSecurity = useQuery(api.admin.getAdminSecurityGovernance, keyArg as any);
+
+  const upsertAdminAcct = useMutation(api.admin.upsertAdminAccount);
+  const toggleAdminStatus = useMutation(api.admin.toggleAdminAccountStatus);
 
   const reviewLawyer = useMutation(api.admin.reviewLawyerProfile);
   const bulkApprove = useMutation(api.admin.bulkApproveVerifiedLawyers);
@@ -1464,6 +1475,23 @@ export default function AdminVerificationPage() {
                                       {u.onboardingComplete ? "Active" : "Onboarding Pending"}
                                     </span>
                                   )}
+                                  <div className="mt-1 flex flex-wrap gap-1">
+                                    {u.emailVerified && (
+                                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+                                        Email OTP ✓
+                                      </span>
+                                    )}
+                                    {u.mobileVerified && (
+                                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                                        SMS OTP ✓
+                                      </span>
+                                    )}
+                                    {u.mfaEnabled && (
+                                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                                        2FA
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="py-2.5 text-[11px] text-slate-400">
                                   {new Date(u.createdAt).toLocaleDateString("en-IN")}
@@ -1608,6 +1636,175 @@ export default function AdminVerificationPage() {
                   Publish Legal Update
                 </button>
               </form>
+            )}
+
+            {/* Tab 8: Individual Admin Accounts, Roles, MFA & Suspicious Login Monitor */}
+            {activeTab === "security" && (
+              <div className="space-y-5">
+                <div className="kanoon-card flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-black text-[#081a33]">
+                      Administrator Access Control &amp; Security Monitor
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Assign individual administrator accounts with granular roles, MFA enforcement, and inspect suspicious login attempts.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="badge font-bold uppercase">
+                      Role: {(adminSecurity?.currentRole || "super_admin").replace("_", " ")}
+                    </span>
+                    <span className="badge-gold font-bold">
+                      {adminSecurity?.blockedEventsCount ?? 0} Blocked / Failed Events
+                    </span>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setActionError(null);
+                    setActionNotice(null);
+                    try {
+                      await upsertAdminAcct({
+                        ...(activeKey ? { adminKey: activeKey } : {}),
+                        email: newAdminEmail,
+                        name: newAdminName,
+                        role: newAdminRole,
+                        mfaRequired: newAdminMfa,
+                      });
+                      setActionNotice(`Administrator ${newAdminEmail} updated cleanly.`);
+                      setNewAdminEmail("");
+                      setNewAdminName("");
+                    } catch (err) {
+                      setActionError(toUserFriendlyError(err));
+                    }
+                  }}
+                  className="kanoon-card space-y-3"
+                >
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                    Add or Update Individual Administrator Account (Super Admin Only)
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <input
+                      required
+                      type="email"
+                      className="input text-xs"
+                      placeholder="admin@kanoonkosh.in"
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                    />
+                    <input
+                      required
+                      className="input text-xs"
+                      placeholder="Administrator Full Name"
+                      value={newAdminName}
+                      onChange={(e) => setNewAdminName(e.target.value)}
+                    />
+                    <select
+                      className="input text-xs"
+                      value={newAdminRole}
+                      onChange={(e) => setNewAdminRole(e.target.value as any)}
+                    >
+                      <option value="super_admin">Super Admin (Full Control)</option>
+                      <option value="verification_officer">Verification Officer (KYC)</option>
+                      <option value="compliance_auditor">Compliance Auditor (Read-Only)</option>
+                    </select>
+                    <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={newAdminMfa}
+                        onChange={(e) => setNewAdminMfa(e.target.checked)}
+                      />
+                      <span>Require MFA</span>
+                    </label>
+                  </div>
+                  <button type="submit" className="btn-primary text-xs">
+                    Save Administrator Account
+                  </button>
+                </form>
+
+                <div className="kanoon-card space-y-3">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                    Individual Administrator Roster ({adminSecurity?.adminAccounts?.length ?? 0})
+                  </h3>
+                  {(adminSecurity?.adminAccounts ?? []).length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      No individual delegated administrators added yet. Currently authorized via primary admin security key or configured ADMIN_EMAILS.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {adminSecurity!.adminAccounts.map((adm: any) => (
+                        <div key={adm._id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                          <div>
+                            <p className="font-bold text-[#081a33]">
+                              {adm.name} <span className="text-slate-500 font-normal">({adm.email})</span>
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Role: <strong>{adm.role.replace("_", " ")}</strong> ·{" "}
+                              {adm.mfaRequired ? "MFA Required" : "Standard"}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await toggleAdminStatus({
+                                  ...(activeKey ? { adminKey: activeKey } : {}),
+                                  adminAccountId: adm._id,
+                                  active: !adm.active,
+                                });
+                              } catch (err) {
+                                setActionError(toUserFriendlyError(err));
+                              }
+                            }}
+                            className={`rounded-xl px-3 py-1.5 text-[11px] font-bold ${
+                              adm.active
+                                ? "border border-rose-200 text-rose-700 hover:bg-rose-50"
+                                : "border border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                            }`}
+                          >
+                            {adm.active ? "Revoke Access" : "Re-activate"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="kanoon-card space-y-3">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                    Authentication &amp; Suspicious Activity Stream
+                  </h3>
+                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                    {(adminSecurity?.securityEvents ?? []).map((ev: any) => (
+                      <div key={ev._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                        <div>
+                          <span className="font-bold text-[#081a33] uppercase text-[11px]">
+                            {ev.eventType.replace(/_/g, " ")}
+                          </span>{" "}
+                          <span className="text-slate-500">{ev.email ? `(${ev.email})` : ""}</span>
+                          <p className="text-[11px] text-slate-500">{ev.detail}</p>
+                        </div>
+                        <div className="text-right">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              ev.status === "success"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {ev.status}
+                          </span>
+                          <p className="text-[10px] text-slate-400">
+                            {new Date(ev.createdAt).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* Tab 4: Audit Logs */}

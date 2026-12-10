@@ -21,6 +21,7 @@ import { useMemo, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const KINDS = [
@@ -109,6 +110,9 @@ export default function UpdatesPage() {
 
           <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
+              <div className="mb-4">
+                <PageBreadcrumb dark items={[{ label: "Legal Updates" }]} />
+              </div>
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300">
                 <Sparkles size={14} />
                 <span>{t.pages.updatesHeroBadge}</span>
@@ -123,14 +127,14 @@ export default function UpdatesPage() {
               </p>
             </div>
 
-            {items && (
+            {items && process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
               <button
                 type="button"
                 className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 transition hover:bg-amber-400/20 shrink-0"
                 onClick={() => void seed()}
               >
                 <RefreshCw size={15} />
-                <span>Refresh Curated Updates</span>
+                <span>Refresh Sample Updates</span>
               </button>
             )}
           </div>
@@ -254,17 +258,19 @@ export default function UpdatesPage() {
             </h3>
 
             <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm leading-relaxed text-slate-500">
-              Try resetting your search terms. Click below to load sample Supreme Court judgments and central legislative acts into the feed.
+              Try resetting your search terms or clearing jurisdiction and practice area filters.
             </p>
 
-            <button
-              type="button"
-              className="btn mt-6 text-xs sm:text-sm px-6 py-2.5"
-              onClick={() => void seed()}
-            >
-              <RefreshCw size={15} className="mr-2" />
-              <span>Load Sample Legal Updates</span>
-            </button>
+            {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
+              <button
+                type="button"
+                className="btn-outline mt-6 text-xs sm:text-sm px-5 py-2"
+                onClick={() => void seed()}
+              >
+                <RefreshCw size={14} className="mr-2" />
+                <span>Load Sample Legal Updates</span>
+              </button>
+            )}
           </div>
         )}
 

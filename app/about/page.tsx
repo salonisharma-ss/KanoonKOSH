@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const TEAM_MEMBERS = [
@@ -82,6 +83,9 @@ export default function AboutPage() {
           <div className="pointer-events-none absolute -bottom-40 -right-40 h-[480px] w-[480px] rounded-full bg-amber-500/15 blur-[130px]" />
 
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
+            <div className="mb-4 flex justify-center">
+              <PageBreadcrumb dark items={[{ label: "About Us" }]} />
+            </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-200">
               <Award size={14} className="text-amber-400" />
               <span>About KanoonKOSH</span>
