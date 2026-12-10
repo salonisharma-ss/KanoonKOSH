@@ -24,6 +24,7 @@ import { api } from "@/convex/_generated/api";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import LegalIntelWorkspace from "@/components/dashboards/LegalIntelWorkspace";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import { exportFormattedPdf } from "@/lib/pdfExport";
@@ -526,6 +527,12 @@ export default function SummarizerPage() {
                 )}
               </div>
             )}
+
+            {/* Phase 6: Deep Legal NLP, Judgment/Contract Intelligence, Timeline & Multi-Doc Analysis */}
+            <LegalIntelWorkspace
+              analyses={myAnalyses ?? []}
+              activeDoc={result ? { ...result, _id: result._id || result.analysisId } : null}
+            />
 
             {/* Saved History for Signed-in Users */}
             {myAnalyses && myAnalyses.length > 0 && (

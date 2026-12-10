@@ -53,6 +53,7 @@ import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import PracticeOperationsPanel from "@/components/dashboards/practice/PracticeOperationsPanel";
+import LegalIntelWorkspace from "@/components/dashboards/LegalIntelWorkspace";
 import { useLanguage } from "@/components/LanguageProvider";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
@@ -1104,7 +1105,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
         mode: "advocate",
         language: lang,
       });
-      setResult({ ...res, title: resolvedTitle });
+      setResult({ ...res, _id: res.analysisId, title: resolvedTitle });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to summarize case document.");
     } finally {
@@ -1377,6 +1378,9 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
           </div>
         </div>
       )}
+
+      {/* Phase 6: Judgment Analysis, Contract Clause Risk, NER, Timeline & Multi-Document Studio */}
+      <LegalIntelWorkspace analyses={analyses} activeDoc={result} />
     </div>
   );
 }

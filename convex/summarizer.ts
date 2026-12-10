@@ -4,6 +4,12 @@ import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { complete } from "./lib/llm";
+import {
+  analyzeContractDeterministic,
+  extractLegalNer,
+  extractTimelineIntelligence,
+  splitIntoNumberedParagraphs,
+} from "./lib/legalNlp";
 import { redactPii } from "./lib/pii";
 import { currentUserId, getUserProfile, requireUser } from "./model/access";
 
@@ -296,6 +302,30 @@ export const saveAnalysis = internalMutation({
     factsAndArguments: v.optional(v.array(v.string())),
     deadlinesAndObligations: v.string(),
     riskLevel: v.string(),
+    shortSummary: v.optional(v.string()),
+    detailedSummary: v.optional(v.string()),
+    sectionWiseSummary: v.optional(
+      v.array(
+        v.object({
+          section: v.string(),
+          summary: v.string(),
+          paraRef: v.optional(v.string()),
+        }),
+      ),
+    ),
+    nerEntities: v.optional(v.any()),
+    contractIntelligence: v.optional(v.any()),
+    timelineEvents: v.optional(
+      v.array(
+        v.object({
+          date: v.string(),
+          stage: v.string(),
+          event: v.string(),
+          paraRef: v.string(),
+        }),
+      ),
+    ),
+    missingDateWarnings: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args): Promise<Id<"documentAnalyses">> => {
     return ctx.db.insert("documentAnalyses", {
@@ -333,6 +363,13 @@ export const analyzeDocument = action({
     factsAndArguments: string[];
     deadlinesAndObligations: string;
     riskLevel: string;
+    shortSummary: string;
+    detailedSummary: string;
+    sectionWiseSummary: { section: string; summary: string; paraRef?: string }[];
+    nerEntities: any;
+    contractIntelligence: any;
+    timelineEvents: { date: string; stage: string; event: string; paraRef: string }[];
+    missingDateWarnings: string[];
     modelUsed: string;
   }> => {
     const userId = await getAuthUserId(ctx);
@@ -452,6 +489,28 @@ export const analyzeDocument = action({
         ? parsed.riskLevel.trim()
         : fallback.riskLevel;
 
+    // Phase 6: Enrich every analyzed document with Legal NER, Chronological Timeline, Section-wise Refs & Contract Risk
+    const nerEntities = extractLegalNer(inputText);
+    const timeline = extractTimelineIntelligence(inputText);
+    const isContract = /agreement|contract|lease|tenancy|nda|vendor|employment/i.test(
+      `${documentType} ${inputText.slice(0, 8000)}`,
+    );
+    const contractIntelligence = isContract ? analyzeContractDeterministic(inputText) : undefined;
+    const paras = splitIntoNumberedParagraphs(inputText);
+    const shortSummary = summary.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ") || summary;
+    const detailedSummary = [summary, ...importantPoints.slice(0, 3)].join("\n\n");
+    const sectionWiseSummary = paras.slice(0, 5).map((p, idx) => ({
+      section: `Section / Paragraph ${idx + 1}`,
+      summary: p.text.slice(0, 220) + (p.text.length > 220 ? "..." : ""),
+      paraRef: `Para ${p.paraNo}`,
+    }));
+    const timelineEvents = timeline.events.map((e) => ({
+      date: e.date,
+      stage: e.stage,
+      event: e.event,
+      paraRef: e.paraRef,
+    }));
+
     const analysisId = await ctx.runMutation(internal.summarizer.saveAnalysis, {
       userId,
       role: effectiveMode,
@@ -467,19 +526,32 @@ export const analyzeDocument = action({
       importantPoints,
       keyClauses,
       legalProvisions,
-      extractedDates,
-      extractedParties,
+      extractedDates: extractedDates.length ? extractedDates : nerEntities.datesAndDeadlines.slice(0, 8),
+      extractedParties:
+        extractedParties.length
+          ? extractedParties
+          : [...nerEntities.persons, ...nerEntities.partyRelationships].slice(0, 8),
       factsAndArguments,
       deadlinesAndObligations,
       riskLevel,
+      shortSummary,
+      detailedSummary,
+      sectionWiseSummary,
+      nerEntities,
+      contractIntelligence,
+      timelineEvents,
+      missingDateWarnings: timeline.missingDateWarnings,
     });
 
     return {
       analysisId,
       mode: effectiveMode,
       documentType,
-      extractedDates,
-      extractedParties,
+      extractedDates: extractedDates.length ? extractedDates : nerEntities.datesAndDeadlines.slice(0, 8),
+      extractedParties:
+        extractedParties.length
+          ? extractedParties
+          : [...nerEntities.persons, ...nerEntities.partyRelationships].slice(0, 8),
       summary,
       importantPoints,
       keyClauses,
@@ -487,6 +559,13 @@ export const analyzeDocument = action({
       factsAndArguments,
       deadlinesAndObligations,
       riskLevel,
+      shortSummary,
+      detailedSummary,
+      sectionWiseSummary,
+      nerEntities,
+      contractIntelligence,
+      timelineEvents,
+      missingDateWarnings: timeline.missingDateWarnings,
       modelUsed: `${res.provider}:${res.model}`,
     };
   },

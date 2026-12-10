@@ -838,6 +838,31 @@ export default defineSchema({
     factsAndArguments: v.optional(v.array(v.string())),
     deadlinesAndObligations: v.string(),
     riskLevel: v.string(),
+    shortSummary: v.optional(v.string()),
+    detailedSummary: v.optional(v.string()),
+    sectionWiseSummary: v.optional(
+      v.array(
+        v.object({
+          section: v.string(),
+          summary: v.string(),
+          paraRef: v.optional(v.string()),
+        }),
+      ),
+    ),
+    nerEntities: v.optional(v.any()),
+    judgmentProfile: v.optional(v.any()),
+    contractIntelligence: v.optional(v.any()),
+    timelineEvents: v.optional(
+      v.array(
+        v.object({
+          date: v.string(),
+          stage: v.string(),
+          event: v.string(),
+          paraRef: v.string(),
+        }),
+      ),
+    ),
+    missingDateWarnings: v.optional(v.array(v.string())),
     advocateAnnotation: v.optional(v.string()),
     createdAt: v.number(),
   })
