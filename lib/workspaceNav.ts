@@ -78,6 +78,7 @@ export function getAdminWorkspaceNav(
     { id: "rolls", label: lang === "HI" ? "आधिकारिक बार रोल्स" : "Bar Council Rolls", icon: Newspaper, badge: counts?.rolls },
     { id: "monitoring", label: lang === "HI" ? "निरंतर निगरानी" : "Monitoring & Reports", icon: Activity, badge: counts?.monitoring },
     { id: "public_data", label: lang === "HI" ? "सार्वजनिक डेटा प्रबंधन" : "Public Discovery Ops", icon: Globe, badge: counts?.publicData },
+    { id: "users", label: lang === "HI" ? "उपयोगकर्ता और विश्लेषण" : "Users & Analytics", icon: Users },
     { id: "contacts", label: lang === "HI" ? "संपर्क और सहायता" : "Inquiries & Support", icon: Inbox, badge: counts?.contacts },
     { id: "updates", label: lang === "HI" ? "कानूनी अपडेट प्रकाशित करें" : "Publish Legal Update", icon: FileText },
     { id: "audit", label: lang === "HI" ? "ऑडिट लॉग्स" : "Audit & Monitoring", icon: Clock },

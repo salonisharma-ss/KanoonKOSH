@@ -32,6 +32,7 @@ type AdminTab =
   | "rolls"
   | "monitoring"
   | "public_data"
+  | "users"
   | "contacts"
   | "updates"
   | "audit";
@@ -94,11 +95,14 @@ export default function AdminVerificationPage() {
   const [importSourceId, setImportSourceId] = useState("");
   const [importPayload, setImportPayload] = useState("");
   const [corrAdminNotes, setCorrAdminNotes] = useState<Record<string, string>>({});
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "citizen" | "advocate">("all");
 
   const keyArg = activeKey ? { adminKey: activeKey } : emailMode ? {} : "skip";
 
   const overview = useQuery(api.admin.getAdminOverview, keyArg as any);
   const lawyers = useQuery(api.admin.listLawyersForReview, keyArg as any);
+  const platformUsers = useQuery(api.admin.listPlatformUsers, keyArg as any);
   const contacts = useQuery(api.admin.listContactMessages, keyArg as any);
   const barRolls = useQuery(api.admin.listBarCouncilRolls, keyArg as any);
   const impersonationReports = useQuery(api.admin.listImpersonationReports, keyArg as any);
@@ -301,7 +305,17 @@ export default function AdminVerificationPage() {
       <div className="space-y-6">
           <div className="space-y-6">
             {/* Automated Verification Intelligence Overview Metrics */}
-            {overview && (
+            {overview === undefined ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="kanoon-card animate-pulse space-y-2">
+                    <div className="h-3 w-28 rounded bg-slate-200" />
+                    <div className="h-7 w-16 rounded bg-slate-200" />
+                    <div className="h-3 w-36 rounded bg-slate-100" />
+                  </div>
+                ))}
+              </div>
+            ) : (
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="kanoon-card">
@@ -1334,6 +1348,132 @@ export default function AdminVerificationPage() {
                       ))}
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Platform Users & Analytics */}
+            {activeTab === "users" && (
+              <div className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Citizens</p>
+                    <p className="mt-1 text-2xl font-black text-[#081a33]">{overview?.clientsTotal ?? 0}</p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Advocates</p>
+                    <p className="mt-1 text-2xl font-black text-[#3157d5]">{overview?.advocatesTotal ?? 0}</p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Citizen Cases</p>
+                    <p className="mt-1 text-2xl font-black text-emerald-700">{overview?.casesTotal ?? 0}</p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Consultations</p>
+                    <p className="mt-1 text-2xl font-black text-amber-600">{overview?.bookingsTotal ?? 0}</p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Legal Updates</p>
+                    <p className="mt-1 text-2xl font-black text-[#081a33]">{overview?.updatesTotal ?? 0}</p>
+                  </div>
+                </div>
+
+                <div className="kanoon-card space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-black text-[#081a33]">
+                      Registered Platform Users ({platformUsers?.length ?? 0})
+                    </h2>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        className="input text-xs w-56 py-1.5"
+                        placeholder="Search name, email, city, BCI..."
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                      />
+                      <select
+                        className="input text-xs w-36 py-1.5"
+                        value={userRoleFilter}
+                        onChange={(e) => setUserRoleFilter(e.target.value as any)}
+                      >
+                        <option value="all">All Roles</option>
+                        <option value="citizen">Citizens Only</option>
+                        <option value="advocate">Advocates Only</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {platformUsers === undefined ? (
+                    <div className="py-8 text-center text-xs text-slate-400">Loading platform accounts...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-400">
+                            <th className="py-2 pr-3">User</th>
+                            <th className="py-2 pr-3">Role</th>
+                            <th className="py-2 pr-3">Location</th>
+                            <th className="py-2 pr-3">Verification / Status</th>
+                            <th className="py-2">Joined</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {platformUsers
+                            .filter((u: any) => (userRoleFilter === "all" ? true : u.accountType === userRoleFilter))
+                            .filter((u: any) => {
+                              if (!userSearch.trim()) return true;
+                              const q = userSearch.toLowerCase();
+                              return [u.displayName, u.email, u.city, u.bciEnrolmentNo]
+                                .filter(Boolean)
+                                .join(" ")
+                                .toLowerCase()
+                                .includes(q);
+                            })
+                            .map((u: any) => (
+                              <tr key={u._id} className="hover:bg-slate-50">
+                                <td className="py-2.5 pr-3">
+                                  <p className="font-bold text-[#081a33]">{u.displayName}</p>
+                                  <p className="text-[11px] text-slate-500">{u.email}</p>
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  <span className="badge text-[10px] uppercase">{u.accountType}</span>
+                                  {u.firmRole && (
+                                    <span className="ml-1 badge-gold text-[10px]">{u.firmRole}</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 pr-3 text-slate-600">
+                                  {[u.city, u.state].filter(Boolean).join(", ") || "—"}
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  {u.deletionRequestedAt ? (
+                                    <span className="badge-danger text-[10px]">Erasure Requested</span>
+                                  ) : u.accountType === "advocate" ? (
+                                    <span
+                                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                        u.verificationStatus === "approved"
+                                          ? "bg-emerald-50 text-emerald-700"
+                                          : u.verificationStatus === "rejected" || u.verificationStatus === "revoked"
+                                            ? "bg-rose-50 text-rose-700"
+                                            : "bg-amber-50 text-amber-700"
+                                      }`}
+                                    >
+                                      {u.verificationStatus || "pending"}
+                                      {u.bciEnrolmentNo ? ` · ${u.bciEnrolmentNo}` : ""}
+                                    </span>
+                                  ) : (
+                                    <span className="badge-success text-[10px]">
+                                      {u.onboardingComplete ? "Active" : "Onboarding Pending"}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 text-[11px] text-slate-400">
+                                  {new Date(u.createdAt).toLocaleDateString("en-IN")}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

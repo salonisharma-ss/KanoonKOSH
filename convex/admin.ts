@@ -37,7 +37,7 @@ export const getAdminOverview = query({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey);
-    const [lawyers, profiles, bookings, contactMessages, audits, verifications, rolls, impersonations] =
+    const [lawyers, profiles, bookings, contactMessages, audits, verifications, rolls, impersonations, citizenCases, legalUpdates] =
       await Promise.all([
         ctx.db.query("lawyerProfiles").collect(),
         ctx.db.query("userProfiles").collect(),
@@ -47,6 +47,8 @@ export const getAdminOverview = query({
         ctx.db.query("advocateVerifications").collect(),
         ctx.db.query("barCouncilRolls").collect(),
         ctx.db.query("impersonationReports").collect(),
+        ctx.db.query("citizenCases").collect(),
+        ctx.db.query("legalUpdates").collect(),
       ]);
 
     const seenBci: Record<string, number> = {};
@@ -85,6 +87,9 @@ export const getAdminOverview = query({
       openImpersonationReportsCount: impersonations.filter((i) => i.status === "open").length,
       rollsCount: rolls.length,
       clientsTotal: profiles.filter((p) => p.accountType === "citizen").length,
+      advocatesTotal: profiles.filter((p) => p.accountType === "advocate").length,
+      casesTotal: citizenCases.length,
+      updatesTotal: legalUpdates.length,
       bookingsTotal: bookings.length,
       contactsNew: contactMessages.filter((c) => (c.status ?? "new") === "new").length,
       contactsTotal: contactMessages.length,
@@ -744,5 +749,39 @@ export const resolvePublicCorrectionRequest = mutation({
       { via: auth.via },
     );
     return { ok: true };
+  },
+});
+
+export const listPlatformUsers = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey);
+    const profiles = await ctx.db.query("userProfiles").order("desc").take(200);
+    return Promise.all(
+      profiles.map(async (p) => {
+        const [lp, mem] = await Promise.all([
+          p.accountType === "advocate"
+            ? ctx.db.query("lawyerProfiles").withIndex("by_user", (q) => q.eq("userId", p.userId)).unique()
+            : Promise.resolve(null),
+          ctx.db.query("memberships").withIndex("by_user", (q) => q.eq("userId", p.userId)).first(),
+        ]);
+        return {
+          _id: p._id,
+          userId: p.userId,
+          displayName: p.displayName || "NyayaSetu User",
+          email: p.email || "",
+          phone: p.phone || "",
+          city: p.city || "",
+          state: p.state || "",
+          accountType: p.accountType,
+          onboardingComplete: p.onboardingComplete,
+          deletionRequestedAt: p.deletionRequestedAt,
+          createdAt: p.createdAt,
+          verificationStatus: lp?.verificationStatus ?? (lp?.verified ? "approved" : undefined),
+          bciEnrolmentNo: lp?.bciEnrolmentNo,
+          firmRole: mem?.role,
+        };
+      }),
+    );
   },
 });

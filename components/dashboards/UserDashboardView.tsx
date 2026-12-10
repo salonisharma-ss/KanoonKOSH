@@ -138,11 +138,24 @@ export default function UserDashboardView() {
     { id: "appointments", label: "Consultation History", icon: Clock },
     { id: "documents", label: t.dashboards.userTabs.documents, icon: FileText },
     { id: "notifications", label: t.dashboards.userTabs.notifications, icon: Bell, badge: unreadCount },
+    { id: "awareness", label: "Legal Awareness Centre", icon: BookOpen },
     { id: "support", label: "Support & Privacy", icon: HelpCircle },
     { id: "settings", label: t.dashboards.userTabs.settings, icon: Settings },
   ];
 
   const activeTabMeta = userTabs.find((x) => x.id === activeTab);
+
+  if (me === undefined) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fb] p-6">
+        <div className="kanoon-card max-w-md w-full p-8 animate-pulse text-center space-y-3">
+          <div className="h-10 w-10 rounded-2xl bg-slate-200 mx-auto" />
+          <div className="h-5 w-48 rounded bg-slate-200 mx-auto" />
+          <div className="h-4 w-64 rounded bg-slate-100 mx-auto" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <WorkspaceShell
@@ -246,6 +259,7 @@ export default function UserDashboardView() {
               bookings={myBookings ?? []}
               savedCount={savedLawyers?.length ?? 0}
               docsCount={myAnalyses?.length ?? 0}
+              queriesCount={chatSessions?.length ?? 0}
               unreadCount={unreadCount}
               onNavigate={setActiveTab}
             />
@@ -311,6 +325,7 @@ function OverviewPanel({
   bookings,
   savedCount,
   docsCount,
+  queriesCount,
   unreadCount,
   onNavigate,
 }: {
@@ -320,9 +335,12 @@ function OverviewPanel({
   bookings: any[];
   savedCount: number;
   docsCount: number;
+  queriesCount: number;
   unreadCount: number;
   onNavigate: (tab: UserTab) => void;
 }) {
+  const activeCasesCount = cases.filter((c) => c.status !== "closed").length;
+  const completedCasesCount = cases.filter((c) => c.status === "closed").length;
   const upcomingCases = cases
     .filter((c) => c.nextHearingDate && c.status !== "closed")
     .sort((a, b) => (a.nextHearingDate || "").localeCompare(b.nextHearingDate || ""));
@@ -332,8 +350,14 @@ function OverviewPanel({
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Cases</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Cases</p>
+            <Briefcase size={15} className="text-[#081a33]" />
+          </div>
           <p className="mt-2 text-3xl font-black text-[#081a33]">{casesCount}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {activeCasesCount} active · {completedCasesCount} closed
+          </p>
           <button
             type="button"
             onClick={() => onNavigate("cases")}
@@ -344,35 +368,51 @@ function OverviewPanel({
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Appointments</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Consultations</p>
+            <Calendar size={15} className="text-[#3157d5]" />
+          </div>
           <p className="mt-2 text-3xl font-black text-[#3157d5]">{bookings.length}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {upcomingBookings.length} active request{upcomingBookings.length === 1 ? "" : "s"}
+          </p>
           <button
             type="button"
             onClick={() => onNavigate("appointments")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
-            View requests & history →
+            View requests &amp; history →
           </button>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Saved Lawyers</p>
-          <p className="mt-2 text-3xl font-black text-amber-600">{savedCount}</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">AI Queries &amp; Counsel</p>
+            <MessageSquare size={15} className="text-amber-600" />
+          </div>
+          <p className="mt-2 text-3xl font-black text-amber-600">{queriesCount}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {savedCount} saved advocate{savedCount === 1 ? "" : "s"}
+          </p>
           <button
             type="button"
-            onClick={() => onNavigate("saved")}
+            onClick={() => onNavigate("assistant")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
-            View saved counsel →
+            Open legal query history →
           </button>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Summarized Docs</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Summarized Docs</p>
+            <FileText size={15} className="text-emerald-700" />
+          </div>
           <p className="mt-2 text-3xl font-black text-emerald-700">{docsCount}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">Organized in Vault &amp; AI</p>
           <button
             type="button"
-            onClick={() => onNavigate("documents")}
+            onClick={() => onNavigate("vault")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
             Open document vault →
@@ -385,7 +425,7 @@ function OverviewPanel({
         <div className="kanoon-card space-y-3">
           <h3 className="text-base font-black text-[#081a33]">Quick Legal Actions</h3>
           <p className="text-xs text-slate-500">
-            Jump straight into AI legal guidance, notice summarization, or nearby verified advocates.
+            Jump straight into AI legal guidance, notice summarization, legal rights awareness, or verified advocates.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" onClick={() => onNavigate("assistant")} className="btn-primary text-xs">
@@ -402,6 +442,9 @@ function OverviewPanel({
             </button>
             <button type="button" onClick={() => onNavigate("hearings")} className="btn-outline text-xs">
               Hearing Calendar
+            </button>
+            <button type="button" onClick={() => onNavigate("awareness")} className="btn-outline text-xs">
+              Legal Awareness Centre
             </button>
             <button type="button" onClick={() => onNavigate("lawyers")} className="btn-outline text-xs">
               Find Nearby Lawyers {me?.city ? `in ${me.city}` : ""}
@@ -1917,8 +1960,15 @@ function SavedLawyersPanel({
       </div>
 
       {savedLawyers.length === 0 ? (
-        <div className="kanoon-card text-center py-12 text-xs text-slate-500">
-          You have not saved any lawyers yet. Save profiles from Find a Lawyer to compare them here.
+        <div className="kanoon-card text-center py-12 space-y-3">
+          <Bookmark size={28} className="mx-auto text-slate-300" />
+          <p className="text-sm font-black text-[#081a33]">No Saved Advocates Yet</p>
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Bookmark verified advocates from the Lawyer Chamber to compare fees, experience, and courts before sending a request.
+          </p>
+          <button type="button" onClick={onExplore} className="btn-primary text-xs py-2 px-4">
+            Browse Verified Advocates
+          </button>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -2310,8 +2360,12 @@ function NotificationsPanel({ notifications }: { notifications: any[] }) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="kanoon-card text-center py-12 text-xs text-slate-500">
-          No notifications in this category yet.
+        <div className="kanoon-card text-center py-12 space-y-2">
+          <Bell size={28} className="mx-auto text-slate-300" />
+          <p className="text-sm font-black text-[#081a33]">All Caught Up</p>
+          <p className="text-xs text-slate-500">
+            No notifications in this category yet. Booking replies, hearing alerts, and case activity will appear here.
+          </p>
         </div>
       ) : (
         <div className="space-y-2.5">

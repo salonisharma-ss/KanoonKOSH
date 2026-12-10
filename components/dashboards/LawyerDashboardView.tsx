@@ -1879,8 +1879,12 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
 
         <div className="xl:col-span-8">
           {!selectedId ? (
-            <div className="kanoon-card text-center py-16 text-xs text-slate-500">
-              Select a saved draft on the left or create a new draft above to open the editor workspace.
+            <div className="kanoon-card text-center py-16 space-y-2.5">
+              <PenTool size={30} className="mx-auto text-slate-300" />
+              <p className="text-sm font-black text-[#081a33]">Document Editor Ready</p>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Select a saved draft on the left or generate a structured petition/notice above to start editing and exporting to Word or PDF.
+              </p>
             </div>
           ) : (
             <div className="kanoon-card space-y-4">
@@ -1890,6 +1894,9 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
                   value={editorTitle}
                   onChange={(e) => setEditorTitle(e.target.value)}
                 />
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                  {editorContent.trim() ? editorContent.trim().split(/\s+/).length : 0} words
+                </span>
                 <select
                   className="input text-xs w-auto"
                   value={editorStatus}

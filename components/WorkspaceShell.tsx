@@ -109,6 +109,7 @@ export default function WorkspaceShell({
           key={item.id}
           type="button"
           title={compact ? item.label : undefined}
+          aria-current={isActive ? "page" : undefined}
           onClick={() => {
             onSelect(item.id);
             setMobileOpen(false);
@@ -125,6 +126,7 @@ export default function WorkspaceShell({
         key={item.id}
         href={item.href || "#"}
         title={compact ? item.label : undefined}
+        aria-current={isActive ? "page" : undefined}
         onClick={() => setMobileOpen(false)}
         className={baseClasses}
       >
@@ -163,6 +165,7 @@ export default function WorkspaceShell({
             onClick={() => setCollapsed((v) => !v)}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
           >
             {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
@@ -268,6 +271,7 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
+                aria-label="Close mobile navigation menu"
                 className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10"
               >
                 <X size={18} />
