@@ -18,6 +18,7 @@ import {
   Inbox,
   Newspaper,
   Activity,
+  Globe,
 } from "lucide-react";
 import type { WorkspaceNavItem } from "@/components/WorkspaceShell";
 
@@ -62,12 +63,19 @@ export function getAdvocateWorkspaceNav(
 
 export function getAdminWorkspaceNav(
   lang: "EN" | "HI",
-  counts?: { lawyers?: number; contacts?: number; rolls?: number; monitoring?: number },
+  counts?: {
+    lawyers?: number;
+    contacts?: number;
+    rolls?: number;
+    monitoring?: number;
+    publicData?: number;
+  },
 ): WorkspaceNavItem[] {
   return [
     { id: "lawyers", label: lang === "HI" ? "वकील सत्यापन कतार" : "Verification Queue", icon: ShieldCheck, badge: counts?.lawyers },
     { id: "rolls", label: lang === "HI" ? "आधिकारिक बार रोल्स" : "Bar Council Rolls", icon: Newspaper, badge: counts?.rolls },
     { id: "monitoring", label: lang === "HI" ? "निरंतर निगरानी" : "Monitoring & Reports", icon: Activity, badge: counts?.monitoring },
+    { id: "public_data", label: lang === "HI" ? "सार्वजनिक डेटा प्रबंधन" : "Public Discovery Ops", icon: Globe, badge: counts?.publicData },
     { id: "contacts", label: lang === "HI" ? "संपर्क और सहायता" : "Inquiries & Support", icon: Inbox, badge: counts?.contacts },
     { id: "updates", label: lang === "HI" ? "कानूनी अपडेट प्रकाशित करें" : "Publish Legal Update", icon: FileText },
     { id: "audit", label: lang === "HI" ? "ऑडिट लॉग्स" : "Audit & Monitoring", icon: Clock },

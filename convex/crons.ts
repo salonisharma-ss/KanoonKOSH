@@ -11,4 +11,7 @@ crons.interval("sync legal updates", { hours: 6 }, internal.updates.syncFromFeed
 // Daily continuous advocate identity & document expiry monitoring sweep.
 crons.interval("continuous advocate verification sweep", { hours: 24 }, internal.barVerification.runContinuousMonitoringSweep, {});
 
+// Daily approved public advocate discovery refresh & outdated-record detection.
+crons.interval("refresh public advocate discovery", { hours: 24 }, internal.publicDiscovery.runScheduledPublicCollection, {});
+
 export default crons;

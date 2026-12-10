@@ -29,6 +29,10 @@ export const upsertLawyerProfile = mutation({
     casesHandledCount: v.optional(v.number()),
     notableCaseHistory: v.optional(v.array(v.string())),
     availability: v.optional(v.string()),
+    availabilityStatus: v.optional(
+      v.union(v.literal("available"), v.literal("limited"), v.literal("unavailable")),
+    ),
+    state: v.optional(v.string()),
     phone: v.optional(v.string()),
     officeAddress: v.optional(v.string()),
     practiceAreas: v.array(v.string()),
@@ -91,6 +95,8 @@ export const upsertLawyerProfile = mutation({
       casesHandledCount: args.casesHandledCount ?? existing?.casesHandledCount,
       notableCaseHistory: args.notableCaseHistory ?? existing?.notableCaseHistory,
       availability: args.availability?.trim() || existing?.availability || "Mon–Sat, 10:00 AM – 6:00 PM",
+      availabilityStatus: args.availabilityStatus ?? existing?.availabilityStatus ?? ("available" as const),
+      state: args.state?.trim() || existing?.state,
       phone: args.phone?.trim() || existing?.phone,
       officeAddress: args.officeAddress?.trim() || existing?.officeAddress,
       practiceAreas: args.practiceAreas,
@@ -195,7 +201,14 @@ export const searchDirectory = query({
     searchQuery: v.optional(v.string()),
     practiceArea: v.optional(v.string()),
     language: v.optional(v.string()),
+    state: v.optional(v.string()),
     city: v.optional(v.string()),
+    court: v.optional(v.string()),
+    enrolmentNo: v.optional(v.string()),
+    availabilityStatus: v.optional(
+      v.union(v.literal("available"), v.literal("limited"), v.literal("unavailable")),
+    ),
+    preferredCity: v.optional(v.string()),
     minExperience: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
@@ -216,10 +229,35 @@ export const searchDirectory = query({
         p.languages.some((l) => l.toLowerCase() === langNeedle),
       );
     }
+    if (args.state) {
+      const stateNeedle = args.state.trim().toLowerCase();
+      profiles = profiles.filter((p) =>
+        `${p.state ?? ""} ${p.stateBarCouncil ?? ""} ${p.practiceLocation ?? ""}`
+          .toLowerCase()
+          .includes(stateNeedle),
+      );
+    }
     if (args.city) {
       const cityNeedle = args.city.trim().toLowerCase();
       profiles = profiles.filter((p) =>
         (p.city ?? "").toLowerCase().includes(cityNeedle),
+      );
+    }
+    if (args.court) {
+      const courtNeedle = args.court.trim().toLowerCase();
+      profiles = profiles.filter((p) =>
+        (p.courtAdmissions ?? []).some((c) => c.toLowerCase().includes(courtNeedle)),
+      );
+    }
+    if (args.enrolmentNo) {
+      const enrolNeedle = args.enrolmentNo.trim().toLowerCase();
+      profiles = profiles.filter((p) =>
+        (p.bciEnrolmentNo ?? "").toLowerCase().includes(enrolNeedle),
+      );
+    }
+    if (args.availabilityStatus) {
+      profiles = profiles.filter(
+        (p) => (p.availabilityStatus ?? "available") === args.availabilityStatus,
       );
     }
     if (args.minExperience && args.minExperience > 0) {
@@ -232,8 +270,11 @@ export const searchDirectory = query({
           p.displayName,
           p.professionalTitle,
           p.city,
+          p.state,
+          p.bciEnrolmentNo,
           p.stateBarCouncil,
           p.bio,
+          ...(p.courtAdmissions ?? []),
           ...p.practiceAreas,
         ]
           .filter(Boolean)
@@ -243,12 +284,19 @@ export const searchDirectory = query({
       );
     }
 
-    // Neutral ordering (never a quality/engagement score).
-    profiles.sort(
-      (a, b) =>
+    const prefCity = args.preferredCity?.trim().toLowerCase();
+    // Neutral ordering (location match if citizen provided city, else city + alphabetical — never engagement ranking).
+    profiles.sort((a, b) => {
+      if (prefCity) {
+        const aHit = (a.city ?? "").toLowerCase().includes(prefCity) ? 0 : 1;
+        const bHit = (b.city ?? "").toLowerCase().includes(prefCity) ? 0 : 1;
+        if (aHit !== bHit) return aHit - bHit;
+      }
+      return (
         (a.city ?? "").localeCompare(b.city ?? "") ||
-        a.displayName.localeCompare(b.displayName),
-    );
+        a.displayName.localeCompare(b.displayName)
+      );
+    });
 
     return Promise.all(
       profiles.map(async (p) => {
@@ -282,6 +330,8 @@ export const searchDirectory = query({
           casesHandledCount: p.casesHandledCount ?? 0,
           notableCaseHistory: p.notableCaseHistory ?? [],
           availability: p.availability ?? "By Appointment",
+          availabilityStatus: p.availabilityStatus ?? ("available" as const),
+          state: p.state,
           phone: p.phone,
           officeAddress: p.officeAddress,
           photoUrl: resolvedPhoto,
@@ -334,16 +384,20 @@ export const submitLawyerReview = mutation({
       throw new Error("Verified lawyer profile not found.");
     }
 
-    // Require at least one consultation/booking between citizen and lawyer
+    // Require at least one eligible accepted/completed interaction between citizen and verified advocate
     const bookings = await ctx.db
       .query("bookings")
       .withIndex("by_citizen", (q) => q.eq("citizenUserId", citizenUserId))
       .collect();
     const hasConsulted = bookings.some(
-      (b) => b.lawyerUserId === args.lawyerUserId && b.status !== "declined",
+      (b) =>
+        b.lawyerUserId === args.lawyerUserId &&
+        (b.status === "accepted" || b.status === "completed"),
     );
     if (!hasConsulted) {
-      throw new Error("You can submit a review after booking a consultation with this advocate.");
+      throw new Error(
+        "Client reviews are permitted only after an accepted or completed consultation with this verified advocate.",
+      );
     }
 
     const user = await ctx.db.get(citizenUserId);

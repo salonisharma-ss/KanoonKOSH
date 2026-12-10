@@ -212,6 +212,10 @@ export default defineSchema({
     casesHandledCount: v.optional(v.number()),
     notableCaseHistory: v.optional(v.array(v.string())),
     availability: v.optional(v.string()),
+    availabilityStatus: v.optional(
+      v.union(v.literal("available"), v.literal("limited"), v.literal("unavailable")),
+    ),
+    state: v.optional(v.string()),
     weeklySchedule: v.optional(
       v.array(
         v.object({
@@ -836,4 +840,99 @@ export default defineSchema({
     itemsIngested: v.number(),
     status: v.string(),
   }).index("by_source", ["source"]),
+
+  // Phase 3: Approved External Public Discovery Sources & Governance
+  publicDiscoverySources: defineTable({
+    sourceName: v.string(),
+    jurisdictionState: v.string(),
+    courtScope: v.optional(v.string()),
+    sourceUrl: v.string(),
+    collectionPolicy: v.string(),
+    collectionMethod: v.union(
+      v.literal("approved_feed"),
+      v.literal("api_endpoint"),
+      v.literal("manual_import"),
+    ),
+    reliabilityTier: v.union(v.literal("high"), v.literal("medium"), v.literal("low")),
+    reliabilityScore: v.number(),
+    refreshIntervalHours: v.number(),
+    enabled: v.boolean(),
+    lastRunAt: v.optional(v.number()),
+    lastContentHash: v.optional(v.string()),
+    changeDetected: v.optional(v.boolean()),
+    lastError: v.optional(v.string()),
+    recordsCount: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_state", ["jurisdictionState"])
+    .index("by_enabled", ["enabled"]),
+
+  // Phase 3: Strictly separate read-only publicly discovered advocates (never bookable / never endorsed)
+  publicAdvocateDirectory: defineTable({
+    fullName: v.string(),
+    normalizedName: v.string(),
+    state: v.string(),
+    city: v.string(),
+    courts: v.array(v.string()),
+    practiceAreas: v.array(v.string()),
+    enrolmentNo: v.optional(v.string()),
+    publicAddress: v.optional(v.string()),
+    publicPhone: v.optional(v.string()),
+    publicEmail: v.optional(v.string()),
+    sourceId: v.id("publicDiscoverySources"),
+    sourceName: v.string(),
+    sourceUrl: v.string(),
+    originalListingUrl: v.optional(v.string()),
+    reliabilityTier: v.union(v.literal("high"), v.literal("medium"), v.literal("low")),
+    reliabilityScore: v.number(),
+    contentHash: v.string(),
+    isDuplicate: v.boolean(),
+    duplicateOfId: v.optional(v.id("publicAdvocateDirectory")),
+    isOutdated: v.boolean(),
+    lastUpdatedAt: v.number(),
+    removedAt: v.optional(v.number()),
+    removalReason: v.optional(v.string()),
+    status: v.union(
+      v.literal("active"),
+      v.literal("outdated"),
+      v.literal("duplicate"),
+      v.literal("removed"),
+      v.literal("pending_review"),
+    ),
+  })
+    .index("by_state", ["state"])
+    .index("by_city", ["city"])
+    .index("by_enrolment", ["enrolmentNo"])
+    .index("by_source", ["sourceId"])
+    .index("by_status", ["status"]),
+
+  publicCorrectionRequests: defineTable({
+    listingId: v.optional(v.id("publicAdvocateDirectory")),
+    advocateName: v.string(),
+    requestType: v.union(v.literal("correction"), v.literal("removal")),
+    requesterEmail: v.string(),
+    requesterPhone: v.optional(v.string()),
+    enrolmentNo: v.optional(v.string()),
+    requestedChanges: v.string(),
+    reason: v.string(),
+    status: v.union(v.literal("open"), v.literal("approved"), v.literal("rejected")),
+    adminNotes: v.optional(v.string()),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+  })
+    .index("by_status", ["status"])
+    .index("by_listing", ["listingId"]),
+
+  publicCollectionRuns: defineTable({
+    sourceId: v.id("publicDiscoverySources"),
+    sourceName: v.string(),
+    status: v.union(v.literal("completed"), v.literal("no_change"), v.literal("error")),
+    itemsExtracted: v.number(),
+    duplicatesSkipped: v.number(),
+    outdatedFlagged: v.number(),
+    errorMessage: v.optional(v.string()),
+    ranAt: v.number(),
+  })
+    .index("by_source", ["sourceId"])
+    .index("by_ran", ["ranAt"]),
 });

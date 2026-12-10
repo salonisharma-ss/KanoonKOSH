@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Landmark,
   AlertTriangle,
+  Globe,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import WorkspaceShell from "@/components/WorkspaceShell";
@@ -26,7 +27,14 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { getAdminWorkspaceNav } from "@/lib/workspaceNav";
 import { toUserFriendlyError } from "@/lib/errorMessage";
 
-type AdminTab = "lawyers" | "rolls" | "monitoring" | "contacts" | "updates" | "audit";
+type AdminTab =
+  | "lawyers"
+  | "rolls"
+  | "monitoring"
+  | "public_data"
+  | "contacts"
+  | "updates"
+  | "audit";
 
 export default function AdminVerificationPage() {
   const { lang } = useLanguage();
@@ -70,6 +78,23 @@ export default function AdminVerificationPage() {
   const [updUrl, setUpdUrl] = useState("");
   const [updSaved, setUpdSaved] = useState(false);
 
+  // Phase 3: Public Discovery Governance Forms
+  const [srcName, setSrcName] = useState("");
+  const [srcState, setSrcState] = useState("Delhi");
+  const [srcCourt, setSrcCourt] = useState("");
+  const [srcUrl, setSrcUrl] = useState("");
+  const [srcPolicy, setSrcPolicy] = useState(
+    "Permitted public directory access only; clear attribution and removal workflow.",
+  );
+  const [srcMethod, setSrcMethod] = useState<"approved_feed" | "api_endpoint" | "manual_import">(
+    "manual_import",
+  );
+  const [srcReliability, setSrcReliability] = useState("85");
+  const [srcInterval, setSrcInterval] = useState("168");
+  const [importSourceId, setImportSourceId] = useState("");
+  const [importPayload, setImportPayload] = useState("");
+  const [corrAdminNotes, setCorrAdminNotes] = useState<Record<string, string>>({});
+
   const keyArg = activeKey ? { adminKey: activeKey } : emailMode ? {} : "skip";
 
   const overview = useQuery(api.admin.getAdminOverview, keyArg as any);
@@ -77,6 +102,7 @@ export default function AdminVerificationPage() {
   const contacts = useQuery(api.admin.listContactMessages, keyArg as any);
   const barRolls = useQuery(api.admin.listBarCouncilRolls, keyArg as any);
   const impersonationReports = useQuery(api.admin.listImpersonationReports, keyArg as any);
+  const publicOverview = useQuery(api.admin.getPublicDiscoveryOverview, keyArg as any);
 
   const reviewLawyer = useMutation(api.admin.reviewLawyerProfile);
   const bulkApprove = useMutation(api.admin.bulkApproveVerifiedLawyers);
@@ -86,6 +112,12 @@ export default function AdminVerificationPage() {
   const resolveImpersonation = useMutation(api.admin.resolveImpersonationReport);
   const updateContactStatus = useMutation(api.admin.updateContactMessageStatus);
   const publishLegalUpdate = useMutation(api.admin.publishLegalUpdate);
+  const upsertPublicSource = useMutation(api.admin.upsertPublicDiscoverySource);
+  const importPublicPayload = useMutation(api.admin.importRecordsToPublicSource);
+  const triggerPublicRefresh = useAction(api.admin.triggerApprovedPublicRefresh);
+  const moderatePublicListing = useMutation(api.admin.moderatePublicListing);
+  const resolvePublicCorrection = useMutation(api.admin.resolvePublicCorrectionRequest);
+  const seedPublicDemo = useMutation(api.publicDiscovery.seedDemoPublicSourcesAndListings);
 
   const unlocked = Boolean(activeKey || emailMode);
 
@@ -248,6 +280,7 @@ export default function AdminVerificationPage() {
         monitoring:
           (overview?.openImpersonationReportsCount ?? 0) +
           (overview?.reverificationRequestsCount ?? 0),
+        publicData: publicOverview?.stats?.openRequests,
       })}
       activeId={activeTab}
       onSelect={(id) => setActiveTab(id as AdminTab)}
@@ -818,6 +851,490 @@ export default function AdminVerificationPage() {
                     </div>
                   ))
                 )}
+              </div>
+            )}
+
+            {/* Phase 3: Public Discovery Governance, Sources, Dedup & Correction Requests */}
+            {activeTab === "public_data" && (
+              <div className="space-y-6">
+                {/* Summary KPIs */}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Approved Sources</p>
+                    <p className="mt-1 text-2xl font-black text-[#081a33]">
+                      {publicOverview?.stats?.enabledSources ?? 0} / {publicOverview?.stats?.totalSources ?? 0}
+                    </p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Active External Listings</p>
+                    <p className="mt-1 text-2xl font-black text-blue-700">
+                      {publicOverview?.stats?.activeListings ?? 0}
+                    </p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Outdated (&gt;180d)</p>
+                    <p className="mt-1 text-2xl font-black text-amber-600">
+                      {publicOverview?.stats?.outdatedListings ?? 0}
+                    </p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Duplicates / Removed</p>
+                    <p className="mt-1 text-2xl font-black text-slate-700">
+                      {(publicOverview?.stats?.duplicateListings ?? 0) +
+                        (publicOverview?.stats?.removedListings ?? 0)}
+                    </p>
+                  </div>
+                  <div className="kanoon-card">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Correction / Removal</p>
+                    <p className="mt-1 text-2xl font-black text-rose-700">
+                      {publicOverview?.stats?.openRequests ?? 0} open
+                    </p>
+                  </div>
+                </div>
+
+                {/* Source Registry & Collection Actions */}
+                <div className="kanoon-card space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-black text-[#081a33] flex items-center gap-2">
+                        <Globe size={16} className="text-blue-600" />
+                        <span>Approved Public Source Registry &amp; Collection Policies</span>
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Manage authorized public directories, refresh schedules, source reliability, and error reporting.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setActionError(null);
+                          setActionNotice(null);
+                          try {
+                            const res = await seedPublicDemo({});
+                            setActionNotice(
+                              `Seeded ${res.seededSources} sample sources and ${res.seededListings} public advocate records.`,
+                            );
+                          } catch (err) {
+                            setActionError(toUserFriendlyError(err, "Failed to seed sample public directory."));
+                          }
+                        }}
+                        className="btn-outline text-xs py-2 px-3"
+                      >
+                        Load Sample Approved Sources
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setBusyActionId("public-refresh");
+                          setActionError(null);
+                          setActionNotice(null);
+                          try {
+                            const res = await triggerPublicRefresh({
+                              ...(activeKey ? { adminKey: activeKey } : {}),
+                            });
+                            setActionNotice(
+                              `Scheduled collection sweep completed (${res.refreshed} external feeds refreshed, stale flags synced).`,
+                            );
+                          } catch (err) {
+                            setActionError(toUserFriendlyError(err, "Collection run failed."));
+                          } finally {
+                            setBusyActionId(null);
+                          }
+                        }}
+                        disabled={busyActionId === "public-refresh"}
+                        className="btn-primary text-xs py-2 px-3 flex items-center gap-1.5"
+                      >
+                        <RefreshCw size={12} />
+                        <span>
+                          {busyActionId === "public-refresh" ? "Running Sweep..." : "Run Collection Refresh"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Register New Source */}
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setActionError(null);
+                      setActionNotice(null);
+                      try {
+                        await upsertPublicSource({
+                          ...(activeKey ? { adminKey: activeKey } : {}),
+                          sourceName: srcName,
+                          jurisdictionState: srcState,
+                          courtScope: srcCourt || undefined,
+                          sourceUrl: srcUrl,
+                          collectionPolicy: srcPolicy,
+                          collectionMethod: srcMethod,
+                          reliabilityScore: Number(srcReliability) || 80,
+                          refreshIntervalHours: Number(srcInterval) || 168,
+                          enabled: true,
+                        });
+                        setSrcName("");
+                        setSrcCourt("");
+                        setSrcUrl("");
+                        setActionNotice("Approved public source registered.");
+                      } catch (err) {
+                        setActionError(toUserFriendlyError(err, "Could not save public discovery source."));
+                      }
+                    }}
+                    className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3"
+                  >
+                    <p className="text-xs font-black text-[#081a33]">Add Approved Public Directory Source</p>
+                    <div className="grid gap-2 sm:grid-cols-4">
+                      <input
+                        required
+                        className="input text-xs bg-white sm:col-span-2"
+                        placeholder="Source Name (e.g. Delhi Bar Association Roster)"
+                        value={srcName}
+                        onChange={(e) => setSrcName(e.target.value)}
+                      />
+                      <input
+                        required
+                        className="input text-xs bg-white"
+                        placeholder="Jurisdiction State"
+                        value={srcState}
+                        onChange={(e) => setSrcState(e.target.value)}
+                      />
+                      <input
+                        className="input text-xs bg-white"
+                        placeholder="Court Scope"
+                        value={srcCourt}
+                        onChange={(e) => setSrcCourt(e.target.value)}
+                      />
+                      <input
+                        required
+                        type="url"
+                        className="input text-xs bg-white sm:col-span-2"
+                        placeholder="Source HTTPS URL"
+                        value={srcUrl}
+                        onChange={(e) => setSrcUrl(e.target.value)}
+                      />
+                      <select
+                        className="input text-xs bg-white"
+                        value={srcMethod}
+                        onChange={(e) => setSrcMethod(e.target.value as any)}
+                      >
+                        <option value="manual_import">Manual / Approved Extract</option>
+                        <option value="approved_feed">Approved JSON / Text Feed</option>
+                        <option value="api_endpoint">Official Open Endpoint</option>
+                      </select>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        className="input text-xs bg-white"
+                        placeholder="Reliability (0-100)"
+                        value={srcReliability}
+                        onChange={(e) => setSrcReliability(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-4">
+                      <input
+                        required
+                        className="input text-xs bg-white sm:col-span-3"
+                        placeholder="Collection Policy & Attribution Terms"
+                        value={srcPolicy}
+                        onChange={(e) => setSrcPolicy(e.target.value)}
+                      />
+                      <button type="submit" className="btn-primary text-xs py-2">
+                        Save Source
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Registered Sources Table */}
+                  <div className="space-y-2.5">
+                    {(publicOverview?.sources ?? []).map((s: any) => (
+                      <div key={s._id} className="rounded-xl border border-slate-200 p-3 text-xs space-y-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-black text-[#081a33]">{s.sourceName}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {s.jurisdictionState} · Method: <strong>{s.collectionMethod}</strong> · Reliability:{" "}
+                              <strong>
+                                {s.reliabilityTier} ({s.reliabilityScore}%)
+                              </strong>{" "}
+                              · Records: <strong>{s.recordsCount ?? 0}</strong>
+                            </p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{s.collectionPolicy}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {s.lastError ? (
+                              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                Error: {s.lastError}
+                              </span>
+                            ) : (
+                              <span className="badge-success text-[10px]">
+                                {s.changeDetected ? "Updated on last run" : "Healthy"}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setImportSourceId(importSourceId === s._id ? "" : s._id)}
+                              className="btn-outline py-1 px-2.5 text-[11px]"
+                            >
+                              Import Normalized Batch
+                            </button>
+                          </div>
+                        </div>
+
+                        {importSourceId === s._id && (
+                          <div className="rounded-xl bg-slate-50 p-3 space-y-2 border border-slate-200">
+                            <p className="text-[11px] font-bold text-slate-700">
+                              Paste JSON array or Pipe-delimited lines (<code>Full Name | State | City | Enrolment | Court1;Court2 | Area1;Area2 | Address | Phone | URL</code>)
+                            </p>
+                            <textarea
+                              rows={3}
+                              className="input text-xs bg-white font-mono"
+                              placeholder="Adv. Ananya Joshi | Rajasthan | Jaipur | R/999/2018 | Rajasthan High Court | Civil Law | Chamber 9 Jaipur | +91-141-2000000 | https://example.org"
+                              value={importPayload}
+                              onChange={(e) => setImportPayload(e.target.value)}
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setActionError(null);
+                                  setActionNotice(null);
+                                  try {
+                                    const res = await importPublicPayload({
+                                      ...(activeKey ? { adminKey: activeKey } : {}),
+                                      sourceId: s._id,
+                                      payloadText: importPayload,
+                                    });
+                                    setImportPayload("");
+                                    setImportSourceId("");
+                                    setActionNotice(
+                                      `Imported: ${res.insertedOrUpdated} updated/added, ${res.duplicatesSkipped} duplicates suppressed, ${res.outdatedFlagged} outdated.`,
+                                    );
+                                  } catch (err) {
+                                    setActionError(toUserFriendlyError(err, "Batch import failed."));
+                                  }
+                                }}
+                                className="btn-primary py-1.5 px-3 text-xs"
+                              >
+                                Normalize, Deduplicate &amp; Ingest
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setImportSourceId("")}
+                                className="btn-ghost py-1.5 px-3 text-xs"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Profile Correction & Removal Workflow Queue */}
+                <div className="kanoon-card space-y-3">
+                  <h2 className="text-sm font-black text-[#081a33]">
+                    Profile Correction &amp; Removal Requests
+                  </h2>
+                  {(publicOverview?.requests ?? []).length === 0 ? (
+                    <p className="py-4 text-center text-xs text-slate-500">
+                      No public listing correction or removal requests submitted yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {(publicOverview?.requests ?? []).map((req: any) => (
+                        <div key={req._id} className="rounded-xl border border-slate-200 p-3 text-xs space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span className="font-black text-[#081a33]">{req.advocateName}</span>{" "}
+                              <span className="badge text-[10px] uppercase">{req.requestType}</span>
+                              {req.enrolmentNo && (
+                                <span className="ml-2 text-slate-500">Enrol: {req.enrolmentNo}</span>
+                              )}
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                req.status === "approved"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : req.status === "rejected"
+                                    ? "bg-rose-50 text-rose-700"
+                                    : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          </div>
+                          <p className="text-slate-600">
+                            <strong>Requested:</strong> {req.requestedChanges} · <strong>Reason:</strong> {req.reason}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            Requester: {req.requesterEmail} {req.requesterPhone ? `· ${req.requesterPhone}` : ""}
+                          </p>
+                          {req.status === "open" && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              <input
+                                className="input text-xs flex-1"
+                                placeholder="Resolution note..."
+                                value={corrAdminNotes[req._id] ?? ""}
+                                onChange={(e) =>
+                                  setCorrAdminNotes({ ...corrAdminNotes, [req._id]: e.target.value })
+                                }
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void resolvePublicCorrection({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    requestId: req._id,
+                                    decision: "approved",
+                                    adminNotes: corrAdminNotes[req._id],
+                                  })
+                                }
+                                className="btn-primary py-1.5 px-3 text-[11px]"
+                              >
+                                Approve{req.requestType === "removal" ? " & Remove Listing" : ""}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void resolvePublicCorrection({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    requestId: req._id,
+                                    decision: "rejected",
+                                    adminNotes: corrAdminNotes[req._id],
+                                  })
+                                }
+                                className="btn-outline py-1.5 px-3 text-[11px]"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Public Listings Moderation & Recent Collection Runs */}
+                <div className="grid gap-5 lg:grid-cols-2">
+                  <div className="kanoon-card space-y-3">
+                    <h3 className="text-sm font-black text-[#081a33]">
+                      External Directory Moderation (Outdated / Duplicates / Removal)
+                    </h3>
+                    <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                      {(publicOverview?.listings ?? []).slice(0, 30).map((rec: any) => (
+                        <div key={rec._id} className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-[#081a33]">{rec.fullName}</p>
+                              <p className="text-[11px] text-slate-500">
+                                {rec.city}, {rec.state} {rec.enrolmentNo ? `· ${rec.enrolmentNo}` : ""}
+                              </p>
+                            </div>
+                            <span className="badge text-[10px] capitalize">{rec.status}</span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {rec.status !== "active" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void moderatePublicListing({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    listingId: rec._id,
+                                    action: "activate",
+                                  })
+                                }
+                                className="btn-outline py-1 px-2 text-[10px]"
+                              >
+                                Mark Active
+                              </button>
+                            )}
+                            {rec.status !== "outdated" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void moderatePublicListing({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    listingId: rec._id,
+                                    action: "mark_outdated",
+                                  })
+                                }
+                                className="btn-outline py-1 px-2 text-[10px]"
+                              >
+                                Flag Outdated
+                              </button>
+                            )}
+                            {rec.status !== "duplicate" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void moderatePublicListing({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    listingId: rec._id,
+                                    action: "mark_duplicate",
+                                  })
+                                }
+                                className="btn-outline py-1 px-2 text-[10px]"
+                              >
+                                Suppress Duplicate
+                              </button>
+                            )}
+                            {rec.status !== "removed" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void moderatePublicListing({
+                                    ...(activeKey ? { adminKey: activeKey } : {}),
+                                    listingId: rec._id,
+                                    action: "remove",
+                                  })
+                                }
+                                className="btn-outline py-1 px-2 text-[10px] text-rose-700 border-rose-200"
+                              >
+                                Remove Listing
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="kanoon-card space-y-3">
+                    <h3 className="text-sm font-black text-[#081a33]">
+                      Collection Run Logs &amp; Change Detection
+                    </h3>
+                    <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                      {(publicOverview?.runs ?? []).map((run: any) => (
+                        <div key={run._id} className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#081a33]">{run.sourceName}</span>
+                            <span
+                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                run.status === "error"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : run.status === "no_change"
+                                    ? "bg-slate-200 text-slate-700"
+                                    : "bg-emerald-50 text-emerald-700"
+                              }`}
+                            >
+                              {run.status}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            Extracted: {run.itemsExtracted} · Duplicates skipped: {run.duplicatesSkipped} · Outdated: {run.outdatedFlagged} · {new Date(run.ranAt).toLocaleString("en-IN")}
+                          </p>
+                          {run.errorMessage && (
+                            <p className="mt-1 text-[11px] text-rose-700 font-semibold">{run.errorMessage}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 

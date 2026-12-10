@@ -1058,21 +1058,29 @@ function FindLawyerPanel({
       <div className="kanoon-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-black text-[#081a33]">Find & Nearby Verified Lawyers</h2>
+            <h2 className="text-lg font-black text-[#081a33]">Find &amp; Nearby Verified Lawyers</h2>
             <p className="text-xs text-slate-500">
-              Only Bar Council verified profiles are listed. Filter by location, specialization, or experience.
+              Registered Bar Council verified profiles can be booked directly below. External public directories are available in read-only discovery mode.
             </p>
           </div>
-          {defaultCity && (
-            <button
-              type="button"
-              onClick={() => setCity(defaultCity)}
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/marketplace?scope=public"
               className="btn-outline py-1.5 px-3 text-xs"
             >
-              <MapPin size={13} />
-              <span>Nearby ({defaultCity})</span>
-            </button>
-          )}
+              Browse Public Advocate Directory →
+            </a>
+            {defaultCity && (
+              <button
+                type="button"
+                onClick={() => setCity(defaultCity)}
+                className="btn-outline py-1.5 px-3 text-xs"
+              >
+                <MapPin size={13} />
+                <span>Nearby ({defaultCity})</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">

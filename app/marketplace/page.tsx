@@ -17,9 +17,14 @@ import {
   AlertCircle,
   Star,
   GraduationCap,
+  Globe,
+  ExternalLink,
+  AlertTriangle,
+  FileEdit,
+  Phone,
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
@@ -37,18 +42,41 @@ const POPULAR_PRACTICE_AREAS = [
   "Cyber Law",
 ];
 
+type DiscoveryScope = "all" | "registered" | "public";
+
 export default function MarketplacePage() {
   const { t } = useLanguage();
   const me = useQuery(api.accounts.me);
   const savedLawyers = useQuery(api.marketplace.listSavedLawyers);
 
+  const [scope, setScope] = useState<DiscoveryScope>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [stateFilter, setStateFilter] = useState("");
   const [city, setCity] = useState("");
+  const [courtFilter, setCourtFilter] = useState("");
+  const [enrolmentFilter, setEnrolmentFilter] = useState("");
   const [practiceArea, setPracticeArea] = useState("");
+  const [availabilityFilter, setAvailabilityFilter] = useState<"" | "available" | "limited" | "unavailable">("");
   const [minExperience, setMinExperience] = useState(0);
+  const [includeOutdatedPublic, setIncludeOutdatedPublic] = useState(true);
+  const [useNearbyPref, setUseNearbyPref] = useState(true);
 
   const [selectedAdvocate, setSelectedAdvocate] = useState<any | null>(null);
   const [modalMode, setModalMode] = useState<"details" | "book">("details");
+
+  // Strictly separate state for read-only External Public Directory details & correction/removal workflow
+  const [selectedPublicListing, setSelectedPublicListing] = useState<any | null>(null);
+  const [correctionTarget, setCorrectionTarget] = useState<any | null>(null);
+  const [corrOpen, setCorrOpen] = useState(false);
+  const [corrType, setCorrType] = useState<"correction" | "removal">("correction");
+  const [corrName, setCorrName] = useState("");
+  const [corrEnrol, setCorrEnrol] = useState("");
+  const [corrEmail, setCorrEmail] = useState("");
+  const [corrPhone, setCorrPhone] = useState("");
+  const [corrChanges, setCorrChanges] = useState("");
+  const [corrReason, setCorrReason] = useState("");
+  const [corrBusy, setCorrBusy] = useState(false);
+  const [corrFeedback, setCorrFeedback] = useState<string | null>(null);
 
   const [requestType, setRequestType] = useState<"consultation" | "hiring">("consultation");
   const [bookingName, setBookingName] = useState("");
@@ -66,16 +94,95 @@ export default function MarketplacePage() {
   const [reportMsg, setReportMsg] = useState("");
 
   const seed = useMutation(api.marketplace.seedSampleLawyers);
+  const seedPublicDirectory = useMutation(api.publicDiscovery.seedDemoPublicSourcesAndListings);
+  const submitCorrectionRequest = useMutation(api.publicDiscovery.submitCorrectionOrRemovalRequest);
   const requestBooking = useMutation(api.marketplace.requestBooking);
   const toggleSavedLawyer = useMutation(api.marketplace.toggleSavedLawyer);
   const reportImpersonation = useMutation(api.barVerification.reportImpersonation);
 
-  const results = useQuery(api.marketplace.searchDirectory, {
-    searchQuery: searchQuery.trim() || undefined,
-    city: city.trim() || undefined,
-    practiceArea: practiceArea && practiceArea !== "All" ? practiceArea : undefined,
-    minExperience: minExperience > 0 ? minExperience : undefined,
-  });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const sc = params.get("scope");
+    if (sc === "public" || sc === "registered" || sc === "all") {
+      setScope(sc);
+    }
+  }, []);
+
+  const results = useQuery(
+    api.marketplace.searchDirectory,
+    scope === "public"
+      ? "skip"
+      : {
+          searchQuery: searchQuery.trim() || undefined,
+          state: stateFilter.trim() || undefined,
+          city: city.trim() || undefined,
+          court: courtFilter.trim() || undefined,
+          enrolmentNo: enrolmentFilter.trim() || undefined,
+          practiceArea: practiceArea && practiceArea !== "All" ? practiceArea : undefined,
+          availabilityStatus: availabilityFilter || undefined,
+          preferredCity: useNearbyPref && me?.city ? me.city : undefined,
+          minExperience: minExperience > 0 ? minExperience : undefined,
+        },
+  );
+
+  const publicResults = useQuery(
+    api.publicDiscovery.searchPublicDirectory,
+    scope === "registered"
+      ? "skip"
+      : {
+          searchQuery: searchQuery.trim() || undefined,
+          state: stateFilter.trim() || undefined,
+          city: city.trim() || undefined,
+          court: courtFilter.trim() || undefined,
+          practiceArea: practiceArea && practiceArea !== "All" ? practiceArea : undefined,
+          enrolmentNo: enrolmentFilter.trim() || undefined,
+          includeOutdated: includeOutdatedPublic,
+          preferredCity: useNearbyPref && me?.city ? me.city : undefined,
+        },
+  );
+
+  function openCorrectionModal(listing?: any, mode: "correction" | "removal" = "correction") {
+    setCorrectionTarget(listing ?? null);
+    setCorrType(mode);
+    setCorrName(listing?.fullName ?? "");
+    setCorrEnrol(listing?.enrolmentNo ?? "");
+    setCorrEmail(me?.email ?? "");
+    setCorrPhone("");
+    setCorrChanges("");
+    setCorrReason("");
+    setCorrFeedback(null);
+    setCorrOpen(true);
+  }
+
+  async function handleCorrectionSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setCorrBusy(true);
+    setCorrFeedback(null);
+    try {
+      await submitCorrectionRequest({
+        listingId: correctionTarget?._id,
+        advocateName: corrName,
+        requestType: corrType,
+        requesterEmail: corrEmail,
+        requesterPhone: corrPhone.trim() || undefined,
+        enrolmentNo: corrEnrol.trim() || undefined,
+        requestedChanges:
+          corrChanges.trim() ||
+          (corrType === "removal" ? "Remove entire external public directory listing." : ""),
+        reason: corrReason,
+      });
+      setCorrFeedback(
+        "Your correction/removal request has been logged for Administrator review under NyayaSetu Public Data Governance.",
+      );
+      setCorrChanges("");
+      setCorrReason("");
+    } catch (err) {
+      setCorrFeedback(err instanceof Error ? err.message : "Could not submit request.");
+    } finally {
+      setCorrBusy(false);
+    }
+  }
 
   const selectedReviews = useQuery(
     api.marketplace.getLawyerReviews,
@@ -150,7 +257,7 @@ export default function MarketplacePage() {
           <div className="relative max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-md">
               <Award size={14} />
-              <span>NyayaSetu Lawyer Chamber · Verified Advocates Only</span>
+              <span>NyayaSetu Lawyer Marketplace &amp; Public Advocate Discovery</span>
             </div>
 
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
@@ -158,24 +265,57 @@ export default function MarketplacePage() {
             </h1>
 
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
-              Explore Bar Council–verified advocates in the Lawyer Chamber. Review qualifications, court admissions, cases handled, client ratings, consultation charges, and availability before connecting.
+              Search both <strong>Registered Bar Council–Verified NyayaSetu Advocates</strong> (book consultations, message securely, view client reviews) and <strong>Publicly Discovered Advocates</strong> from attributed public court &amp; bar rolls (informational contact details only — strictly unaffiliated and non-bookable on NyayaSetu).
             </p>
           </div>
         </section>
 
         {/* Search & Filter Bar */}
         <section className="kanoon-card mt-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Search size={18} className="text-[#3157d5]" />
-            <h2 className="text-sm font-black text-[#081a33]">Explore Verified Lawyer Chamber</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Search size={18} className="text-[#3157d5]" />
+              <h2 className="text-sm font-black text-[#081a33]">Advanced Advocate Discovery</h2>
+            </div>
+
+            {/* Dual-Directory Scope Switcher */}
+            <div className="inline-flex flex-wrap rounded-2xl border border-slate-200 bg-slate-50 p-1 gap-1">
+              {(
+                [
+                  { id: "all", label: "All Directories" },
+                  { id: "registered", label: "Registered Verified Advocates" },
+                  { id: "public", label: "Publicly Discovered Only" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setScope(item.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    scope === item.id
+                      ? "bg-[#081a33] text-white shadow-sm"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input
               className="input text-xs sm:text-sm"
-              placeholder="Search name, court, or keywords..."
+              placeholder="Search name, court, keywords..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+            />
+
+            <input
+              className="input text-xs sm:text-sm"
+              placeholder="State (e.g. Delhi, Rajasthan)"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
             />
 
             <div className="relative">
@@ -185,11 +325,18 @@ export default function MarketplacePage() {
               />
               <input
                 className="input !pl-10 text-xs sm:text-sm"
-                placeholder="City (e.g. Delhi, Mumbai)"
+                placeholder="City (e.g. Jaipur, Mumbai)"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
               />
             </div>
+
+            <input
+              className="input text-xs sm:text-sm"
+              placeholder="Court / Jurisdiction (e.g. High Court)"
+              value={courtFilter}
+              onChange={(e) => setCourtFilter(e.target.value)}
+            />
 
             <input
               className="input text-xs sm:text-sm"
@@ -198,16 +345,63 @@ export default function MarketplacePage() {
               onChange={(e) => setPracticeArea(e.target.value)}
             />
 
+            <input
+              className="input text-xs sm:text-sm"
+              placeholder="Enrolment No. (e.g. R/1842/2014)"
+              value={enrolmentFilter}
+              onChange={(e) => setEnrolmentFilter(e.target.value)}
+            />
+
             <select
               className="input text-xs sm:text-sm"
               value={minExperience}
               onChange={(e) => setMinExperience(Number(e.target.value))}
+              disabled={scope === "public"}
             >
-              <option value={0}>Any Experience</option>
+              <option value={0}>Any Experience (Registered)</option>
               <option value={3}>3+ Years Experience</option>
               <option value={5}>5+ Years Experience</option>
               <option value={10}>10+ Years Experience</option>
             </select>
+
+            <select
+              className="input text-xs sm:text-sm"
+              value={availabilityFilter}
+              onChange={(e) => setAvailabilityFilter(e.target.value as any)}
+              disabled={scope === "public"}
+            >
+              <option value="">Any Availability (Registered)</option>
+              <option value="available">Available Now</option>
+              <option value="limited">Limited Slots</option>
+              <option value="unavailable">Currently Unavailable</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              {me?.city && (
+                <label className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useNearbyPref}
+                    onChange={(e) => setUseNearbyPref(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Prioritize matches near {me.city}</span>
+                </label>
+              )}
+              {scope !== "registered" && (
+                <label className="inline-flex items-center gap-2 font-semibold text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeOutdatedPublic}
+                    onChange={(e) => setIncludeOutdatedPublic(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Show outdated external listings (&gt;180 days)</span>
+                </label>
+              )}
+            </div>
           </div>
 
           {/* Specialization Filter Pills */}
@@ -233,13 +427,17 @@ export default function MarketplacePage() {
               );
             })}
 
-            {(city || practiceArea || searchQuery || minExperience > 0) && (
+            {(city || stateFilter || courtFilter || enrolmentFilter || availabilityFilter || practiceArea || searchQuery || minExperience > 0) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
+                  setStateFilter("");
                   setCity("");
+                  setCourtFilter("");
+                  setEnrolmentFilter("");
                   setPracticeArea("");
+                  setAvailabilityFilter("");
                   setMinExperience(0);
                 }}
                 className="ml-auto text-xs font-bold text-red-600 hover:underline"
@@ -250,36 +448,38 @@ export default function MarketplacePage() {
           </div>
         </section>
 
-        {/* Directory Results Header */}
-        <section className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-          <div>
-            <p className="section-label">VERIFIED DIRECTORY</p>
-            <h2 className="mt-1 text-2xl font-black text-[#081a33]">Available Legal Counsel</h2>
-          </div>
-
-          <p className="text-xs sm:text-sm font-semibold text-slate-500">
-            {results === undefined
-              ? "Loading advocates..."
-              : `${results.length} verified advocate${results.length === 1 ? "" : "s"} listed`}
-          </p>
-        </section>
-
-        {/* Loading Skeleton */}
-        {results === undefined && (
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="kanoon-card animate-pulse p-6">
-                <div className="flex gap-4">
-                  <div className="h-12 w-12 rounded-2xl bg-slate-200" />
-                  <div className="flex-1">
-                    <div className="h-4 w-40 rounded bg-slate-200 mb-2" />
-                    <div className="h-3 w-56 rounded bg-slate-100" />
-                  </div>
-                </div>
+        {scope !== "public" && (
+          <>
+            {/* Directory Results Header — Section A: Registered Verified NyayaSetu Advocates */}
+            <section className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+              <div>
+                <p className="section-label">SECTION A · REGISTERED NYAYASETU ADVOCATES</p>
+                <h2 className="mt-1 text-2xl font-black text-[#081a33]">Verified Chamber Members</h2>
               </div>
-            ))}
-          </div>
-        )}
+
+              <p className="text-xs sm:text-sm font-semibold text-slate-500">
+                {results === undefined
+                  ? "Loading verified advocates..."
+                  : `${results.length} verified advocate${results.length === 1 ? "" : "s"} listed`}
+              </p>
+            </section>
+
+            {/* Loading Skeleton */}
+            {results === undefined && (
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                {[1, 2].map((i) => (
+                  <div key={i} className="kanoon-card animate-pulse p-6">
+                    <div className="flex gap-4">
+                      <div className="h-12 w-12 rounded-2xl bg-slate-200" />
+                      <div className="flex-1">
+                        <div className="h-4 w-40 rounded bg-slate-200 mb-2" />
+                        <div className="h-3 w-56 rounded bg-slate-100" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
         {/* Advocate Cards */}
         {results && results.length > 0 && (
@@ -326,11 +526,28 @@ export default function MarketplacePage() {
                         </div>
                       </div>
 
-                      {profile.verified && (
-                        <span className="badge-success text-[10px] font-bold flex items-center gap-1 shrink-0">
-                          <ShieldCheck size={12} /> Verified Chamber
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {profile.verified && (
+                          <span className="badge-success text-[10px] font-bold flex items-center gap-1">
+                            <ShieldCheck size={12} /> Verified Chamber
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            profile.availabilityStatus === "unavailable"
+                              ? "bg-slate-100 text-slate-600"
+                              : profile.availabilityStatus === "limited"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {profile.availabilityStatus === "unavailable"
+                            ? "Unavailable"
+                            : profile.availabilityStatus === "limited"
+                              ? "Limited Slots"
+                              : "Available"}
                         </span>
-                      )}
+                      </div>
                     </div>
 
                     {profile.bciEnrolmentNo && (
@@ -405,29 +622,215 @@ export default function MarketplacePage() {
           </div>
         )}
 
-        {/* Empty State */}
+        {/* Empty State for Section A */}
         {results && results.length === 0 && (
-          <div className="kanoon-card mt-6 text-center py-16">
-            <Scale size={36} className="mx-auto text-slate-300" />
-            <h3 className="mt-3 text-lg font-black text-[#081a33]">
-              No Verified Advocates Found with Selected Filters
+          <div className="kanoon-card mt-6 text-center py-12">
+            <Scale size={32} className="mx-auto text-slate-300" />
+            <h3 className="mt-3 text-base font-black text-[#081a33]">
+              No Registered Verified Advocates Matched
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-              Try changing the city or clearing the specialization, or load sample verified advocates for demonstration:
+              Try relaxing filters or load sample verified NyayaSetu advocates for demonstration:
             </p>
             <button
               type="button"
-              className="btn mt-5 text-xs py-2.5 px-5"
+              className="btn mt-4 text-xs py-2 px-5"
               onClick={() => void seed()}
             >
               <Sparkles size={14} className="mr-1.5 text-amber-300" />
-              <span>Load Sample Advocates</span>
+              <span>Load Sample Verified Advocates</span>
             </button>
           </div>
         )}
+          </>
+        )}
 
-        <p className="mx-auto mt-10 max-w-xl text-center text-[11px] text-slate-400 leading-relaxed">
-          <strong>BCI Compliance Notice:</strong> In accordance with Bar Council of India Rule 36, advocate listings are neutral and non-promotional. Unverified profiles are never displayed as verified counsel.
+        {/* SECTION B: Publicly Discovered Advocates (Strictly Separate Read-Only Directory) */}
+        {scope !== "registered" && (
+          <section className="mt-10 space-y-5">
+            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
+                  SECTION B · PUBLICLY DISCOVERED ADVOCATES (EXTERNAL DIRECTORIES)
+                </p>
+                <h2 className="mt-1 text-2xl font-black text-[#081a33]">
+                  Public Advocate Directory
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => openCorrectionModal(null, "correction")}
+                  className="text-xs font-bold text-[#3157d5] hover:underline flex items-center gap-1"
+                >
+                  <FileEdit size={13} />
+                  <span>Request Profile Correction / Removal</span>
+                </button>
+                <p className="text-xs font-semibold text-slate-500">
+                  {publicResults === undefined
+                    ? "Loading public records..."
+                    : `${publicResults.length} external record${publicResults.length === 1 ? "" : "s"}`}
+                </p>
+              </div>
+            </div>
+
+            {/* Strict Functional Separation & Non-Endorsement Disclosure */}
+            <div className="rounded-2xl border border-slate-300 bg-slate-100/90 p-4 text-xs text-slate-700 flex items-start gap-3">
+              <Globe size={18} className="text-slate-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-black text-[#081a33]">
+                  Informational Public Directory Notice — Strictly Unaffiliated &amp; Non-Bookable
+                </p>
+                <p className="leading-relaxed">
+                  Advocates listed below come from attributed public court rosters and State Bar directories. They are <strong>not registered on NyayaSetu</strong>, carry <strong>no NyayaSetu verification badge or endorsement</strong>, display no platform ratings or availability claims, and <strong>cannot be booked or messaged via NyayaSetu</strong>. Use the original listing link or public office contact below to connect externally.
+                </p>
+              </div>
+            </div>
+
+            {publicResults && publicResults.length > 0 ? (
+              <div className="grid gap-5 sm:grid-cols-2">
+                {publicResults.map((rec: any) => (
+                  <article
+                    key={rec._id}
+                    className="rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 bg-white p-5 shadow-sm flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-base font-black text-[#081a33]">{rec.fullName}</h3>
+                          <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                            <MapPin size={11} className="text-slate-400" />
+                            <span>
+                              {rec.city}, {rec.state}
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                            External Public Listing
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              rec.reliabilityTier === "high"
+                                ? "bg-blue-50 text-blue-700"
+                                : rec.reliabilityTier === "medium"
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            Source Reliability: {rec.reliabilityTier} ({rec.reliabilityScore}%)
+                          </span>
+                        </div>
+                      </div>
+
+                      {rec.isOutdated && (
+                        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                          <AlertTriangle size={12} />
+                          <span>Potentially Outdated (&gt;180 days since last source refresh)</span>
+                        </div>
+                      )}
+
+                      {rec.enrolmentNo && (
+                        <p className="mt-2.5 text-[11px] text-slate-600">
+                          <span className="font-bold">Public Enrolment No.:</span> {rec.enrolmentNo}
+                        </p>
+                      )}
+
+                      {rec.courts?.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-1">
+                          {rec.courts.map((c: string) => (
+                            <span
+                              key={c}
+                              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                            >
+                              {c}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {rec.practiceAreas?.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {rec.practiceAreas.map((area: string) => (
+                            <span key={area} className="badge text-[10px]">
+                              {area}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-600">
+                        {rec.publicAddress && (
+                          <p>
+                            <span className="font-bold text-slate-700">Public Chamber:</span> {rec.publicAddress}
+                          </p>
+                        )}
+                        {rec.publicPhone && (
+                          <p className="flex items-center gap-1">
+                            <Phone size={11} className="text-slate-400" />
+                            <span>{rec.publicPhone}</span>
+                          </p>
+                        )}
+                        <p className="text-[10px] text-slate-500">
+                          <span className="font-bold">Source Attribution:</span> {rec.sourceName} · Last updated{" "}
+                          {new Date(rec.lastUpdatedAt).toLocaleDateString("en-IN")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                      <a
+                        href={rec.originalListingUrl || rec.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-outline flex-1 py-2 text-xs flex items-center justify-center gap-1"
+                      >
+                        <ExternalLink size={12} />
+                        <span>Original Public Listing</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPublicListing(rec)}
+                        className="btn-ghost py-2 px-3 text-xs"
+                      >
+                        Source Info
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openCorrectionModal(rec, "correction")}
+                        className="btn-ghost py-2 px-3 text-xs text-slate-600"
+                        title="Request Correction or Removal"
+                      >
+                        Correct / Remove
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : publicResults && publicResults.length === 0 ? (
+              <div className="kanoon-card text-center py-10">
+                <Globe size={30} className="mx-auto text-slate-300" />
+                <h3 className="mt-3 text-base font-black text-[#081a33]">
+                  No External Public Directory Records Loaded
+                </h3>
+                <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                  Relax your filters or load approved sample public directory records to explore state-wise public discovery:
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void seedPublicDirectory({})}
+                  className="btn-outline mt-4 py-2 px-4 text-xs"
+                >
+                  Load Sample Public Advocate Directory
+                </button>
+              </div>
+            ) : null}
+          </section>
+        )}
+
+        <p className="mx-auto mt-10 max-w-2xl text-center text-[11px] text-slate-400 leading-relaxed">
+          <strong>BCI Compliance &amp; Separation Notice:</strong> In accordance with Bar Council of India Rule 36, NyayaSetu listings are neutral and non-promotional. Registered Verified Advocates undergo document + Bar roll verification; Publicly Discovered Advocates are strictly read-only informational references from attributed public directories with zero endorsement, booking, or ratings on NyayaSetu.
         </p>
       </main>
 
@@ -790,6 +1193,202 @@ export default function MarketplacePage() {
                 </p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* External Public Listing Read-Only Source Detail Modal */}
+      {selectedPublicListing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+            <button
+              type="button"
+              onClick={() => setSelectedPublicListing(null)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X size={20} />
+            </button>
+
+            <div>
+              <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                External Public Listing · Non-Affiliated
+              </span>
+              <h3 className="mt-2 text-lg font-black text-[#081a33]">{selectedPublicListing.fullName}</h3>
+              <p className="text-xs text-slate-500">
+                {selectedPublicListing.city}, {selectedPublicListing.state}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900 leading-relaxed">
+              This advocate is <strong>not registered on NyayaSetu</strong>. In-app consultation booking, chat, and reviews are disabled to preserve strict functional separation. Please verify details directly at the attributed public source before contacting externally.
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3.5 border border-slate-100 text-xs">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Attributed Source</p>
+                <p className="font-bold text-slate-800 mt-0.5">{selectedPublicListing.sourceName}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Source Reliability</p>
+                <p className="font-bold text-slate-800 mt-0.5 capitalize">
+                  {selectedPublicListing.reliabilityTier} ({selectedPublicListing.reliabilityScore}%)
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Last Updated</p>
+                <p className="font-bold text-slate-800 mt-0.5">
+                  {new Date(selectedPublicListing.lastUpdatedAt).toLocaleDateString("en-IN")}
+                  {selectedPublicListing.isOutdated ? " (Outdated)" : ""}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-slate-400">Public Enrolment No.</p>
+                <p className="font-bold text-slate-800 mt-0.5">
+                  {selectedPublicListing.enrolmentNo || "Not published"}
+                </p>
+              </div>
+              {selectedPublicListing.publicAddress && (
+                <div className="col-span-2">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Public Office Address</p>
+                  <p className="font-semibold text-slate-800 mt-0.5">{selectedPublicListing.publicAddress}</p>
+                </div>
+              )}
+              {(selectedPublicListing.publicPhone || selectedPublicListing.publicEmail) && (
+                <div className="col-span-2">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">External Contact</p>
+                  <p className="font-semibold text-slate-800 mt-0.5">
+                    {[selectedPublicListing.publicPhone, selectedPublicListing.publicEmail]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-2">
+              <a
+                href={selectedPublicListing.originalListingUrl || selectedPublicListing.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5"
+              >
+                <ExternalLink size={13} />
+                <span>Open Original Source Record</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedPublicListing;
+                  setSelectedPublicListing(null);
+                  openCorrectionModal(target, "removal");
+                }}
+                className="btn-outline py-2.5 px-3 text-xs text-rose-700 border-rose-200"
+              >
+                Request Correction / Removal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Public Listing Correction & Removal Request Modal */}
+      {corrOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+            <button
+              type="button"
+              onClick={() => setCorrOpen(false)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X size={20} />
+            </button>
+
+            <div>
+              <h3 className="text-lg font-black text-[#081a33]">
+                Public Listing Correction / Removal Request
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Advocates or representatives may request updates or complete opt-out removal of an external directory listing.
+              </p>
+            </div>
+
+            <form onSubmit={handleCorrectionSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="label text-xs">Request Type</label>
+                <select
+                  className="input text-xs"
+                  value={corrType}
+                  onChange={(e) => setCorrType(e.target.value as any)}
+                >
+                  <option value="correction">Update / Correct Public Particulars</option>
+                  <option value="removal">Remove External Public Listing (Opt-Out)</option>
+                </select>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  required
+                  className="input text-xs"
+                  placeholder="Advocate Full Name *"
+                  value={corrName}
+                  onChange={(e) => setCorrName(e.target.value)}
+                />
+                <input
+                  className="input text-xs"
+                  placeholder="Enrolment No. (if applicable)"
+                  value={corrEnrol}
+                  onChange={(e) => setCorrEnrol(e.target.value)}
+                />
+                <input
+                  required
+                  type="email"
+                  className="input text-xs"
+                  placeholder="Your Contact Email *"
+                  value={corrEmail}
+                  onChange={(e) => setCorrEmail(e.target.value)}
+                />
+                <input
+                  className="input text-xs"
+                  placeholder="Phone (optional)"
+                  value={corrPhone}
+                  onChange={(e) => setCorrPhone(e.target.value)}
+                />
+              </div>
+              <textarea
+                required={corrType === "correction"}
+                rows={2}
+                className="input text-xs"
+                placeholder={
+                  corrType === "removal"
+                    ? "Confirm removal scope (e.g. remove entire external record)..."
+                    : "Specify exact corrected office address, courts, phone, or city..."
+                }
+                value={corrChanges}
+                onChange={(e) => setCorrChanges(e.target.value)}
+              />
+              <textarea
+                required
+                rows={2}
+                className="input text-xs"
+                placeholder="Reason for correction or removal request *"
+                value={corrReason}
+                onChange={(e) => setCorrReason(e.target.value)}
+              />
+
+              {corrFeedback && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-800">
+                  {corrFeedback}
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button type="submit" disabled={corrBusy} className="btn-primary flex-1 py-2.5 text-xs">
+                  {corrBusy ? "Submitting..." : "Submit Governance Request"}
+                </button>
+                <button type="button" onClick={() => setCorrOpen(false)} className="btn-ghost py-2.5 text-xs">
+                  Close
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

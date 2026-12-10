@@ -1,8 +1,10 @@
 import { v } from "convex/values";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { action, mutation, query } from "./_generated/server";
 import { fnv1a } from "./lib/hash";
+import { classifyReliability, parseApprovedSourcePayload } from "./lib/publicDiscovery";
 import { audit, createNotification, currentUserId } from "./model/access";
+import { ingestNormalizedRecordsHelper } from "./publicDiscovery";
 
 async function assertAdminAccess(ctx: any, adminKey?: string) {
   const userId = await currentUserId(ctx);
@@ -519,6 +521,228 @@ export const updateContactMessageStatus = mutation({
       via: auth.via,
     });
 
+    return { ok: true };
+  },
+});
+
+// Phase 3: Public Discovery Governance, Source Registry, Dedup & Correction Workflows
+export const getPublicDiscoveryOverview = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey);
+    const [sources, listings, requests, runs] = await Promise.all([
+      ctx.db.query("publicDiscoverySources").order("desc").take(100),
+      ctx.db.query("publicAdvocateDirectory").order("desc").take(200),
+      ctx.db.query("publicCorrectionRequests").order("desc").take(100),
+      ctx.db.query("publicCollectionRuns").order("desc").take(60),
+    ]);
+
+    return {
+      sources,
+      listings,
+      requests,
+      runs,
+      stats: {
+        totalSources: sources.length,
+        enabledSources: sources.filter((s) => s.enabled).length,
+        sourcesWithErrors: sources.filter((s) => Boolean(s.lastError)).length,
+        activeListings: listings.filter((l) => l.status === "active").length,
+        outdatedListings: listings.filter((l) => l.status === "outdated" || l.isOutdated).length,
+        duplicateListings: listings.filter((l) => l.status === "duplicate" || l.isDuplicate).length,
+        removedListings: listings.filter((l) => l.status === "removed").length,
+        openRequests: requests.filter((r) => r.status === "open").length,
+      },
+    };
+  },
+});
+
+export const upsertPublicDiscoverySource = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    sourceId: v.optional(v.id("publicDiscoverySources")),
+    sourceName: v.string(),
+    jurisdictionState: v.string(),
+    courtScope: v.optional(v.string()),
+    sourceUrl: v.string(),
+    collectionPolicy: v.string(),
+    collectionMethod: v.union(
+      v.literal("approved_feed"),
+      v.literal("api_endpoint"),
+      v.literal("manual_import"),
+    ),
+    reliabilityScore: v.number(),
+    refreshIntervalHours: v.number(),
+    enabled: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const score = Math.min(100, Math.max(0, Math.round(args.reliabilityScore)));
+    const payload = {
+      sourceName: args.sourceName.trim(),
+      jurisdictionState: args.jurisdictionState.trim(),
+      courtScope: args.courtScope?.trim() || undefined,
+      sourceUrl: args.sourceUrl.trim(),
+      collectionPolicy: args.collectionPolicy.trim(),
+      collectionMethod: args.collectionMethod,
+      reliabilityScore: score,
+      reliabilityTier: classifyReliability(score),
+      refreshIntervalHours: Math.max(1, Math.round(args.refreshIntervalHours)),
+      enabled: args.enabled,
+    };
+
+    if (args.sourceId) {
+      await ctx.db.patch(args.sourceId, payload);
+      await audit(ctx, "admin.public_source.update", `publicDiscoverySources/${args.sourceId}`, undefined, {
+        via: auth.via,
+      });
+      return args.sourceId;
+    }
+
+    const id = await ctx.db.insert("publicDiscoverySources", {
+      ...payload,
+      recordsCount: 0,
+      createdAt: Date.now(),
+    });
+    await audit(ctx, "admin.public_source.create", `publicDiscoverySources/${id}`, undefined, {
+      via: auth.via,
+    });
+    return id;
+  },
+});
+
+export const importRecordsToPublicSource = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    sourceId: v.id("publicDiscoverySources"),
+    payloadText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const source = await ctx.db.get(args.sourceId);
+    if (!source) throw new Error("Discovery source not found.");
+
+    const parsed = parseApprovedSourcePayload(args.payloadText, {
+      state: source.jurisdictionState,
+    });
+    if (parsed.records.length === 0) {
+      throw new Error(parsed.errors[0] || "No valid advocate records found in payload.");
+    }
+
+    const payloadHash = fnv1a(args.payloadText);
+    const res = await ingestNormalizedRecordsHelper(ctx, {
+      sourceId: args.sourceId,
+      payloadHash,
+      records: parsed.records,
+    });
+
+    await audit(ctx, "admin.public_source.import", `publicDiscoverySources/${args.sourceId}`, undefined, {
+      via: auth.via,
+      ...res,
+      parseWarnings: parsed.errors.length,
+    });
+
+    return { ...res, parseWarnings: parsed.errors };
+  },
+});
+
+export const triggerApprovedPublicRefresh = action({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }): Promise<{ refreshed: number }> => {
+    // Gate via query check so adminKey/email is verified inside DB context before running action.
+    await ctx.runQuery(api.admin.getAdminOverview, { adminKey });
+    return await ctx.runAction(internal.publicDiscovery.runScheduledPublicCollection, {});
+  },
+});
+
+export const moderatePublicListing = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    listingId: v.id("publicAdvocateDirectory"),
+    action: v.union(
+      v.literal("activate"),
+      v.literal("mark_outdated"),
+      v.literal("mark_duplicate"),
+      v.literal("remove"),
+    ),
+    duplicateOfId: v.optional(v.id("publicAdvocateDirectory")),
+    removalReason: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const rec = await ctx.db.get(args.listingId);
+    if (!rec) throw new Error("Public listing not found.");
+
+    if (args.action === "activate") {
+      await ctx.db.patch(args.listingId, {
+        status: "active",
+        isOutdated: false,
+        isDuplicate: false,
+        duplicateOfId: undefined,
+        lastUpdatedAt: Date.now(),
+      });
+    } else if (args.action === "mark_outdated") {
+      await ctx.db.patch(args.listingId, {
+        status: "outdated",
+        isOutdated: true,
+      });
+    } else if (args.action === "mark_duplicate") {
+      await ctx.db.patch(args.listingId, {
+        status: "duplicate",
+        isDuplicate: true,
+        duplicateOfId: args.duplicateOfId,
+      });
+    } else if (args.action === "remove") {
+      await ctx.db.patch(args.listingId, {
+        status: "removed",
+        removedAt: Date.now(),
+        removalReason: args.removalReason?.trim() || "Removed by administrator under data governance policy.",
+      });
+    }
+
+    await audit(ctx, `admin.public_listing.${args.action}`, `publicAdvocateDirectory/${args.listingId}`, undefined, {
+      via: auth.via,
+    });
+    return { ok: true };
+  },
+});
+
+export const resolvePublicCorrectionRequest = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    requestId: v.id("publicCorrectionRequests"),
+    decision: v.union(v.literal("approved"), v.literal("rejected")),
+    adminNotes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const req = await ctx.db.get(args.requestId);
+    if (!req) throw new Error("Correction/removal request not found.");
+
+    const now = Date.now();
+    await ctx.db.patch(args.requestId, {
+      status: args.decision,
+      adminNotes: args.adminNotes?.trim() || undefined,
+      resolvedAt: now,
+    });
+
+    if (args.decision === "approved" && req.requestType === "removal" && req.listingId) {
+      const target = await ctx.db.get(req.listingId);
+      if (target) {
+        await ctx.db.patch(req.listingId, {
+          status: "removed",
+          removedAt: now,
+          removalReason: `Approved removal request: ${req.reason}`,
+        });
+      }
+    }
+
+    await audit(
+      ctx,
+      `admin.public_correction.${args.decision}`,
+      `publicCorrectionRequests/${args.requestId}`,
+      undefined,
+      { via: auth.via },
+    );
     return { ok: true };
   },
 });
