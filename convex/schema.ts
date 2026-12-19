@@ -503,6 +503,7 @@ export default defineSchema({
     channel: v.union(v.literal("token"), v.literal("email_otp"), v.literal("sms_otp")),
     expiresAt: v.number(),
     usedAt: v.optional(v.number()),
+    attempts: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_email", ["email"])
@@ -640,8 +641,13 @@ export default defineSchema({
     ),
     status: v.string(),
     notes: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.string()),
+    executionSummary: v.optional(v.string()),
     createdAt: v.number(),
-  }).index("by_user", ["userId"]),
+  })
+    .index("by_user", ["userId"])
+    .index("by_created", ["createdAt"]),
 
   matterTasks: defineTable({
     firmId: v.id("firms"),
@@ -1137,4 +1143,40 @@ export default defineSchema({
     .index("by_firm", ["firmId"])
     .index("by_email", ["email"])
     .index("by_token_hash", ["tokenHash"]),
+
+  mfaSessionApprovals: defineTable({
+    userId: v.id("users"),
+    sessionKey: v.string(),
+    verifiedAt: v.number(),
+    expiresAt: v.number(),
+  }).index("by_user_session", ["userId", "sessionKey"]),
+
+  researchMemos: defineTable({
+    firmId: v.optional(v.id("firms")),
+    userId: v.id("users"),
+    title: v.string(),
+    mode: v.string(),
+    content: v.string(),
+    authorities: v.optional(
+      v.array(
+        v.object({
+          caseName: v.string(),
+          excerpt: v.optional(v.string()),
+          sourceUrl: v.optional(v.string()),
+        }),
+      ),
+    ),
+    sharedWithFirm: v.optional(v.boolean()),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_firm", ["firmId"]),
+
+  rateLimits: defineTable({
+    key: v.string(),
+    count: v.number(),
+    windowStart: v.number(),
+    blockedUntil: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
 });

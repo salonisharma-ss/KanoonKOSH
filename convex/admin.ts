@@ -3,7 +3,14 @@ import { api, internal } from "./_generated/api";
 import { action, mutation, query } from "./_generated/server";
 import { fnv1a } from "./lib/hash";
 import { classifyReliability, parseApprovedSourcePayload } from "./lib/publicDiscovery";
-import { audit, createNotification, currentUserId } from "./model/access";
+import {
+  audit,
+  clearAllMfaApprovalsForUser,
+  createNotification,
+  currentUserId,
+  getUserProfile,
+  hasSessionMfaApproval,
+} from "./model/access";
 import { ingestNormalizedRecordsHelper } from "./publicDiscovery";
 
 type AdminRole = "super_admin" | "verification_officer" | "compliance_auditor";
@@ -31,6 +38,14 @@ async function assertAdminAccess(
         .withIndex("by_email", (q: any) => q.eq("email", email))
         .unique();
       if (adminRow && adminRow.active) {
+        if (adminRow.mfaRequired) {
+          const mfaApproved = await hasSessionMfaApproval(ctx, userId);
+          if (!mfaApproved) {
+            throw new Error(
+              "ADMIN_MFA_REQUIRED: Two-factor verification is required for your administrator session.",
+            );
+          }
+        }
         if (requiredRoles && !requiredRoles.includes(adminRow.role)) {
           throw new Error(`Forbidden: Requires ${requiredRoles.join(" or ")} permissions.`);
         }
@@ -42,6 +57,12 @@ async function assertAdminAccess(
         };
       }
     }
+  }
+
+  if (process.env.DISABLE_LEGACY_ADMIN_KEY === "true") {
+    throw new Error(
+      "Shared admin security key is disabled. Sign in with an authorized Administrator account.",
+    );
   }
 
   const configuredKey = process.env.ADMIN_ACCESS_KEY;
@@ -187,7 +208,10 @@ export const reviewLawyerProfile = mutation({
     remarks: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const profile = await ctx.db.get(args.lawyerProfileId);
     if (!profile) throw new Error("Lawyer profile not found.");
 
@@ -273,7 +297,10 @@ export const reviewLawyerProfile = mutation({
 export const bulkApproveVerifiedLawyers = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
-    const auth = await assertAdminAccess(ctx, adminKey);
+    const auth = await assertAdminAccess(ctx, adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const profiles = await ctx.db.query("lawyerProfiles").collect();
     const candidates = profiles.filter(
       (p) =>
@@ -354,7 +381,7 @@ export const addBarCouncilRollEntry = mutation({
     sourceUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await assertAdminAccess(ctx, args.adminKey);
+    await assertAdminAccess(ctx, args.adminKey, ["super_admin", "verification_officer"]);
     const normEnrol = args.enrolmentNo.trim().toUpperCase();
     const existing = await ctx.db
       .query("barCouncilRolls")
@@ -386,7 +413,7 @@ export const addBarCouncilRollEntry = mutation({
 export const seedSampleBarCouncilRolls = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
-    await assertAdminAccess(ctx, adminKey);
+    await assertAdminAccess(ctx, adminKey, ["super_admin", "verification_officer"]);
     const samples = [
       {
         stateBarCouncil: "Bar Council of Rajasthan",
@@ -473,7 +500,7 @@ export const resolveImpersonationReport = mutation({
     adminNotes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await assertAdminAccess(ctx, args.adminKey);
+    await assertAdminAccess(ctx, args.adminKey, ["super_admin", "verification_officer"]);
     const report = await ctx.db.get(args.reportId);
     if (!report) throw new Error("Report not found.");
     await ctx.db.patch(args.reportId, {
@@ -499,7 +526,10 @@ export const publishLegalUpdate = mutation({
     url: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const title = args.title.trim();
     const summary = args.summary.trim();
     if (!title || !summary) throw new Error("Title and summary are required.");
@@ -536,7 +566,10 @@ export const updateContactMessageStatus = mutation({
     adminNotes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const msg = await ctx.db.get(args.messageId);
     if (!msg) throw new Error("Contact message not found.");
 
@@ -603,7 +636,10 @@ export const upsertPublicDiscoverySource = mutation({
     enabled: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const score = Math.min(100, Math.max(0, Math.round(args.reliabilityScore)));
     const payload = {
       sourceName: args.sourceName.trim(),
@@ -645,7 +681,10 @@ export const importRecordsToPublicSource = mutation({
     payloadText: v.string(),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const source = await ctx.db.get(args.sourceId);
     if (!source) throw new Error("Discovery source not found.");
 
@@ -696,7 +735,10 @@ export const moderatePublicListing = mutation({
     removalReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const rec = await ctx.db.get(args.listingId);
     if (!rec) throw new Error("Public listing not found.");
 
@@ -742,7 +784,10 @@ export const resolvePublicCorrectionRequest = mutation({
     adminNotes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const auth = await assertAdminAccess(ctx, args.adminKey);
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
     const req = await ctx.db.get(args.requestId);
     if (!req) throw new Error("Correction/removal request not found.");
 
@@ -932,5 +977,220 @@ export const recordAdminAccessAttempt = mutation({
       createdAt: Date.now(),
     });
     return { ok: true };
+  },
+});
+
+export const getMyAdminStatus = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await currentUserId(ctx);
+    if (!userId) return { signedIn: false, isAdmin: false, mfaRequired: false, mfaVerified: true };
+    const user = await ctx.db.get(userId);
+    const email = (user?.email || "").trim().toLowerCase();
+    const configuredEmails = (process.env.ADMIN_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (email && configuredEmails.includes(email)) {
+      return {
+        signedIn: true,
+        isAdmin: true,
+        email,
+        role: "super_admin" as const,
+        mfaRequired: false,
+        mfaVerified: true,
+      };
+    }
+    if (!email) {
+      return { signedIn: true, isAdmin: false, mfaRequired: false, mfaVerified: true };
+    }
+    const row = await ctx.db
+      .query("adminAccounts")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+    if (!row || !row.active) {
+      return { signedIn: true, isAdmin: false, email, mfaRequired: false, mfaVerified: true };
+    }
+    const mfaVerified = row.mfaRequired ? await hasSessionMfaApproval(ctx, userId) : true;
+    return {
+      signedIn: true,
+      isAdmin: true,
+      email,
+      role: row.role,
+      mfaRequired: row.mfaRequired,
+      mfaVerified,
+    };
+  },
+});
+
+export const listPrivacyRequests = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey);
+    const rows = await ctx.db
+      .query("privacyRequests")
+      .withIndex("by_created")
+      .order("desc")
+      .take(150);
+
+    return Promise.all(
+      rows.map(async (r) => {
+        const [user, profile] = await Promise.all([
+          ctx.db.get(r.userId),
+          getUserProfile(ctx, r.userId),
+        ]);
+        return {
+          ...r,
+          userName: profile?.displayName || user?.name || "KanoonKOSH User",
+          userEmail: profile?.email || user?.email || "—",
+          accountType: profile?.accountType || "citizen",
+          deletionRequestedAt: profile?.deletionRequestedAt,
+        };
+      }),
+    );
+  },
+});
+
+export const processPrivacyRequest = mutation({
+  args: {
+    adminKey: v.optional(v.string()),
+    requestId: v.id("privacyRequests"),
+    decision: v.union(v.literal("approved"), v.literal("rejected")),
+    adminNotes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const auth = await assertAdminAccess(ctx, args.adminKey, [
+      "super_admin",
+      "verification_officer",
+    ]);
+    const req = await ctx.db.get(args.requestId);
+    if (!req) throw new Error("Privacy request not found.");
+
+    if (req.status === "completed" || req.status === "rejected") {
+      return {
+        ok: true,
+        alreadyProcessed: true,
+        status: req.status,
+        executionSummary: req.executionSummary ?? "Request already finalized.",
+      };
+    }
+
+    const now = Date.now();
+    const actorLabel = auth.adminEmail ? `Admin (${auth.adminEmail})` : `Admin (${auth.via})`;
+    const cleanNotes = args.adminNotes?.trim() || undefined;
+
+    if (args.decision === "rejected") {
+      const summary = cleanNotes || "Privacy request rejected following compliance verification.";
+      await ctx.db.patch(args.requestId, {
+        status: "rejected",
+        notes: cleanNotes ?? req.notes,
+        resolvedAt: now,
+        resolvedBy: actorLabel,
+        executionSummary: summary,
+      });
+      await createNotification(ctx, {
+        userId: req.userId,
+        title: "Privacy Request Reviewed",
+        message: `Your ${req.requestType.replace(/_/g, " ")} request could not be processed: ${summary}`,
+        type: "system",
+      });
+      await audit(ctx, "privacy.request.rejected", `privacyRequests/${args.requestId}`, undefined, {
+        requestType: req.requestType,
+        via: auth.via,
+      });
+      return { ok: true, alreadyProcessed: false, status: "rejected", executionSummary: summary };
+    }
+
+    let executionSummary = `Approved and completed ${req.requestType.replace(/_/g, " ")}.`;
+
+    if (req.requestType === "account_deletion") {
+      const profile = await getUserProfile(ctx, req.userId);
+      if (profile) {
+        await ctx.db.patch(profile._id, {
+          displayName: "Erased User (DPDP)",
+          email: undefined,
+          phone: undefined,
+          address: undefined,
+          city: undefined,
+          state: undefined,
+          photoStorageId: undefined,
+          mfaEnabled: false,
+          emailVerified: false,
+          mobileVerified: false,
+          deletionRequestedAt: profile.deletionRequestedAt ?? now,
+        });
+      }
+
+      const userDoc = await ctx.db.get(req.userId);
+      if (userDoc) {
+        await ctx.db.patch(req.userId, {
+          name: "Erased User",
+          email: undefined,
+          phone: undefined,
+        });
+      }
+
+      const lawyerProfile = await ctx.db
+        .query("lawyerProfiles")
+        .withIndex("by_user", (q) => q.eq("userId", req.userId))
+        .unique();
+      if (lawyerProfile) {
+        await ctx.db.patch(lawyerProfile._id, {
+          verified: false,
+          verificationStatus: "revoked",
+          suspensionOrRemovalReason: "Profile de-listed per approved DPDP erasure request.",
+          phone: undefined,
+          photoStorageId: undefined,
+          photoUrl: undefined,
+        });
+      }
+
+      const [savedLawyers, chatSessions, otps, loginEvs, notifs] = await Promise.all([
+        ctx.db.query("savedLawyers").withIndex("by_citizen", (q) => q.eq("citizenUserId", req.userId)).collect(),
+        ctx.db.query("chatSessions").withIndex("by_user", (q) => q.eq("userId", req.userId)).collect(),
+        ctx.db.query("otpVerifications").withIndex("by_user", (q) => q.eq("userId", req.userId)).collect(),
+        ctx.db.query("loginEvents").withIndex("by_user", (q) => q.eq("userId", req.userId)).collect(),
+        ctx.db.query("notifications").withIndex("by_user", (q) => q.eq("userId", req.userId)).collect(),
+      ]);
+
+      for (const s of savedLawyers) await ctx.db.delete(s._id);
+      for (const c of chatSessions) await ctx.db.delete(c._id);
+      for (const o of otps) await ctx.db.delete(o._id);
+      for (const l of loginEvs) await ctx.db.delete(l._id);
+      for (const n of notifs) await ctx.db.delete(n._id);
+
+      await clearAllMfaApprovalsForUser(ctx, req.userId);
+
+      executionSummary =
+        "DPDP erasure executed safely: personal PII scrubbed, marketplace listing de-activated, ephemeral chats/OTP/MFA tokens purged. Statutory matters, invoices, and compliance audit trails preserved.";
+    } else {
+      await createNotification(ctx, {
+        userId: req.userId,
+        title: "Privacy Request Completed",
+        message: `Your ${req.requestType.replace(/_/g, " ")} request has been completed by KanoonKOSH Compliance.`,
+        type: "system",
+      });
+    }
+
+    await ctx.db.patch(args.requestId, {
+      status: "completed",
+      notes: cleanNotes ?? req.notes,
+      resolvedAt: now,
+      resolvedBy: actorLabel,
+      executionSummary,
+    });
+
+    await audit(ctx, "privacy.request.approved", `privacyRequests/${args.requestId}`, undefined, {
+      requestType: req.requestType,
+      via: auth.via,
+      executionSummary,
+    });
+
+    return {
+      ok: true,
+      alreadyProcessed: false,
+      status: "completed",
+      executionSummary,
+    };
   },
 });

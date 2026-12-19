@@ -42,7 +42,7 @@ function formatTableBlock(tableLines: string[]): string[] {
 export function normalizeChatReply(raw: string): string {
   if (!raw) return "";
 
-  let text = raw
+  const text = raw
     .replace(/\r\n/g, "\n")
     // Convert HTML line breaks and closing block tags to clean newlines
     .replace(/<br\s*\/?>/gi, "\n")

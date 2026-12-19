@@ -1,9 +1,9 @@
 // Access-control helpers — tenant isolation (§9.4) and Role-Based Access Control (RBAC).
 // Convex has no RLS; EVERY read/write of a firm-scoped or role-scoped table goes through
 // these guards, verifying authentication, accountType role, and firm membership.
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getAuthSessionId, getAuthUserId } from "@convex-dev/auth/server";
 import { Doc, Id } from "../_generated/dataModel";
-import { MutationCtx, QueryCtx } from "../_generated/server";
+import { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 
 export type AccountRole = "citizen" | "advocate";
 
@@ -11,6 +11,81 @@ export async function requireUser(ctx: QueryCtx | MutationCtx): Promise<Id<"user
   const userId = await getAuthUserId(ctx);
   if (!userId) throw new Error("Not authenticated");
   return userId;
+}
+
+export async function getCurrentSessionKey(
+  ctx: QueryCtx | MutationCtx | ActionCtx,
+): Promise<string | null> {
+  const sessionId = await getAuthSessionId(ctx);
+  if (sessionId) return String(sessionId);
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity?.subject) return null;
+  const parts = identity.subject.split("|");
+  return parts.length > 1 && parts[1] ? parts[1] : identity.subject;
+}
+
+export async function hasSessionMfaApproval(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const sessionKey = await getCurrentSessionKey(ctx);
+  if (!sessionKey) return false;
+  const now = Date.now();
+  const rows = await ctx.db
+    .query("mfaSessionApprovals")
+    .withIndex("by_user_session", (q) =>
+      q.eq("userId", userId).eq("sessionKey", sessionKey),
+    )
+    .collect();
+  return rows.some((row) => row.expiresAt > now);
+}
+
+export async function isSessionMfaSatisfied(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">,
+  preloadedProfile?: Doc<"userProfiles"> | null,
+): Promise<boolean> {
+  const profile = preloadedProfile !== undefined ? preloadedProfile : await getUserProfile(ctx, userId);
+  if (!profile?.mfaEnabled) return true;
+  return hasSessionMfaApproval(ctx, userId);
+}
+
+export async function markSessionMfaVerified(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  ttlMs = 24 * 60 * 60 * 1000,
+): Promise<void> {
+  const sessionKey = await getCurrentSessionKey(ctx);
+  if (!sessionKey) return;
+  const existing = await ctx.db
+    .query("mfaSessionApprovals")
+    .withIndex("by_user_session", (q) =>
+      q.eq("userId", userId).eq("sessionKey", sessionKey),
+    )
+    .collect();
+  for (const row of existing) {
+    await ctx.db.delete(row._id);
+  }
+  const now = Date.now();
+  await ctx.db.insert("mfaSessionApprovals", {
+    userId,
+    sessionKey,
+    verifiedAt: now,
+    expiresAt: now + ttlMs,
+  });
+}
+
+export async function clearAllMfaApprovalsForUser(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
+  const rows = await ctx.db
+    .query("mfaSessionApprovals")
+    .withIndex("by_user_session", (q) => q.eq("userId", userId))
+    .collect();
+  for (const row of rows) {
+    await ctx.db.delete(row._id);
+  }
 }
 
 export async function currentUserId(

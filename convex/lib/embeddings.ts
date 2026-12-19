@@ -20,7 +20,7 @@ export function fakeEmbed(text: string, dim = EMBEDDING_DIM): number[] {
     const sign = (h & 1) === 0 ? 1 : -1;
     v[idx] += sign;
   }
-  let norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
+  const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
   return v.map((x) => x / norm);
 }
 

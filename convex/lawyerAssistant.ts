@@ -2,11 +2,11 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { action, internalQuery } from "./_generated/server";
+import { action, internalQuery, mutation, query } from "./_generated/server";
 import { embedOne } from "./lib/embeddings";
 import { ChatTurn, completeChat } from "./lib/llm";
 import { normalizeChatReply } from "./lib/sanitizeReply";
-import { getUserProfile } from "./model/access";
+import { audit, getUserProfile, requireAdvocate, requireFirmMember } from "./model/access";
 
 function buildLawyerSysPrompt(mode: string, language: "EN" | "HI"): string {
   const langRule =
@@ -178,5 +178,131 @@ export const ask = action({
       followUps,
       modelUsed: `${res.provider}:${res.model}`,
     };
+  },
+});
+
+export const listResearchMemos = query({
+  args: {},
+  handler: async (ctx) => {
+    const { userId } = await requireAdvocate(ctx);
+    const membership = await ctx.db
+      .query("memberships")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    const myMemos = await ctx.db
+      .query("researchMemos")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(100);
+
+    const firmShared = membership
+      ? await ctx.db
+          .query("researchMemos")
+          .withIndex("by_firm", (q) => q.eq("firmId", membership.firmId))
+          .order("desc")
+          .take(100)
+      : [];
+
+    const byId = new Map<string, (typeof myMemos)[number]>();
+    for (const m of myMemos) byId.set(String(m._id), m);
+    for (const m of firmShared) {
+      if (m.sharedWithFirm) byId.set(String(m._id), m);
+    }
+
+    return Array.from(byId.values())
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((m) => ({
+        ...m,
+        isMine: m.userId === userId,
+        citationsCount: m.authorities?.length ?? 0,
+      }));
+  },
+});
+
+export const saveResearchMemo = mutation({
+  args: {
+    title: v.string(),
+    mode: v.string(),
+    content: v.string(),
+    authorities: v.optional(
+      v.array(
+        v.object({
+          caseName: v.string(),
+          excerpt: v.optional(v.string()),
+          sourceUrl: v.optional(v.string()),
+        }),
+      ),
+    ),
+    sharedWithFirm: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requireAdvocate(ctx);
+    const membership = await ctx.db
+      .query("memberships")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    const cleanTitle = args.title.trim() || "Legal Research Memo";
+    const id = await ctx.db.insert("researchMemos", {
+      firmId: membership?.firmId,
+      userId,
+      title: cleanTitle.slice(0, 140),
+      mode: args.mode.trim() || "research",
+      content: args.content,
+      authorities: args.authorities,
+      sharedWithFirm: Boolean(args.sharedWithFirm && membership?.firmId),
+      createdAt: Date.now(),
+    });
+    if (membership?.firmId) {
+      await audit(ctx, "research_memo.save", `researchMemos/${id}`, membership.firmId);
+    }
+    return id;
+  },
+});
+
+export const toggleShareResearchMemo = mutation({
+  args: {
+    memoId: v.id("researchMemos"),
+    sharedWithFirm: v.boolean(),
+  },
+  handler: async (ctx, { memoId, sharedWithFirm }) => {
+    const { userId } = await requireAdvocate(ctx);
+    const memo = await ctx.db.get(memoId);
+    if (!memo) throw new Error("Research memo not found.");
+    if (memo.userId !== userId) {
+      throw new Error("Forbidden: Only the memo author can change sharing visibility.");
+    }
+    if (sharedWithFirm) {
+      if (!memo.firmId) {
+        throw new Error("Join or initialize a firm chambers workspace before sharing with firm members.");
+      }
+      await requireFirmMember(ctx, memo.firmId);
+    }
+    await ctx.db.patch(memoId, { sharedWithFirm });
+    return { ok: true, sharedWithFirm };
+  },
+});
+
+export const deleteResearchMemo = mutation({
+  args: { memoId: v.id("researchMemos") },
+  handler: async (ctx, { memoId }) => {
+    const { userId } = await requireAdvocate(ctx);
+    const memo = await ctx.db.get(memoId);
+    if (!memo) throw new Error("Research memo not found.");
+    if (memo.userId !== userId) {
+      if (!memo.firmId) {
+        throw new Error("Forbidden: You do not own this research memo.");
+      }
+      const { role } = await requireFirmMember(ctx, memo.firmId);
+      if (role !== "firm_admin") {
+        throw new Error("Forbidden: Only the author or a Firm Admin can delete shared memos.");
+      }
+    }
+    await ctx.db.delete(memoId);
+    if (memo.firmId) {
+      await audit(ctx, "research_memo.delete", `researchMemos/${memoId}`, memo.firmId);
+    }
+    return { ok: true };
   },
 });

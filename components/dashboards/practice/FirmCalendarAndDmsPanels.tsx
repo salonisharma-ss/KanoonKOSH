@@ -80,6 +80,7 @@ export function ProfessionalCalendarPanel({
   const updateHearingStatus = useMutation(api.practice.updateHearingStatus);
 
   const [calMode, setCalMode] = useState<"monthly" | "weekly" | "daily">("monthly");
+  const [renderNowMs] = useState(() => Date.now());
   const [selectedDay, setSelectedDay] = useState(new Date().toISOString().slice(0, 10));
   const [formType, setFormType] = useState<"hearing" | "event">("event");
 
@@ -140,8 +141,8 @@ export function ProfessionalCalendarPanel({
     })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const weekAheadIso = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const todayIso = new Date(renderNowMs).toISOString().slice(0, 10);
+  const weekAheadIso = new Date(renderNowMs + 7 * 86400000).toISOString().slice(0, 10);
   const monthPrefix = selectedDay.slice(0, 7);
 
   // Build simple current-month day grid cells

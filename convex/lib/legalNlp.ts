@@ -83,9 +83,9 @@ export function extractLegalNer(rawText: string): LegalNerResult {
 
   const judges = dedupe(
     sample.match(
-      /(?:Hon'?ble\s+)?(?:Mr\.?\s+|Mrs\.?\s+|Ms\.?\s+)?Justice\s+[A-Z][A-Za-z.\s]{2,36}(?:\s+J\.)?|(?:Coram|Bench)\s*:\s*[A-Z][A-Za-z.,\s]{4,55}/g,
+      /(?:(?:The\s+)?Hon'?ble\s+(?:Mr\.?\s+|Mrs\.?\s+|Ms\.?\s+)?)?Justice\s+[A-Z][A-Za-z.\s]{2,40}(?:,?\s*JJ?\.?)?|(?:Coram|Bench)\s*:\s*[A-Z][A-Za-z.,&\s]{4,75}|\[[A-Z][A-Za-z.,&\s]{3,80},?\s*JJ?\.?\]/gi,
     ) ?? [],
-    10,
+    12,
   );
 
   const advocates = dedupe(
@@ -121,9 +121,9 @@ export function extractLegalNer(rawText: string): LegalNerResult {
 
   const actsAndSections = dedupe(
     sample.match(
-      /(?:Section|Sec\.?|S\.|Article|Art\.?|Order|Rule)\s+\d+[A-Za-z0-9()/-]*(?:\s+(?:of|u\/s|read with)\s+(?:the\s+)?[A-Z][A-Za-z0-9\s,&]{2,45}(?:Act|Code|Sanhita|Rules|Constitution)(?:,?\s*\d{4})?)?|\b(?:BNS|BNSS|BSA|IPC|CrPC|CPC|NI Act|IT Act|CPA\s*2019|DPDP\s*Act|RERA|Arbitration\s+and\s+Conciliation\s+Act|Transfer\s+of\s+Property\s+Act|Indian\s+Contract\s+Act|Limitation\s+Act)(?:,?\s*\d{4})?\b/gi,
+      /(?:Sections?|Secs?\.?|S\.|Ss\.|Articles?|Arts?\.?|Orders?|Rules?)\s+\d+[A-Za-z0-9()/-]*(?:\s*(?:,|and|&|to)\s*\d+[A-Za-z0-9()/-]*)*(?:\s+(?:of|u\/s|read with)\s+(?:the\s+)?[A-Z][A-Za-z0-9\s,&]{2,45}(?:Act|Code|Sanhita|Rules|Constitution)(?:,?\s*\d{4})?)?|\b(?:BNS|BNSS|BSA|IPC|CrPC|CPC|NI Act|IT Act|CPA\s*2019|DPDP\s*Act|RERA|Arbitration\s+and\s+Conciliation\s+Act|Transfer\s+of\s+Property\s+Act|Indian\s+Contract\s+Act|Limitation\s+Act)(?:,?\s*\d{4})?\b/gi,
     ) ?? [],
-    18,
+    24,
   );
 
   const legalInstitutions = dedupe(
@@ -135,7 +135,7 @@ export function extractLegalNer(rawText: string): LegalNerResult {
 
   const datesAndDeadlines = dedupe(
     sample.match(
-      /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*,?\s*\d{4}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:within|period of)\s+\d{1,3}\s+(?:days?|months?|years?))\b/gi,
+      /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?\s*\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s*\d{4}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:within|period of)\s+\d{1,3}\s+(?:days?|months?|years?))\b/gi,
     ) ?? [],
     15,
   );
@@ -202,7 +202,7 @@ function parseSortableDate(raw: string): number {
 export function extractTimelineIntelligence(rawText: string): TimelineIntelligenceResult {
   const paras = splitIntoNumberedParagraphs(rawText);
   const datePattern =
-    /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*,?\s*\d{4}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2})\b/gi;
+    /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?\s*\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s*\d{4}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2})\b/gi;
 
   const events: TimelineEventItem[] = [];
   for (const p of paras) {

@@ -529,6 +529,7 @@ function ClientRequestsPanel({ bookings }: { bookings: any[] }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [activeChat, setActiveChat] = useState<any | null>(null);
+  const [renderNowMs] = useState(() => Date.now());
 
   async function handleAction(
     bookingId: any,
@@ -572,7 +573,7 @@ function ClientRequestsPanel({ bookings }: { bookings: any[] }) {
         <div className="space-y-3">
           {bookings.map((b: any) => {
             const ageHours = b.createdAt
-              ? Math.floor((Date.now() - b.createdAt) / 3600000)
+              ? Math.floor((renderNowMs - b.createdAt) / 3600000)
               : 0;
             const remainingHours = Math.max(0, 48 - ageHours);
             return (
@@ -704,10 +705,13 @@ function LawyerAssistantPanel() {
   const [extractingDoc, setExtractingDoc] = useState(false);
   const [docStatus, setDocStatus] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
-  const [savedResearch, setSavedResearch] = useState<
-    { id: number; title: string; mode: string; content: string; citationsCount: number }[]
-  >([]);
+  const savedMemosData = useQuery(api.lawyerAssistant.listResearchMemos);
+  const saveResearchMemoMut = useMutation(api.lawyerAssistant.saveResearchMemo);
+  const toggleShareMemoMut = useMutation(api.lawyerAssistant.toggleShareResearchMemo);
+  const deleteMemoMut = useMutation(api.lawyerAssistant.deleteResearchMemo);
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
+  const [savingIdx, setSavingIdx] = useState<number | null>(null);
+  const [savedToast, setSavedToast] = useState<string | null>(null);
   const [messages, setMessages] = useState<
     { role: string; content: string; authorities?: any[] }[]
   >([
@@ -821,7 +825,7 @@ function LawyerAssistantPanel() {
             onClick={() => setShowSavedDrawer((v) => !v)}
             className="btn-outline py-1.5 px-3 text-xs"
           >
-            Saved Research ({savedResearch.length})
+            Saved Research ({savedMemosData?.length ?? 0})
           </button>
           <select
             className="input w-auto text-xs font-bold"
@@ -838,25 +842,67 @@ function LawyerAssistantPanel() {
 
       {showSavedDrawer && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 text-xs">
-          <p className="font-black text-[#081a33]">Saved Research Memos ({savedResearch.length})</p>
-          {savedResearch.length === 0 ? (
-            <p className="text-slate-500">Click &ldquo;Save Memo&rdquo; below any assistant reply to bookmark it here.</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-black text-[#081a33]">
+              Saved Research Memos ({savedMemosData?.length ?? 0})
+            </p>
+            {savedToast && <span className="text-[11px] font-semibold text-emerald-700">{savedToast}</span>}
+          </div>
+          {savedMemosData === undefined ? (
+            <p className="text-slate-500">Loading saved chambers research memos...</p>
+          ) : savedMemosData.length === 0 ? (
+            <p className="text-slate-500">Click &ldquo;Save Memo&rdquo; below any assistant reply to persist it in your workspace.</p>
           ) : (
-            savedResearch.map((item) => (
-              <div key={item.id} className="rounded-xl bg-white border border-slate-200 p-2.5 flex items-center justify-between gap-2">
-                <div className="min-w-0">
+            savedMemosData.map((item: any) => (
+              <div key={item._id} className="rounded-xl bg-white border border-slate-200 p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
                   <p className="font-bold text-[#081a33] truncate">{item.title}</p>
-                  <p className="text-[10px] text-slate-500">{item.mode} · {item.citationsCount} authorities</p>
+                  <p className="text-[10px] text-slate-500">
+                    {item.mode} · {item.citationsCount} authorities ·{" "}
+                    <span className={item.sharedWithFirm ? "text-emerald-700 font-semibold" : ""}>
+                      {item.sharedWithFirm ? "Shared with Firm" : "Private"}
+                    </span>
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setMessages((prev) => [...prev, { role: "assistant", content: item.content }])
-                  }
-                  className="text-blue-700 font-bold hover:underline shrink-0"
-                >
-                  Open
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMessages((prev) => [
+                        ...prev,
+                        { role: "assistant", content: item.content, authorities: item.authorities },
+                      ])
+                    }
+                    className="text-blue-700 font-bold hover:underline"
+                  >
+                    Open
+                  </button>
+                  {item.isMine && item.firmId && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void toggleShareMemoMut({
+                          memoId: item._id,
+                          sharedWithFirm: !item.sharedWithFirm,
+                        }).catch(() => undefined)
+                      }
+                      className="rounded border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      {item.sharedWithFirm ? "Make Private" : "Share with Firm"}
+                    </button>
+                  )}
+                  {item.isMine && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void deleteMemoMut({ memoId: item._id }).catch(() => undefined)
+                      }
+                      className="rounded border border-rose-200 px-2 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -911,22 +957,37 @@ function LawyerAssistantPanel() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setSavedResearch((prev) => [
-                      {
-                        id: Date.now(),
-                        title: m.content.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "Research Memo",
+                  disabled={savingIdx === i}
+                  onClick={async () => {
+                    setSavingIdx(i);
+                    setSavedToast(null);
+                    try {
+                      await saveResearchMemoMut({
+                        title:
+                          m.content
+                            .split("\n")[0]
+                            .replace(/[#*]/g, "")
+                            .trim()
+                            .slice(0, 70) || "Research Memo",
                         mode,
                         content: m.content,
-                        citationsCount: m.authorities?.length ?? 0,
-                      },
-                      ...prev,
-                    ])
-                  }
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50"
+                        authorities: (m.authorities ?? []).map((a: any) => ({
+                          caseName: String(a.caseName || "Authority"),
+                          excerpt: a.excerpt ? String(a.excerpt) : undefined,
+                          sourceUrl: a.sourceUrl ? String(a.sourceUrl) : undefined,
+                        })),
+                        sharedWithFirm: false,
+                      });
+                      setSavedToast("Memo saved to Chambers workspace.");
+                      setShowSavedDrawer(true);
+                    } finally {
+                      setSavingIdx(null);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-60"
                 >
                   <Save size={10} />
-                  <span>Save Memo</span>
+                  <span>{savingIdx === i ? "Saving..." : "Save Memo"}</span>
                 </button>
                 <button
                   type="button"

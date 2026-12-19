@@ -104,7 +104,14 @@ export default function AdminVerificationPage() {
     "super_admin" | "verification_officer" | "compliance_auditor"
   >("verification_officer");
   const [newAdminMfa, setNewAdminMfa] = useState(true);
+  const [adminMfaOtpInput, setAdminMfaOtpInput] = useState("");
+  const [adminMfaChallenge, setAdminMfaChallenge] = useState<{
+    maskedTarget: string;
+    previewCode?: string;
+  } | null>(null);
+  const [privacyNotes, setPrivacyNotes] = useState<Record<string, string>>({});
 
+  const myAdminStatus = useQuery(api.admin.getMyAdminStatus);
   const keyArg = activeKey ? { adminKey: activeKey } : emailMode ? {} : "skip";
 
   const overview = useQuery(api.admin.getAdminOverview, keyArg as any);
@@ -115,7 +122,11 @@ export default function AdminVerificationPage() {
   const impersonationReports = useQuery(api.admin.listImpersonationReports, keyArg as any);
   const publicOverview = useQuery(api.admin.getPublicDiscoveryOverview, keyArg as any);
   const adminSecurity = useQuery(api.admin.getAdminSecurityGovernance, keyArg as any);
+  const privacyRequests = useQuery(api.admin.listPrivacyRequests, keyArg as any);
 
+  const requestVerificationOtp = useAction(api.security.requestVerificationOtp);
+  const verifyOtpChallenge = useAction(api.security.verifyOtpChallenge);
+  const processPrivacyRequest = useMutation(api.admin.processPrivacyRequest);
   const upsertAdminAcct = useMutation(api.admin.upsertAdminAccount);
   const toggleAdminStatus = useMutation(api.admin.toggleAdminAccountStatus);
 
@@ -134,7 +145,16 @@ export default function AdminVerificationPage() {
   const resolvePublicCorrection = useMutation(api.admin.resolvePublicCorrectionRequest);
   const seedPublicDemo = useMutation(api.publicDiscovery.seedDemoPublicSourcesAndListings);
 
-  const unlocked = Boolean(activeKey || emailMode);
+  const emailNeedsMfaChallenge =
+    Boolean(
+      emailMode &&
+        !activeKey &&
+        myAdminStatus?.isAdmin &&
+        myAdminStatus?.mfaRequired &&
+        !myAdminStatus?.mfaVerified,
+    );
+
+  const unlocked = Boolean(activeKey || (emailMode && !emailNeedsMfaChallenge));
 
   async function handleDecision(
     lawyerProfileId: any,
@@ -266,16 +286,118 @@ export default function AdminVerificationPage() {
                 {lang === "HI" ? "एडमिन कंसोल खोलें" : "Unlock Admin Workspace"}
               </button>
             </form>
-            <div className="border-t border-slate-100 pt-3 text-center">
+            <div className="border-t border-slate-100 pt-3 text-center space-y-2">
               <button
                 type="button"
-                onClick={() => setEmailMode(true)}
+                onClick={async () => {
+                  setActionError(null);
+                  setEmailMode(true);
+                  if (myAdminStatus?.isAdmin && myAdminStatus?.mfaRequired && !myAdminStatus?.mfaVerified) {
+                    try {
+                      const otpRes = await requestVerificationOtp({
+                        purpose: "admin_mfa",
+                        channel: "email",
+                      });
+                      setAdminMfaChallenge({
+                        maskedTarget: otpRes.maskedTarget,
+                        previewCode: otpRes.previewCode,
+                      });
+                    } catch (err) {
+                      setActionError(toUserFriendlyError(err));
+                    }
+                  }
+                }}
                 className="text-xs font-semibold text-blue-600 hover:underline"
               >
                 {lang === "HI"
                   ? "या अधिकृत एडमिन खाते से जारी रखें →"
                   : "Continue with Authorized Admin Account →"}
               </button>
+
+              {emailNeedsMfaChallenge && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setActionError(null);
+                    try {
+                      await verifyOtpChallenge({
+                        purpose: "admin_mfa",
+                        code: adminMfaOtpInput,
+                      });
+                      setAdminMfaOtpInput("");
+                      setAdminMfaChallenge(null);
+                    } catch (err) {
+                      setActionError(toUserFriendlyError(err));
+                    }
+                  }}
+                  className="mt-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-left space-y-3"
+                >
+                  <p className="text-xs font-bold text-[#081a33]">
+                    Admin Two-Factor Verification Required
+                  </p>
+                  {adminMfaChallenge ? (
+                    <p className="text-[11px] text-slate-600">
+                      Enter the 6-digit Admin MFA code sent to{" "}
+                      <span className="font-mono font-semibold">{adminMfaChallenge.maskedTarget}</span>.
+                      {adminMfaChallenge.previewCode && (
+                        <span className="block mt-1 font-mono text-blue-900">
+                          Sandbox Code: <strong>{adminMfaChallenge.previewCode}</strong>
+                        </span>
+                      )}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setActionError(null);
+                        try {
+                          const res = await requestVerificationOtp({
+                            purpose: "admin_mfa",
+                            channel: "email",
+                          });
+                          setAdminMfaChallenge({
+                            maskedTarget: res.maskedTarget,
+                            previewCode: res.previewCode,
+                          });
+                        } catch (err) {
+                          setActionError(toUserFriendlyError(err));
+                        }
+                      }}
+                      className="btn-outline text-xs py-1.5"
+                    >
+                      Send Admin 2FA OTP
+                    </button>
+                  )}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={adminMfaOtpInput}
+                    onChange={(e) => setAdminMfaOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit Admin OTP"
+                    className="input text-xs text-center font-mono tracking-[0.3em]"
+                    required
+                  />
+                  {actionError && (
+                    <p className="text-[11px] text-red-700 font-semibold">{actionError}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <button type="submit" className="btn-primary text-xs flex-1 py-2">
+                      Verify &amp; Unlock Console
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailMode(false);
+                        setAdminMfaChallenge(null);
+                      }}
+                      className="btn-outline text-xs py-2"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         </div>
@@ -1768,6 +1890,119 @@ export default function AdminVerificationPage() {
                           </button>
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="kanoon-card space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                      DPDP Privacy &amp; Account Erasure Requests ({(privacyRequests ?? []).length})
+                    </h3>
+                    <span className="text-[11px] text-slate-500">
+                      Safeguarded execution scrubs PII while retaining statutory legal &amp; audit records
+                    </span>
+                  </div>
+                  {(privacyRequests ?? []).length === 0 ? (
+                    <p className="text-xs text-slate-500 py-3">
+                      No pending or historical privacy / erasure requests submitted yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+                      {(privacyRequests ?? []).map((pr: any) => {
+                        const isPending = pr.status !== "completed" && pr.status !== "rejected";
+                        return (
+                          <div key={pr._id} className="py-3 space-y-2 text-xs">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-[#081a33]">
+                                  {pr.userName}{" "}
+                                  <span className="font-normal text-slate-500">({pr.userEmail})</span>
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  Type: <strong className="uppercase">{pr.requestType.replace(/_/g, " ")}</strong> ·{" "}
+                                  Role: <span className="capitalize">{pr.accountType}</span> ·{" "}
+                                  {new Date(pr.createdAt).toLocaleString("en-IN")}
+                                </p>
+                                {pr.notes && (
+                                  <p className="text-[11px] text-slate-600 mt-0.5">Notes: {pr.notes}</p>
+                                )}
+                                {pr.executionSummary && (
+                                  <p className="text-[11px] text-emerald-700 mt-0.5 font-medium">
+                                    {pr.executionSummary}
+                                  </p>
+                                )}
+                              </div>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  pr.status === "completed"
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : pr.status === "rejected"
+                                      ? "bg-rose-50 text-rose-700"
+                                      : "bg-amber-50 text-amber-800"
+                                }`}
+                              >
+                                {pr.status}
+                              </span>
+                            </div>
+                            {isPending && (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <input
+                                  type="text"
+                                  placeholder="Compliance decision remark (optional)"
+                                  value={privacyNotes[pr._id] ?? ""}
+                                  onChange={(e) =>
+                                    setPrivacyNotes((prev) => ({ ...prev, [pr._id]: e.target.value }))
+                                  }
+                                  className="input text-[11px] flex-1 min-w-[200px] py-1.5"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setActionError(null);
+                                    setActionNotice(null);
+                                    try {
+                                      const res = await processPrivacyRequest({
+                                        ...(activeKey ? { adminKey: activeKey } : {}),
+                                        requestId: pr._id,
+                                        decision: "approved",
+                                        adminNotes: privacyNotes[pr._id],
+                                      });
+                                      setActionNotice(res.executionSummary);
+                                    } catch (err) {
+                                      setActionError(toUserFriendlyError(err));
+                                    }
+                                  }}
+                                  className="rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                >
+                                  Approve &amp; Execute
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setActionError(null);
+                                    setActionNotice(null);
+                                    try {
+                                      const res = await processPrivacyRequest({
+                                        ...(activeKey ? { adminKey: activeKey } : {}),
+                                        requestId: pr._id,
+                                        decision: "rejected",
+                                        adminNotes: privacyNotes[pr._id],
+                                      });
+                                      setActionNotice(res.executionSummary);
+                                    } catch (err) {
+                                      setActionError(toUserFriendlyError(err));
+                                    }
+                                  }}
+                                  className="rounded-xl border border-rose-200 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

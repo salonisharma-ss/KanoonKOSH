@@ -51,6 +51,7 @@ import type * as model_corpus from "../model/corpus.js";
 import type * as notifications from "../notifications.js";
 import type * as practice from "../practice.js";
 import type * as publicDiscovery from "../publicDiscovery.js";
+import type * as rateLimits from "../rateLimits.js";
 import type * as research from "../research.js";
 import type * as security from "../security.js";
 import type * as seed from "../seed.js";
@@ -108,6 +109,7 @@ declare const fullApi: ApiFromModules<{
   notifications: typeof notifications;
   practice: typeof practice;
   publicDiscovery: typeof publicDiscovery;
+  rateLimits: typeof rateLimits;
   research: typeof research;
   security: typeof security;
   seed: typeof seed;

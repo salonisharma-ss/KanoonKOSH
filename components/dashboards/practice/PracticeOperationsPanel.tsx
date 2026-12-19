@@ -128,12 +128,13 @@ export default function PracticeOperationsPanel({ firmId }: { firmId: string }) 
 
   // Matter Notes & Communication Workspace
   const [selectedMatterId, setSelectedMatterId] = useState("");
+  const [renderNowMs] = useState(() => Date.now());
   const activeMatterId = selectedMatterId || matters?.[0]?._id || "";
 
   const catObj = taxonomy?.find((c: any) => c.key === wizCat);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const weekAheadIso = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const todayIso = new Date(renderNowMs).toISOString().slice(0, 10);
+  const weekAheadIso = new Date(renderNowMs + 7 * 86400000).toISOString().slice(0, 10);
   const monthPrefix = todayIso.slice(0, 7);
 
   const filteredHearingsByCalendar = (hearings ?? []).filter((h: any) => {

@@ -1,0 +1,40 @@
+{
+  "benchmarkVersion": "1.0.0",
+  "project": "Digital KANOONKOSH",
+  "dataset": {
+    "path": "benchmarks/data/indian_legal_eval_50.json",
+    "totalDocuments": 50,
+    "breakdown": {
+      "supremeCourt": 35,
+      "highCourt": 15
+    },
+    "sources": [
+      {
+        "id": "Shreyasrao/Indian-law-supreme-court-judgements-2016",
+        "license": "CC-BY-4.0",
+        "origin": "Supreme Court of India public judgments with annotated entities & expert summaries",
+        "count": 35
+      },
+      {
+        "id": "Immanuel30303/Indian-High-Court-Judgments-all",
+        "license": "CC-BY-4.0",
+        "origin": "Indian High Court public judgments",
+        "count": 15
+      }
+    ]
+  },
+  "evaluatedCapabilities": [
+    "Legal Named Entity Recognition (Judges, Courts, Acts/Sections, Case Numbers, Parties)",
+    "Timeline & Date Extraction Accuracy + Chronological Ordering",
+    "Judgment Summarization Fidelity (ROUGE-1 against Expert SC Summaries + Structural Completeness)",
+    "Structured Output JSON Parsing & Resilience",
+    "Citation Normalization & Hallucination Fabrication Rejection (RAG verifyCitations)",
+    "Retrieval Relevance (MRR & Recall@3 via convex/lib/embeddings.ts & Convex ingest)",
+    "DPDP PII Redaction Precision & Recall (incl. Legal Citation/Year False-Positive Test)",
+    "Sensitivity Routing & Graceful Failure Handling"
+  ],
+  "notes": [
+    "Production AI prompts, models, sensitivity routing, and APIs are NOT altered during benchmarking.",
+    "Offline deterministic paths run without live external API calls to remain 100% reproducible."
+  ]
+}

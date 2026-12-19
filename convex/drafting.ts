@@ -36,6 +36,10 @@ export const saveDraft = internalMutation({
   },
   handler: async (ctx, args) => {
     await requireFirmMember(ctx, args.firmId);
+    const matter = await ctx.db.get(args.matterId);
+    if (!matter || matter.firmId !== args.firmId) {
+      throw new Error("Matter does not belong to your firm workspace.");
+    }
     const id = await ctx.db.insert("drafts", {
       firmId: args.firmId,
       matterId: args.matterId,
@@ -250,6 +254,12 @@ export const updateChamberDraft = mutation({
     const draft = await ctx.db.get(args.draftId);
     if (!draft) throw new Error("Draft not found.");
     await requireFirmMember(ctx, draft.firmId);
+    if (args.matterId !== undefined) {
+      const targetMatter = await ctx.db.get(args.matterId);
+      if (!targetMatter || targetMatter.firmId !== draft.firmId) {
+        throw new Error("Referenced matter does not belong to your firm workspace.");
+      }
+    }
 
     await ctx.db.patch(args.draftId, {
       ...(args.title !== undefined ? { title: args.title.trim() || draft.title } : {}),

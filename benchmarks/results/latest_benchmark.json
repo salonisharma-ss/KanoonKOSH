@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-12-19T16:21:41.856Z",
+  "project": "Digital KANOONKOSH",
+  "dataset": {
+    "file": "benchmarks/data/indian_legal_eval_50.json",
+    "totalDocuments": 50,
+    "supremeCourt": 35,
+    "highCourt": 15,
+    "licenses": [
+      "CC-BY-4.0"
+    ],
+    "sources": [
+      "Shreyasrao/Indian-law-supreme-court-judgements-2016",
+      "Immanuel30303/Indian-High-Court-Judgments-all"
+    ]
+  },
+  "baselineBeforeFix": {
+    "scJudgeMatched": 0,
+    "scJudgeTotal": 73,
+    "scJudgeRecall": 0,
+    "hcJudgeMatched": 0,
+    "hcJudgeTotal": 2,
+    "hcJudgeRecall": 0,
+    "scSectionMatched": 70,
+    "scSectionTotal": 142,
+    "scSectionRecall": 0.493,
+    "timelineDatedDocs": 48,
+    "timelineExtractedOnDatedDocs": 33
+  },
+  "measuredResults": {
+    "entityAndSummarization": {
+      "totalEvaluated": 50,
+      "structuredValidityRate": 1,
+      "scJudgeMatched": 65,
+      "scJudgeTotal": 73,
+      "scJudgeRecall": 0.8904,
+      "hcJudgeMatched": 2,
+      "hcJudgeTotal": 2,
+      "hcJudgeRecall": 1,
+      "scSectionMatched": 74,
+      "scSectionTotal": 142,
+      "scSectionRecall": 0.5211,
+      "caseNumberDetectionRate": 1,
+      "courtExplicitDetectionRate": 0.46,
+      "timelineDatedDocs": 48,
+      "timelineExtractedOnDatedDocs": 43,
+      "timelineSortedRate": 1,
+      "scSummaryRouge1RecallMean": 0.5199,
+      "scSummaryRouge1F1Mean": 0.2727
+    },
+    "retrievalAndCitations": {
+      "ingestedDocs": 12,
+      "ingestedChunks": 70,
+      "retrievalRecallAt1": 0.8333,
+      "retrievalRecallAt3": 0.8333,
+      "retrievalMRR": 0.8619,
+      "citationNormAccuracy": 1,
+      "hallucinatedDropped": 3,
+      "hallucinatedTotal": 3,
+      "hallucinationRejectionRate": 1
+    },
+    "safetyAndPii": {
+      "piiRecall": 1,
+      "piiCitationFalsePositives": 0,
+      "sensitivityLockPassed": true
+    }
+  }
+}

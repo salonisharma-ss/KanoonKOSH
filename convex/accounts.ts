@@ -9,12 +9,15 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { dispatchOtpMessage } from "./lib/otp";
+import { dispatchOtpMessage, isStrictOtpMode } from "./lib/otp";
+import { consumeRateLimitBucket } from "./rateLimits";
 import {
   audit,
+  clearAllMfaApprovalsForUser,
   createNotification,
   currentUserId,
   getUserProfile,
+  isSessionMfaSatisfied,
   requireUser,
 } from "./model/access";
 
@@ -356,9 +359,13 @@ export const verifyPortalLogin = mutation({
       );
     }
 
+    const mfaRequired = !(await isSessionMfaSatisfied(ctx, userId, profile));
+
     return {
       accountType: profile.accountType,
       redirectTo: profile.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
+      mfaRequired,
+      mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",
     };
   },
 });
@@ -400,6 +407,9 @@ export const me = query({
       legalTopic: profile.legalTopic ?? null,
       emailVerified: profile.emailVerified ?? false,
       mobileVerified: profile.mobileVerified ?? false,
+      mfaEnabled: Boolean(profile.mfaEnabled),
+      mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",
+      mfaRequiredForSession: !(await isSessionMfaSatisfied(ctx, userId, profile)),
       consentSettings: profile.consentSettings ?? {
         aiProcessing: true,
         lawyerDiscovery: true,
@@ -521,6 +531,17 @@ export const storeResetToken = internalMutation({
     expiresAt: v.number(),
   },
   handler: async (ctx, args) => {
+    const now = Date.now();
+    const recent = await ctx.db
+      .query("passwordResetTokens")
+      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .order("desc")
+      .take(10);
+    const recentCount = recent.filter((r) => now - r.createdAt < 15 * 60 * 1000).length;
+    if (recentCount >= 5) {
+      throw new Error("Too many password reset requests. Please wait 15 minutes before trying again.");
+    }
+
     return ctx.db.insert("passwordResetTokens", {
       userId: args.userId,
       email: args.email,
@@ -528,8 +549,23 @@ export const storeResetToken = internalMutation({
       otpCodeHash: args.otpCodeHash,
       channel: "token",
       expiresAt: args.expiresAt,
-      createdAt: Date.now(),
+      attempts: 0,
+      createdAt: now,
     });
+  },
+});
+
+export const consumeResetThrottleInternal = internalMutation({
+  args: { emailHash: v.string() },
+  handler: async (ctx, { emailHash }) => {
+    const res = await consumeRateLimitBucket(ctx, {
+      key: `pw_reset:req:${emailHash}`,
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!res.allowed) {
+      throw new Error("Too many password reset requests. Please wait 15 minutes before trying again.");
+    }
   },
 });
 
@@ -539,7 +575,10 @@ export const verifyAndConsumeResetToken = internalMutation({
     tokenHash: v.optional(v.string()),
     otpCodeHash: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ ok: true; userId: Id<"users"> } | { ok: false; error: string }> => {
     const now = Date.now();
     const candidates = await ctx.db
       .query("passwordResetTokens")
@@ -550,16 +589,48 @@ export const verifyAndConsumeResetToken = internalMutation({
     const match = candidates.find((row) => {
       if (row.usedAt !== undefined) return false;
       if (row.expiresAt < now) return false;
+      if ((row.attempts ?? 0) >= 5) return false;
       if (args.tokenHash && row.tokenHash === args.tokenHash) return true;
       if (args.otpCodeHash && row.otpCodeHash === args.otpCodeHash) return true;
       return false;
     });
 
     if (!match) {
-      throw new Error("Invalid or expired password reset token/code. Please request a new reset.");
+      const emailHash = await sha256Hex(args.email.toLowerCase());
+      const failBucket = await consumeRateLimitBucket(ctx, {
+        key: `pw_reset:verify_fail:${emailHash}`,
+        limit: 10,
+        windowMs: 15 * 60 * 1000,
+        blockDurationMs: 15 * 60 * 1000,
+        now,
+      });
+      if (!failBucket.allowed) {
+        return {
+          ok: false,
+          error: "Too many failed reset verification attempts. Wait 15 minutes before retrying.",
+        };
+      }
+      const latestActive = candidates.find(
+        (row) => row.usedAt === undefined && row.expiresAt >= now,
+      );
+      if (latestActive) {
+        const nextAttempts = (latestActive.attempts ?? 0) + 1;
+        await ctx.db.patch(latestActive._id, { attempts: nextAttempts });
+        if (nextAttempts >= 5) {
+          return {
+            ok: false,
+            error: "Too many failed reset attempts. Please request a fresh reset code.",
+          };
+        }
+      }
+      return {
+        ok: false,
+        error: "Invalid or expired password reset token/code. Please request a new reset.",
+      };
     }
 
     await ctx.db.patch(match._id, { usedAt: now });
+    await clearAllMfaApprovalsForUser(ctx, match.userId);
     await ctx.db.insert("loginEvents", {
       userId: match.userId,
       email: args.email,
@@ -575,7 +646,7 @@ export const verifyAndConsumeResetToken = internalMutation({
       type: "system",
     });
 
-    return { userId: match.userId };
+    return { ok: true, userId: match.userId };
   },
 });
 
@@ -597,6 +668,9 @@ export const requestPasswordReset = action({
     if (!email || !email.includes("@")) {
       throw new Error("Please enter a valid registered email address.");
     }
+
+    const emailHash = await sha256Hex(email);
+    await ctx.runMutation(internal.accounts.consumeResetThrottleInternal, { emailHash });
 
     const found = await ctx.runQuery(internal.accounts.findPasswordAccountByEmail, {
       email,
@@ -633,14 +707,13 @@ export const requestPasswordReset = action({
       purposeLabel: "Password Reset",
     });
 
-    const hideCodeFromClient =
-      process.env.OTP_PROVIDER_ENABLED === "true" || dispatched.deliveredExternal;
+    const hideCodeFromClient = isStrictOtpMode() || dispatched.deliveredExternal;
 
     return {
       ok: true,
       message: dispatched.deliveredExternal
         ? "Password reset verification code has been emailed to your registered address."
-        : process.env.OTP_PROVIDER_ENABLED === "true"
+        : isStrictOtpMode()
           ? "Password reset instructions have been sent to your registered email."
           : "Password reset token generated. Use the reset link or 6-digit code below (live email/SMS delivery activates when provider keys are configured).",
       ...(hideCodeFromClient ? {} : { resetToken: rawToken, otpCode }),
@@ -668,18 +741,24 @@ export const resetPassword = action({
     }
 
     const hash = await sha256Hex(tokenOrCode);
-    const { userId } = await ctx.runMutation(internal.accounts.verifyAndConsumeResetToken, {
-      email,
-      tokenHash: hash,
-      otpCodeHash: hash,
-    });
+    const verifiedReset = await ctx.runMutation(
+      internal.accounts.verifyAndConsumeResetToken,
+      {
+        email,
+        tokenHash: hash,
+        otpCodeHash: hash,
+      },
+    );
+    if (!verifiedReset.ok) {
+      throw new Error(verifiedReset.error);
+    }
 
     await modifyAccountCredentials(ctx, {
       provider: "password",
       account: { id: email, secret: newPassword },
     });
 
-    await invalidateSessions(ctx, { userId });
+    await invalidateSessions(ctx, { userId: verifiedReset.userId });
 
     return { ok: true };
   },

@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import zlib from "node:zlib";
+import { fetchMutation } from "convex/nextjs";
+import { api } from "@/convex/_generated/api";
 import {
   extractDocxText,
   extractPdfLegacy,
   extractRtfText,
   type InflateFn,
 } from "@/lib/docParsers";
+import {
+  checkUploadRateLimit,
+  MAX_EXTRACT_BYTES,
+  validateUploadMagicBytes,
+} from "@/lib/uploadSecurity";
 
 export const runtime = "nodejs";
 
@@ -26,47 +33,101 @@ const nodeInflate: InflateFn = async (bytes, encoding, formats = ["deflate", "de
 
 export async function POST(req: NextRequest) {
   try {
+    const forwardedFor = req.headers.get("x-forwarded-for");
+    const clientIp =
+      forwardedFor?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip")?.trim() ||
+      "local-client";
+    const userHint = req.headers.get("x-kanoonkosh-user")?.trim() || undefined;
+
+    // 1) Shared persistent Convex rate limit across serverless instances when Convex URL is available
+    let distributedChecked = false;
+    if (process.env.NEXT_PUBLIC_CONVEX_URL) {
+      try {
+        const distRate = await fetchMutation(api.rateLimits.consumeExtractUploadRateLimit, {
+          clientIp,
+          userHint,
+          sharedSecret: process.env.RATE_LIMIT_SHARED_SECRET?.trim() || undefined,
+        });
+        distributedChecked = true;
+        if (!distRate.allowed) {
+          return NextResponse.json(
+            { error: "Too many document extraction requests. Please wait a moment and try again." },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(distRate.retryAfterSeconds),
+                "X-RateLimit-Remaining": "0",
+              },
+            },
+          );
+        }
+      } catch (distErr) {
+        // Reject explicitly if shared secret failed; fall back to local sliding-window limiter if Convex network is offline.
+        if (
+          distErr instanceof Error &&
+          /Unauthorized rate-limit verification/i.test(distErr.message)
+        ) {
+          return NextResponse.json({ error: "Service authorization error." }, { status: 500 });
+        }
+      }
+    }
+
+    // 2) Always keep fast per-instance sliding window defense (and primary guard when offline)
+    if (!distributedChecked) {
+      const rateKey = userHint ? `ip:${clientIp}|user:${userHint}` : `ip:${clientIp}`;
+      const rate = checkUploadRateLimit(rateKey);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { error: "Too many document extraction requests. Please wait a moment and try again." },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(rate.retryAfterSeconds),
+              "X-RateLimit-Remaining": "0",
+            },
+          },
+        );
+      }
+    }
+
     const form = await req.formData();
     const entry = form.get("file");
     if (!(entry instanceof File)) {
       return NextResponse.json({ error: "No file provided." }, { status: 400 });
     }
-    if (entry.size > 12 * 1024 * 1024) {
+    if (entry.size > MAX_EXTRACT_BYTES) {
       return NextResponse.json(
         { error: "File exceeds 12 MB limit for extraction." },
         { status: 413 },
       );
     }
 
-    const lower = entry.name.toLowerCase();
     const rawBytes = new Uint8Array(await entry.arrayBuffer());
+    const validation = validateUploadMagicBytes(rawBytes, entry.name, entry.type);
+    if (!validation.ok) {
+      return NextResponse.json(
+        { error: validation.error || "Unsupported or invalid file." },
+        { status: validation.status || 415 },
+      );
+    }
 
-    if (
-      lower.endsWith(".txt") ||
-      lower.endsWith(".md") ||
-      lower.endsWith(".csv") ||
-      lower.endsWith(".json") ||
-      lower.endsWith(".log") ||
-      entry.type.startsWith("text/")
-    ) {
+    if (validation.kind === "text") {
       const text = new TextDecoder("utf-8").decode(rawBytes).trim();
       return NextResponse.json({ text });
     }
 
-    if (lower.endsWith(".rtf") || entry.type === "application/rtf") {
+    if (validation.kind === "rtf") {
       const text = extractRtfText(new TextDecoder("latin1").decode(rawBytes));
       return NextResponse.json({ text });
     }
 
-    if (
-      lower.endsWith(".docx") ||
-      entry.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ) {
+    if (validation.kind === "docx") {
       const text = await extractDocxText(rawBytes, nodeInflate);
       return NextResponse.json({ text });
     }
 
-    if (lower.endsWith(".pdf") || entry.type === "application/pdf") {
+    if (validation.kind === "pdf") {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         const loadingTask = pdfjs.getDocument({

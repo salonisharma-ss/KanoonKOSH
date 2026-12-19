@@ -105,7 +105,7 @@ function ProfileContent() {
   const upsertLawyer = useMutation(api.marketplace.upsertLawyerProfile);
   const security = useQuery(api.security.getMySecurityOverview);
   const requestOtp = useAction(api.security.requestVerificationOtp);
-  const verifyOtp = useMutation(api.security.verifyOtpChallenge);
+  const verifyOtp = useAction(api.security.verifyOtpChallenge);
   const toggleMfa = useMutation(api.security.toggleMfa);
   const revokeAll = useAction(api.security.revokeAllSessions);
   const acceptFirmInvite = useMutation(api.firmAdmin.acceptFirmInvitation);

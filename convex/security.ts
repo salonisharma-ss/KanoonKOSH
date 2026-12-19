@@ -2,8 +2,17 @@ import { getAuthUserId, invalidateSessions } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { dispatchOtpMessage, generateSixDigitCode, sha256Hex } from "./lib/otp";
-import { audit, createNotification, currentUserId, getUserProfile, requireUser } from "./model/access";
+import { dispatchOtpMessage, generateSixDigitCode, normalizeAndValidatePhone, sha256Hex } from "./lib/otp";
+import { consumeRateLimitBucket } from "./rateLimits";
+import {
+  audit,
+  clearAllMfaApprovalsForUser,
+  createNotification,
+  currentUserId,
+  getUserProfile,
+  isSessionMfaSatisfied,
+  markSessionMfaVerified,
+} from "./model/access";
 
 const PURPOSE_LABELS: Record<string, string> = {
   email_verify: "Email Verification",
@@ -42,6 +51,54 @@ export const storeOtpChallenge = internalMutation({
     expiresAt: v.number(),
   },
   handler: async (ctx, args) => {
+    const now = Date.now();
+    const recent = await ctx.db
+      .query("otpVerifications")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .order("desc")
+      .take(15);
+    const recentCount = recent.filter(
+      (r) => r.purpose === args.purpose && now - r.createdAt < 15 * 60 * 1000,
+    ).length;
+    if (recentCount >= 5) {
+      throw new Error(
+        "Too many OTP requests in the last 15 minutes. Please wait before requesting another verification code.",
+      );
+    }
+
+    // Persistent distributed rate limit across all purposes + per-destination churn protection
+    const userBucket = await consumeRateLimitBucket(ctx, {
+      key: `otp_send:user:${args.userId}`,
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+      now,
+    });
+    if (!userBucket.allowed) {
+      throw new Error(
+        `Too many OTP requests across your account. Please retry in ${userBucket.retryAfterSeconds}s.`,
+      );
+    }
+
+    const targetHash = await sha256Hex(`${args.channel}:${args.target.toLowerCase()}`);
+    const targetBucket = await consumeRateLimitBucket(ctx, {
+      key: `otp_send:target:${targetHash}`,
+      limit: 8,
+      windowMs: 15 * 60 * 1000,
+      now,
+    });
+    if (!targetBucket.allowed) {
+      throw new Error(
+        "Too many verification requests sent to this email/mobile number. Please try again later.",
+      );
+    }
+
+    // Expire any earlier unverified OTP challenges for this user & purpose so superseded or locked-out codes stay inert.
+    for (const old of recent) {
+      if (old.purpose === args.purpose && old.verifiedAt === undefined && old.expiresAt >= now) {
+        await ctx.db.patch(old._id, { expiresAt: now - 1 });
+      }
+    }
+
     return ctx.db.insert("otpVerifications", {
       userId: args.userId,
       target: args.target,
@@ -50,8 +107,15 @@ export const storeOtpChallenge = internalMutation({
       codeHash: args.codeHash,
       expiresAt: args.expiresAt,
       attempts: 0,
-      createdAt: Date.now(),
+      createdAt: now,
     });
+  },
+});
+
+export const expireOtpChallengeInternal = internalMutation({
+  args: { challengeId: v.id("otpVerifications") },
+  handler: async (ctx, { challengeId }) => {
+    await ctx.db.patch(challengeId, { expiresAt: Date.now() - 1 });
   },
 });
 
@@ -93,30 +157,39 @@ export const requestVerificationOtp = action({
       );
     }
 
+    const validatedTarget =
+      args.channel === "sms" ? normalizeAndValidatePhone(rawTarget) : rawTarget.toLowerCase();
+
     const code = generateSixDigitCode();
     const codeHash = await sha256Hex(code);
     const expiresAt = Date.now() + 10 * 60 * 1000;
 
-    await ctx.runMutation(internal.security.storeOtpChallenge, {
+    const challengeId = await ctx.runMutation(internal.security.storeOtpChallenge, {
       userId,
-      target: rawTarget.toLowerCase(),
+      target: validatedTarget.toLowerCase(),
       purpose: args.purpose,
       channel: args.channel,
       codeHash,
       expiresAt,
     });
 
-    const dispatched = await dispatchOtpMessage({
-      channel: args.channel,
-      target: rawTarget,
-      code,
-      purposeLabel: PURPOSE_LABELS[args.purpose] || "Account Verification",
-    });
+    let dispatched;
+    try {
+      dispatched = await dispatchOtpMessage({
+        channel: args.channel,
+        target: validatedTarget,
+        code,
+        purposeLabel: PURPOSE_LABELS[args.purpose] || "Account Verification",
+      });
+    } catch (err) {
+      await ctx.runMutation(internal.security.expireOtpChallengeInternal, { challengeId });
+      throw err;
+    }
 
     const maskedTarget =
       args.channel === "email"
-        ? rawTarget.replace(/(^.).*(@.*$)/, "$1***$2")
-        : rawTarget.replace(/.(?=.{4})/g, "*");
+        ? validatedTarget.replace(/(^.).*(@.*$)/, "$1***$2")
+        : validatedTarget.replace(/.(?=.{4})/g, "*");
 
     return {
       ok: true,
@@ -129,29 +202,29 @@ export const requestVerificationOtp = action({
   },
 });
 
-export const verifyOtpChallenge = mutation({
+export const attemptVerifyOtpChallenge = internalMutation({
   args: {
+    userId: v.id("users"),
     purpose: v.union(
       v.literal("email_verify"),
       v.literal("phone_verify"),
       v.literal("mfa_challenge"),
       v.literal("admin_mfa"),
     ),
-    code: v.string(),
+    codeHash: v.string(),
     phoneToSave: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-    const cleanCode = args.code.trim();
-    if (!/^\d{6}$/.test(cleanCode)) {
-      throw new Error("Please enter the valid 6-digit verification code.");
-    }
-
+  handler: async (
+    ctx,
+    args,
+  ): Promise<
+    | { ok: true; purpose: "email_verify" | "phone_verify" | "mfa_challenge" | "admin_mfa" }
+    | { ok: false; error: string }
+  > => {
     const now = Date.now();
     const candidates = await ctx.db
       .query("otpVerifications")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .order("desc")
       .take(10);
 
@@ -159,28 +232,58 @@ export const verifyOtpChallenge = mutation({
       (c) => c.purpose === args.purpose && c.verifiedAt === undefined && c.expiresAt >= now,
     );
     if (!latest) {
-      throw new Error("Verification code expired or not requested. Please request a new code.");
+      return {
+        ok: false,
+        error: "Verification code expired or not requested. Please request a new code.",
+      };
     }
     if (latest.attempts >= 5) {
-      throw new Error("Too many invalid OTP attempts. Please request a fresh code.");
+      return {
+        ok: false,
+        error: "Too many invalid OTP attempts. Please request a fresh code.",
+      };
     }
 
-    const expectedHash = await sha256Hex(cleanCode);
-    if (latest.codeHash !== expectedHash) {
-      await ctx.db.patch(latest._id, { attempts: latest.attempts + 1 });
+    if (latest.codeHash !== args.codeHash) {
+      const nextAttempts = latest.attempts + 1;
+      await ctx.db.patch(latest._id, { attempts: nextAttempts });
+      const failBucket = await consumeRateLimitBucket(ctx, {
+        key: `otp_verify_fail:user:${args.userId}`,
+        limit: 12,
+        windowMs: 15 * 60 * 1000,
+        blockDurationMs: 15 * 60 * 1000,
+        now,
+      });
       await ctx.db.insert("loginEvents", {
-        userId,
+        userId: args.userId,
         email: latest.channel === "email" ? latest.target : undefined,
-        eventType: args.purpose === "mfa_challenge" ? "mfa_verified" : args.purpose === "email_verify" ? "email_verified" : "phone_verified",
+        eventType:
+          args.purpose === "mfa_challenge" || args.purpose === "admin_mfa"
+            ? "mfa_verified"
+            : args.purpose === "email_verify"
+              ? "email_verified"
+              : "phone_verified",
         status: "failed",
-        detail: `Invalid 6-digit OTP attempt (${args.purpose})`,
+        detail: `Invalid 6-digit OTP attempt (${args.purpose}, attempt ${nextAttempts}/5)`,
         createdAt: now,
       });
-      throw new Error("Incorrect 6-digit code. Please double-check and try again.");
+      return {
+        ok: false,
+        error:
+          !failBucket.allowed
+            ? `Too many invalid OTP verification attempts across sessions. Wait ${failBucket.retryAfterSeconds}s before trying again.`
+            : nextAttempts >= 5
+              ? "Too many invalid OTP attempts. Please request a fresh code."
+              : "Incorrect 6-digit code. Please double-check and try again.",
+      };
     }
 
     await ctx.db.patch(latest._id, { verifiedAt: now });
-    const profile = await getUserProfile(ctx, userId);
+    const profile = await getUserProfile(ctx, args.userId);
+
+    if (args.purpose === "mfa_challenge" || args.purpose === "admin_mfa") {
+      await markSessionMfaVerified(ctx, args.userId);
+    }
 
     if (profile) {
       if (args.purpose === "email_verify") {
@@ -192,7 +295,7 @@ export const verifyOtpChallenge = mutation({
           ...(args.phoneToSave?.trim() ? { phone: args.phoneToSave.trim() } : {}),
         });
         if (args.phoneToSave?.trim()) {
-          await ctx.db.patch(userId, { phone: args.phoneToSave.trim() });
+          await ctx.db.patch(args.userId, { phone: args.phoneToSave.trim() });
         }
       }
     }
@@ -205,7 +308,7 @@ export const verifyOtpChallenge = mutation({
           : "mfa_verified";
 
     await ctx.db.insert("loginEvents", {
-      userId,
+      userId: args.userId,
       email: profile?.email,
       eventType,
       status: "success",
@@ -214,13 +317,49 @@ export const verifyOtpChallenge = mutation({
     });
 
     await createNotification(ctx, {
-      userId,
+      userId: args.userId,
       title: `${PURPOSE_LABELS[args.purpose] || "Verification"} Completed`,
       message: `Your ${latest.channel.toUpperCase()} OTP verification was confirmed on ${new Date(now).toLocaleString("en-IN")}.`,
       type: "system",
     });
 
     return { ok: true, purpose: args.purpose };
+  },
+});
+
+export const verifyOtpChallenge = action({
+  args: {
+    purpose: v.union(
+      v.literal("email_verify"),
+      v.literal("phone_verify"),
+      v.literal("mfa_challenge"),
+      v.literal("admin_mfa"),
+    ),
+    code: v.string(),
+    phoneToSave: v.optional(v.string()),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ ok: true; purpose: "email_verify" | "phone_verify" | "mfa_challenge" | "admin_mfa" }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+    const cleanCode = args.code.trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      throw new Error("Please enter the valid 6-digit verification code.");
+    }
+
+    const codeHash = await sha256Hex(cleanCode);
+    const result = await ctx.runMutation(internal.security.attemptVerifyOtpChallenge, {
+      userId,
+      purpose: args.purpose,
+      codeHash,
+      phoneToSave: args.phoneToSave,
+    });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+    return { ok: true, purpose: result.purpose };
   },
 });
 
@@ -249,6 +388,11 @@ export const toggleMfa = mutation({
       mfaEnabled: args.enabled,
       mfaChannel: args.channel,
     });
+    if (args.enabled) {
+      await markSessionMfaVerified(ctx, userId);
+    } else {
+      await clearAllMfaApprovalsForUser(ctx, userId);
+    }
 
     await ctx.db.insert("loginEvents", {
       userId,
@@ -290,6 +434,7 @@ export const recordSignInActivity = mutation({
 export const logSignOutAllEvent = internalMutation({
   args: { userId: v.id("users") },
   handler: async (ctx, { userId }) => {
+    await clearAllMfaApprovalsForUser(ctx, userId);
     const profile = await getUserProfile(ctx, userId);
     await ctx.db.insert("loginEvents", {
       userId,
@@ -364,6 +509,7 @@ export const getMySecurityOverview = query({
       mobileVerifiedAt: profile?.mobileVerifiedAt,
       mfaEnabled: Boolean(profile?.mfaEnabled),
       mfaChannel: profile?.mfaChannel ?? "email",
+      mfaSatisfiedForSession: await isSessionMfaSatisfied(ctx, userId, profile),
       lastLoginAt: profile?.lastLoginAt,
       events,
       pendingFirmInvites: activeInvites,
