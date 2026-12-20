@@ -31,6 +31,7 @@ import type * as ingestBulk from "../ingestBulk.js";
 import type * as intake from "../intake.js";
 import type * as lawyerAssistant from "../lawyerAssistant.js";
 import type * as legalIntel from "../legalIntel.js";
+import type * as lib_authPolicy from "../lib/authPolicy.js";
 import type * as lib_barCheck from "../lib/barCheck.js";
 import type * as lib_chunk from "../lib/chunk.js";
 import type * as lib_citation from "../lib/citation.js";
@@ -94,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   intake: typeof intake;
   lawyerAssistant: typeof lawyerAssistant;
   legalIntel: typeof legalIntel;
+  "lib/authPolicy": typeof lib_authPolicy;
   "lib/barCheck": typeof lib_barCheck;
   "lib/chunk": typeof lib_chunk;
   "lib/citation": typeof lib_citation;

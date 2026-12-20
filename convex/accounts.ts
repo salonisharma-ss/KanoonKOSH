@@ -207,7 +207,8 @@ export const completeRegistration = mutation({
         state: cleanState,
         preferredLanguage: args.preferredLanguage?.trim() || "English",
         legalTopic: args.legalTopic?.trim() || undefined,
-        emailVerified: false,
+        emailVerified: Boolean(user?.emailVerificationTime),
+        ...(user?.emailVerificationTime ? { emailVerifiedAt: user.emailVerificationTime } : {}),
         mobileVerified: false,
         notificationPrefs: {
           emailAlerts: true,
@@ -335,22 +336,41 @@ export const completeRegistration = mutation({
   },
 });
 
-/** Verify after password sign-in that the user's accountType matches the portal they signed in from. */
+export const getAuthCapabilities = query({
+  args: {},
+  handler: async () => {
+    return {
+      passwordEnabled: true,
+      googleOAuthEnabled: Boolean(
+        process.env.AUTH_GOOGLE_ID?.trim() && process.env.AUTH_GOOGLE_SECRET?.trim(),
+      ),
+    };
+  },
+});
+
+/** Verify after sign-in that the user's accountType matches the portal, or indicate onboarding needed. */
 export const verifyPortalLogin = mutation({
   args: {
-    expectedRole: v.union(v.literal("citizen"), v.literal("advocate")),
+    expectedRole: v.optional(v.union(v.literal("citizen"), v.literal("advocate"))),
   },
   handler: async (ctx, { expectedRole }) => {
     const userId = await requireUser(ctx);
+    const user = await ctx.db.get(userId);
     const profile = await getUserProfile(ctx, userId);
 
     if (!profile) {
-      throw new Error(
-        "No user profile found for this account. Please sign up first to choose your role.",
-      );
+      return {
+        needsOnboarding: true as const,
+        accountType: null,
+        redirectTo: expectedRole ? `/signup?role=${expectedRole}` : "/signup",
+        mfaRequired: false,
+        mfaChannel: "email" as const,
+        suggestedName: user?.name ?? "",
+        suggestedEmail: user?.email ?? "",
+      };
     }
 
-    if (profile.accountType !== expectedRole) {
+    if (expectedRole && profile.accountType !== expectedRole) {
       const registeredLabel =
         profile.accountType === "advocate" ? "Lawyer / Advocate" : "Client / Citizen";
       const targetLabel = expectedRole === "advocate" ? "Lawyer" : "Client";
@@ -362,10 +382,40 @@ export const verifyPortalLogin = mutation({
     const mfaRequired = !(await isSessionMfaSatisfied(ctx, userId, profile));
 
     return {
+      needsOnboarding: false as const,
       accountType: profile.accountType,
       redirectTo: profile.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
       mfaRequired,
       mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",
+      suggestedName: profile.displayName ?? user?.name ?? "",
+      suggestedEmail: profile.email ?? user?.email ?? "",
+    };
+  },
+});
+
+export const getPendingOnboardingContext = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await currentUserId(ctx);
+    if (!userId) return null;
+    const [user, profile, authAccounts] = await Promise.all([
+      ctx.db.get(userId),
+      getUserProfile(ctx, userId),
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
+        .collect(),
+    ]);
+    return {
+      userId,
+      hasProfile: Boolean(profile),
+      accountType: profile?.accountType ?? null,
+      onboardingComplete: Boolean(profile?.onboardingComplete),
+      name: profile?.displayName ?? user?.name ?? "",
+      email: profile?.email ?? user?.email ?? "",
+      image: user?.image ?? undefined,
+      emailVerified: Boolean(profile?.emailVerified || user?.emailVerificationTime),
+      providers: authAccounts.map((a) => a.provider),
     };
   },
 });
@@ -392,7 +442,7 @@ export const me = query({
     const avatarStorageId = profile.photoStorageId ?? lawyerProfile?.photoStorageId;
     const photoUrl = avatarStorageId
       ? await ctx.storage.getUrl(avatarStorageId)
-      : lawyerProfile?.photoUrl ?? null;
+      : lawyerProfile?.photoUrl ?? user?.image ?? null;
 
     return {
       userId,
@@ -405,7 +455,7 @@ export const me = query({
       photoUrl: photoUrl ?? undefined,
       preferredLanguage: profile.preferredLanguage ?? "English",
       legalTopic: profile.legalTopic ?? null,
-      emailVerified: profile.emailVerified ?? false,
+      emailVerified: Boolean(profile.emailVerified || user?.emailVerificationTime),
       mobileVerified: profile.mobileVerified ?? false,
       mfaEnabled: Boolean(profile.mfaEnabled),
       mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",

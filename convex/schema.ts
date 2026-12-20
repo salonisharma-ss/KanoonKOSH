@@ -1090,13 +1090,19 @@ export default defineSchema({
     email: v.optional(v.string()),
     eventType: v.union(
       v.literal("sign_in"),
+      v.literal("sign_in_failed"),
       v.literal("sign_out_all"),
+      v.literal("sign_out_others"),
       v.literal("email_verified"),
       v.literal("phone_verified"),
       v.literal("mfa_enabled"),
       v.literal("mfa_disabled"),
       v.literal("mfa_verified"),
       v.literal("password_reset"),
+      v.literal("password_changed"),
+      v.literal("oauth_signup"),
+      v.literal("oauth_linked"),
+      v.literal("oauth_unlinked"),
       v.literal("admin_unlock"),
       v.literal("admin_access_denied"),
     ),
@@ -1434,6 +1440,25 @@ export default defineSchema({
     encrypted: v.boolean(),
     triggeredBy: v.string(),
     notes: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_created", ["createdAt"]),
+
+  // Phase 7: Verified Provider Linking & OAuth Security Events
+  pendingProviderLinks: defineTable({
+    userId: v.id("users"),
+    provider: v.union(v.literal("google")),
+    targetEmail: v.string(),
+    expiresAt: v.number(),
+    consumedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_provider_email", ["provider", "targetEmail"]),
+
+  oauthSecurityEvents: defineTable({
+    provider: v.string(),
+    eventType: v.string(),
+    reason: v.string(),
     createdAt: v.number(),
   }).index("by_created", ["createdAt"]),
 });

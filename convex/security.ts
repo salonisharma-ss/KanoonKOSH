@@ -1,7 +1,15 @@
-import { getAuthUserId, invalidateSessions } from "@convex-dev/auth/server";
+import {
+  getAuthSessionId,
+  getAuthUserId,
+  invalidateSessions,
+  modifyAccountCredentials,
+  retrieveAccount,
+} from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { normalizeEmailAddress, validatePasswordStrength } from "./lib/authPolicy";
 import { dispatchOtpMessage, generateSixDigitCode, normalizeAndValidatePhone, sha256Hex } from "./lib/otp";
 import { consumeRateLimitBucket } from "./rateLimits";
 import {
@@ -458,12 +466,427 @@ export const revokeAllSessions = action({
   },
 });
 
+export const revokeOtherSessions = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+    const currentSessionId = await getAuthSessionId(ctx);
+    const sessions = await ctx.db
+      .query("authSessions")
+      .withIndex("userId", (q) => q.eq("userId", userId))
+      .collect();
+
+    const now = Date.now();
+    let revokedCount = 0;
+    for (const sess of sessions) {
+      if (currentSessionId && sess._id === currentSessionId) continue;
+      const tokens = await ctx.db
+        .query("authRefreshTokens")
+        .withIndex("sessionId", (q) => q.eq("sessionId", sess._id))
+        .collect();
+      for (const tok of tokens) {
+        await ctx.db.delete(tok._id);
+      }
+      await ctx.db.delete(sess._id);
+      if (sess.expirationTime > now) {
+        revokedCount++;
+      }
+    }
+
+    const mfaRows = await ctx.db
+      .query("mfaSessionApprovals")
+      .withIndex("by_user_session", (q) => q.eq("userId", userId))
+      .collect();
+    for (const m of mfaRows) {
+      if (currentSessionId && m.sessionKey === String(currentSessionId)) continue;
+      await ctx.db.delete(m._id);
+    }
+
+    const profile = await getUserProfile(ctx, userId);
+    await ctx.db.insert("loginEvents", {
+      userId,
+      email: profile?.email,
+      eventType: "sign_out_others",
+      status: "success",
+      detail: `Signed out of ${revokedCount} other browser/device session(s)`,
+      createdAt: Date.now(),
+    });
+    await audit(ctx, "security.revoke_other_sessions", `users/${userId}`, undefined, {
+      revokedCount,
+    });
+    return { ok: true, revokedCount };
+  },
+});
+
+export const revokeSessionById = mutation({
+  args: { sessionId: v.id("authSessions") },
+  handler: async (ctx, { sessionId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+    const currentSessionId = await getAuthSessionId(ctx);
+    const sess = await ctx.db.get(sessionId);
+    if (!sess || sess.userId !== userId) {
+      throw new Error("Session not found.");
+    }
+    const tokens = await ctx.db
+      .query("authRefreshTokens")
+      .withIndex("sessionId", (q) => q.eq("sessionId", sess._id))
+      .collect();
+    for (const tok of tokens) {
+      await ctx.db.delete(tok._id);
+    }
+    await ctx.db.delete(sess._id);
+
+    const mfaRows = await ctx.db
+      .query("mfaSessionApprovals")
+      .withIndex("by_user_session", (q) =>
+        q.eq("userId", userId).eq("sessionKey", String(sessionId)),
+      )
+      .collect();
+    for (const m of mfaRows) {
+      await ctx.db.delete(m._id);
+    }
+
+    await audit(ctx, "security.revoke_session", `authSessions/${sessionId}`);
+    return { ok: true, wasCurrentSession: currentSessionId === sessionId };
+  },
+});
+
+export const recordOAuthSecurityEventInternal = internalMutation({
+  args: {
+    provider: v.string(),
+    eventType: v.string(),
+    reason: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.insert("oauthSecurityEvents", {
+      provider: args.provider,
+      eventType: args.eventType,
+      reason: args.reason,
+      createdAt: Date.now(),
+    });
+  },
+});
+
+export const getRecentOAuthFailureReasonInternal = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const recent = await ctx.db
+      .query("oauthSecurityEvents")
+      .withIndex("by_created")
+      .order("desc")
+      .first();
+    if (!recent || Date.now() - recent.createdAt > 15_000) return null;
+    return recent.reason;
+  },
+});
+
+export const checkLoginThrottleAndRecordFailure = mutation({
+  args: {
+    email: v.string(),
+    outcome: v.union(v.literal("precheck"), v.literal("failed_attempt"), v.literal("succeeded")),
+  },
+  handler: async (ctx, args) => {
+    const email = normalizeEmailAddress(args.email);
+    if (!email) return { allowed: true };
+    const now = Date.now();
+    const emailHash = await sha256Hex(email);
+    const key = `login_attempt:${emailHash}`;
+
+    if (args.outcome === "precheck") {
+      const bucket = await ctx.db
+        .query("rateLimits")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .unique();
+      if (
+        (bucket?.blockedUntil && bucket.blockedUntil > now) ||
+        (bucket && now - bucket.windowStart < 15 * 60 * 1000 && bucket.count >= 8)
+      ) {
+        const waitSec = bucket.blockedUntil
+          ? Math.max(1, Math.ceil((bucket.blockedUntil - now) / 1000))
+          : 900;
+        throw new Error(
+          `Too many unsuccessful sign-in attempts. Please wait ${waitSec}s or reset your password.`,
+        );
+      }
+      return { allowed: true };
+    }
+
+    if (args.outcome === "failed_attempt") {
+      const res = await consumeRateLimitBucket(ctx, {
+        key,
+        limit: 8,
+        windowMs: 15 * 60 * 1000,
+        blockDurationMs: 15 * 60 * 1000,
+        now,
+      });
+      if (!res.allowed) {
+        throw new Error(
+          `Too many unsuccessful sign-in attempts. Please wait ${res.retryAfterSeconds}s before trying again.`,
+        );
+      }
+      return { allowed: true, remaining: res.remaining };
+    }
+
+    // Clear throttle bucket on valid sign-in
+    const existing = await ctx.db
+      .query("rateLimits")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, { count: 0, blockedUntil: undefined, updatedAt: now });
+    }
+    return { allowed: true };
+  },
+});
+
+export const createPendingGoogleLinkInternal = internalMutation({
+  args: { userId: v.id("users"), email: v.string() },
+  handler: async (ctx, { userId, email }) => {
+    const now = Date.now();
+    const cleanEmail = normalizeEmailAddress(email);
+    const existing = await ctx.db
+      .query("pendingProviderLinks")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of existing) {
+      if (row.consumedAt === undefined && row.expiresAt > now) {
+        await ctx.db.patch(row._id, { expiresAt: now - 1 });
+      }
+    }
+    const expiresAt = now + 10 * 60 * 1000;
+    const id = await ctx.db.insert("pendingProviderLinks", {
+      userId,
+      provider: "google",
+      targetEmail: cleanEmail,
+      expiresAt,
+      createdAt: now,
+    });
+    return { linkId: id, expiresAt };
+  },
+});
+
+export const getUserPasswordLinkContextInternal = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const [user, profile, passwordAcc, googleAcc] = await Promise.all([
+      ctx.db.get(userId),
+      getUserProfile(ctx, userId),
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId).eq("provider", "password"))
+        .first(),
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId).eq("provider", "google"))
+        .first(),
+    ]);
+    const email = normalizeEmailAddress(profile?.email || user?.email || passwordAcc?.providerAccountId);
+    return {
+      email,
+      hasPassword: Boolean(passwordAcc),
+      googleConnected: Boolean(googleAcc),
+      emailVerified: Boolean(profile?.emailVerified || user?.emailVerificationTime),
+      mfaEnabled: Boolean(profile?.mfaEnabled),
+      mfaSatisfied: await isSessionMfaSatisfied(ctx, userId, profile),
+    };
+  },
+});
+
+export const prepareGoogleAccountLink = action({
+  args: {
+    currentPassword: v.optional(v.string()),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ ok: boolean; expiresAt: number; targetEmail: string }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+
+    const info = await ctx.runQuery(internal.security.getUserPasswordLinkContextInternal, {
+      userId,
+    });
+    if (!info.email) {
+      throw new Error("A registered email address is required before linking Google sign-in.");
+    }
+    if (info.googleConnected) {
+      throw new Error("A Google account is already linked to your KanoonKOSH account.");
+    }
+    if (info.mfaEnabled && !info.mfaSatisfied) {
+      throw new Error("Complete Two-Factor Authentication before linking an external login provider.");
+    }
+
+    // Verify account ownership before allowing Google provider linking!
+    if (info.hasPassword) {
+      if (!args.currentPassword) {
+        throw new Error("Enter your current password to authorize linking Google Sign-In.");
+      }
+      try {
+        const retrieved = await retrieveAccount(ctx, {
+          provider: "password",
+          account: { id: info.email, secret: args.currentPassword },
+        });
+        if (!retrieved || retrieved.user._id !== userId) {
+          throw new Error("Incorrect password.");
+        }
+      } catch {
+        throw new Error("Incorrect current password. Google account linking was not authorized.");
+      }
+    } else if (!info.emailVerified) {
+      throw new Error("Verify your email address via OTP before linking Google Sign-In.");
+    }
+
+    const res = await ctx.runMutation(internal.security.createPendingGoogleLinkInternal, {
+      userId,
+      email: info.email,
+    });
+    return { ok: true, expiresAt: res.expiresAt, targetEmail: info.email };
+  },
+});
+
+export const unlinkGoogleProvider = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+
+    const [passwordAcc, googleAccs, profile] = await Promise.all([
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId).eq("provider", "password"))
+        .first(),
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId).eq("provider", "google"))
+        .collect(),
+      getUserProfile(ctx, userId),
+    ]);
+
+    if (googleAccs.length === 0) {
+      throw new Error("Google sign-in is not currently linked to this account.");
+    }
+    if (!passwordAcc) {
+      throw new Error(
+        "Cannot unlink Google because you do not have a password configured. Use Forgot Password or contact support to add a password first.",
+      );
+    }
+
+    for (const acc of googleAccs) {
+      await ctx.db.delete(acc._id);
+    }
+
+    const now = Date.now();
+    await ctx.db.insert("loginEvents", {
+      userId,
+      email: profile?.email,
+      eventType: "oauth_unlinked",
+      status: "success",
+      detail: "Google sign-in provider unlinked; password authentication remains active",
+      createdAt: now,
+    });
+    await createNotification(ctx, {
+      userId,
+      title: "Google Sign-In Unlinked",
+      message: "Google sign-in was removed from your KanoonKOSH account.",
+      type: "system",
+    });
+    await audit(ctx, "auth.provider_unlinked", `users/${userId}`, undefined, { provider: "google" });
+    return { ok: true };
+  },
+});
+
+export const logPasswordChangedInternal = internalMutation({
+  args: { userId: v.id("users"), email: v.string() },
+  handler: async (ctx, { userId, email }) => {
+    await clearAllMfaApprovalsForUser(ctx, userId);
+    const now = Date.now();
+    await ctx.db.insert("loginEvents", {
+      userId,
+      email,
+      eventType: "password_changed",
+      status: "success",
+      detail: "Password updated cleanly from Security settings and prior sessions invalidated",
+      createdAt: now,
+    });
+    await createNotification(ctx, {
+      userId,
+      title: "Account Password Changed",
+      message: "Your KanoonKOSH account password was updated and all prior sessions were signed out.",
+      type: "system",
+    });
+    await audit(ctx, "security.password_changed", `users/${userId}`);
+  },
+});
+
+export const changeMyPassword = action({
+  args: {
+    currentPassword: v.string(),
+    newPassword: v.string(),
+  },
+  handler: async (ctx, args): Promise<{ ok: boolean }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+
+    const info = await ctx.runQuery(internal.security.getUserPasswordLinkContextInternal, {
+      userId,
+    });
+    if (!info.hasPassword || !info.email) {
+      throw new Error(
+        "Your account signs in with Google and does not have a local password yet. Use Forgot Password from the login screen to set an initial password.",
+      );
+    }
+
+    const strength = validatePasswordStrength(args.newPassword);
+    if (!strength.valid) {
+      throw new Error(strength.message || "Please choose a stronger password.");
+    }
+    if (args.currentPassword === args.newPassword) {
+      throw new Error("New password must be different from your current password.");
+    }
+
+    try {
+      const verified = await retrieveAccount(ctx, {
+        provider: "password",
+        account: { id: info.email, secret: args.currentPassword },
+      });
+      if (!verified || verified.user._id !== userId) {
+        throw new Error("Current password is incorrect.");
+      }
+    } catch {
+      throw new Error("Current password is incorrect.");
+    }
+
+    await modifyAccountCredentials(ctx, {
+      provider: "password",
+      account: { id: info.email, secret: args.newPassword },
+    });
+    await invalidateSessions(ctx, { userId });
+    await ctx.runMutation(internal.security.logPasswordChangedInternal, {
+      userId,
+      email: info.email,
+    });
+    return { ok: true };
+  },
+});
+
 export const getMySecurityOverview = query({
   args: {},
   handler: async (ctx) => {
     const userId = await currentUserId(ctx);
     if (!userId) return null;
-    const [user, profile, events] = await Promise.all([
+    const now = Date.now();
+    const [
+      user,
+      profile,
+      events,
+      sessions,
+      passwordAcc,
+      googleAcc,
+      pendingLinks,
+      currentSessionId,
+    ] = await Promise.all([
       ctx.db.get(userId),
       getUserProfile(ctx, userId),
       ctx.db
@@ -471,6 +894,23 @@ export const getMySecurityOverview = query({
         .withIndex("by_user", (q) => q.eq("userId", userId))
         .order("desc")
         .take(15),
+      ctx.db
+        .query("authSessions")
+        .withIndex("userId", (q) => q.eq("userId", userId))
+        .collect(),
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId).eq("provider", "password"))
+        .first(),
+      ctx.db
+        .query("authAccounts")
+        .withIndex("userIdAndProvider", (q) => q.eq("userId", userId).eq("provider", "google"))
+        .first(),
+      ctx.db
+        .query("pendingProviderLinks")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect(),
+      getAuthSessionId(ctx),
     ]);
 
     const cleanEmail = (profile?.email || user?.email || "").trim().toLowerCase();
@@ -484,7 +924,7 @@ export const getMySecurityOverview = query({
 
     const activeInvites = await Promise.all(
       pendingInvites
-        .filter((inv) => inv.status === "pending" && inv.expiresAt > Date.now())
+        .filter((inv) => inv.status === "pending" && inv.expiresAt > now)
         .map(async (inv) => {
           const firm = await ctx.db.get(inv.firmId);
           return {
@@ -500,11 +940,23 @@ export const getMySecurityOverview = query({
         }),
     );
 
+    const activeSessions = sessions
+      .filter((s) => s.expirationTime > now)
+      .sort((a, b) => b._creationTime - a._creationTime)
+      .map((s) => ({
+        _id: s._id,
+        createdAt: s._creationTime,
+        expiresAt: s.expirationTime,
+        isCurrent: Boolean(currentSessionId && s._id === currentSessionId),
+      }));
+
+    const activeLink = pendingLinks.find((l) => l.consumedAt === undefined && l.expiresAt > now);
+
     return {
       email: cleanEmail,
       phone: profile?.phone || user?.phone || "",
-      emailVerified: Boolean(profile?.emailVerified),
-      emailVerifiedAt: profile?.emailVerifiedAt,
+      emailVerified: Boolean(profile?.emailVerified || user?.emailVerificationTime),
+      emailVerifiedAt: profile?.emailVerifiedAt ?? user?.emailVerificationTime,
       mobileVerified: Boolean(profile?.mobileVerified),
       mobileVerifiedAt: profile?.mobileVerifiedAt,
       mfaEnabled: Boolean(profile?.mfaEnabled),
@@ -513,6 +965,13 @@ export const getMySecurityOverview = query({
       lastLoginAt: profile?.lastLoginAt,
       events,
       pendingFirmInvites: activeInvites,
+      activeSessions,
+      connectedProviders: {
+        hasPassword: Boolean(passwordAcc),
+        googleConnected: Boolean(googleAcc),
+        googleEmail: googleAcc?.emailVerified || (googleAcc ? cleanEmail : undefined),
+        pendingGoogleLinkExpiresAt: activeLink?.expiresAt ?? null,
+      },
     };
   },
 });

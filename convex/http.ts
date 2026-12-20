@@ -7,6 +7,107 @@ import { verifyHmacSignature } from "./razorpay";
 const http = httpRouter();
 auth.addHttpRoutes(http);
 
+const oauthCallbackMatch = http.lookup("/api/auth/callback/_probe", "GET");
+
+function resolveSafeRedirectBase(request: Request): string {
+  const siteUrl = (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.match(/(?:^|;\s*)(?:__Host-)?googleOAuthRedirectTo=([^;]+)/i);
+  if (match && match[1]) {
+    try {
+      const decoded = decodeURIComponent(match[1]);
+      if (decoded.startsWith("/")) {
+        const cleanPath = decoded.split("?")[0];
+        return `${siteUrl}${cleanPath}`;
+      }
+      if (decoded.startsWith(siteUrl)) {
+        return decoded.split("?")[0];
+      }
+    } catch {
+      // Fallback to /login
+    }
+  }
+  return `${siteUrl}/login`;
+}
+
+function appendQueryParam(urlStr: string, key: string, value: string): string {
+  try {
+    const u = new URL(urlStr);
+    u.searchParams.set(key, value);
+    return u.toString();
+  } catch {
+    return urlStr;
+  }
+}
+
+http.route({
+  path: "/api/auth/callback/google",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const reqUrl = new URL(request.url);
+    const errorParam = reqUrl.searchParams.get("error");
+    const codeParam = reqUrl.searchParams.get("code");
+    const stateParam = reqUrl.searchParams.get("state");
+    const safeBase = resolveSafeRedirectBase(request);
+
+    if (errorParam) {
+      const reason =
+        errorParam === "access_denied" ? "oauth_cancelled" : `oauth_provider_${errorParam.slice(0, 40)}`;
+      await ctx.runMutation(internal.security.recordOAuthSecurityEventInternal, {
+        provider: "google",
+        eventType: "oauth_cancelled",
+        reason,
+      });
+      return Response.redirect(
+        appendQueryParam(safeBase, "oauthError", errorParam === "access_denied" ? "cancelled" : "provider_error"),
+        302,
+      );
+    }
+
+    if (!codeParam || !stateParam) {
+      await ctx.runMutation(internal.security.recordOAuthSecurityEventInternal, {
+        provider: "google",
+        eventType: "oauth_invalid_callback",
+        reason: "missing_code_or_state",
+      });
+      return Response.redirect(appendQueryParam(safeBase, "oauthError", "invalid_callback"), 302);
+    }
+
+    if (!oauthCallbackMatch) {
+      return Response.redirect(appendQueryParam(safeBase, "oauthError", "callback_failed"), 302);
+    }
+
+    const res: Response = await (oauthCallbackMatch[0] as any)._handler(ctx, request);
+    const loc = res.headers.get("location");
+    if (loc) {
+      try {
+        const destUrl = new URL(loc);
+        // Success path always carries `?code=<oneTimeVerifierCode>`
+        if (destUrl.searchParams.has("code")) {
+          return res;
+        }
+        // Failure inside OIDC exchange / `createOrUpdateUser` redirects without `code`
+        const latestReason = await ctx.runQuery(
+          internal.security.getRecentOAuthFailureReasonInternal,
+          {},
+        );
+        const friendlyCode =
+          latestReason === "EMAIL_ACCOUNT_EXISTS_LINK_REQUIRED"
+            ? "account_exists"
+            : latestReason === "GOOGLE_EMAIL_UNVERIFIED"
+              ? "email_unverified"
+              : "callback_failed";
+        const headers = new Headers(res.headers);
+        headers.set("Location", appendQueryParam(loc, "oauthError", friendlyCode));
+        return new Response(null, { status: 302, headers });
+      } catch {
+        return res;
+      }
+    }
+    return res;
+  }),
+});
+
 http.route({
   path: "/webhooks/razorpay",
   method: "POST",
