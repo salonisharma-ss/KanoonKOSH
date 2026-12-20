@@ -31,6 +31,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      checks: ["pkce", "state", "nonce"],
       allowDangerousEmailAccountLinking: false,
       authorization: {
         params: {
