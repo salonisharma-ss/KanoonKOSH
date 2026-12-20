@@ -229,7 +229,8 @@ export default function AuthForm({
   const isSignUp = flow === "signUp";
   const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
   const oauthErrorParam = searchParams.get("oauthError");
-  const isOAuthCallbackLanding = searchParams.get("oauth") === "callback";
+  const isOAuthCallbackLanding =
+    searchParams.get("oauth") === "callback" && !oauthErrorParam;
 
   useEffect(() => {
     const msg = getOAuthErrorMessage(oauthErrorParam);

@@ -90,7 +90,30 @@ http.route({
       return Response.redirect(appendQueryParam(safeBase, "oauthError", "callback_failed"), 302);
     }
 
-    const res: Response = await (oauthCallbackMatch[0] as any)._handler(ctx, request);
+    const capturedErrors: string[] = [];
+    const origConsoleError = console.error;
+    console.error = (...errArgs: unknown[]) => {
+      try {
+        capturedErrors.push(
+          errArgs
+            .map((item) =>
+              item instanceof Error ? `${item.message}\n${item.stack ?? ""}` : String(item),
+            )
+            .join(" "),
+        );
+      } catch {
+        // ignore capture formatting issues
+      }
+      origConsoleError(...errArgs);
+    };
+
+    let res: Response;
+    try {
+      res = await (oauthCallbackMatch[0] as any)._handler(ctx, request);
+    } finally {
+      console.error = origConsoleError;
+    }
+
     const loc = res.headers.get("location");
     if (loc) {
       try {
@@ -100,16 +123,27 @@ http.route({
           return res;
         }
         // Failure inside OIDC exchange / `createOrUpdateUser` redirects without `code`
-        const latestReason = await ctx.runQuery(
-          internal.security.getRecentOAuthFailureReasonInternal,
-          {},
-        );
-        const friendlyCode =
-          latestReason === "EMAIL_ACCOUNT_EXISTS_LINK_REQUIRED"
-            ? "account_exists"
-            : latestReason === "GOOGLE_EMAIL_UNVERIFIED"
-              ? "email_unverified"
-              : "callback_failed";
+        const combinedErr = capturedErrors.join("\n");
+        let eventReason = "oauth_callback_failed";
+        let friendlyCode = "callback_failed";
+
+        if (combinedErr.includes("EMAIL_ACCOUNT_EXISTS_LINK_REQUIRED")) {
+          eventReason = "EMAIL_ACCOUNT_EXISTS_LINK_REQUIRED";
+          friendlyCode = "account_exists";
+        } else if (combinedErr.includes("GOOGLE_EMAIL_UNVERIFIED")) {
+          eventReason = "GOOGLE_EMAIL_UNVERIFIED";
+          friendlyCode = "email_unverified";
+        } else if (/invalid state|nonce|verifier/i.test(combinedErr)) {
+          eventReason = "invalid_state_or_nonce";
+          friendlyCode = "invalid_callback";
+        }
+
+        await ctx.runMutation(internal.security.recordOAuthSecurityEventInternal, {
+          provider: "google",
+          eventType: "oauth_error",
+          reason: eventReason,
+        });
+
         const headers = new Headers(res.headers);
         headers.set("Location", appendQueryParam(loc, "oauthError", friendlyCode));
         return new Response(null, { status: 302, headers });
