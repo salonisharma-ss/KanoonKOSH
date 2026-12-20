@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
@@ -29,8 +29,31 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
-import { toUserFriendlyError } from "@/lib/errorMessage";
+import { getOAuthErrorMessage, toUserFriendlyError } from "@/lib/errorMessage";
 import { prepareAndUploadKycFile } from "@/lib/kycDocumentHelper";
+
+function GoogleGlyph() {
+  return (
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76Z"
+      />
+    </svg>
+  );
+}
 
 function getAuthErrorMessage(error: unknown, flow: "signIn" | "signUp") {
   const friendly = toUserFriendlyError(
@@ -40,7 +63,7 @@ function getAuthErrorMessage(error: unknown, flow: "signIn" | "signUp") {
       : "Invalid email or password. Please try again.",
   );
   if (friendly.toLowerCase().includes("password") && flow === "signUp") {
-    return "Your password must be at least 8 characters long.";
+    return "Your password must be at least 8 characters long and include a letter and a number or symbol.";
   }
   return friendly;
 }
@@ -134,11 +157,16 @@ export default function AuthForm({
   const { signIn, signOut } = useAuthActions();
   const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const me = useQuery(api.accounts.me);
+  const authCapabilities = useQuery(api.accounts.getAuthCapabilities);
+  const pendingContext = useQuery(api.accounts.getPendingOnboardingContext);
   const completeRegistration = useMutation(api.accounts.completeRegistration);
   const generateKycUploadUrl = useMutation(api.accounts.generateKycUploadUrl);
   const runVerification = useAction(api.barVerification.runAdvocateVerificationPipeline);
   const verifyPortalLogin = useMutation(api.accounts.verifyPortalLogin);
+  const checkLoginThrottle = useMutation(api.security.checkLoginThrottleAndRecordFailure);
+  const recordSignInActivity = useMutation(api.security.recordSignInActivity);
   const requestVerificationOtp = useAction(api.security.requestVerificationOtp);
   const verifyOtpChallenge = useAction(api.security.verifyOtpChallenge);
   const { t } = useLanguage();
@@ -184,6 +212,7 @@ export default function AuthForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
 
   // Holds the post-signIn Convex mutation until the WebSocket connection finishes authenticating.
   const [pendingStep, setPendingStep] = useState<PendingPostAuth | null>(null);
@@ -195,9 +224,92 @@ export default function AuthForm({
     code: string;
   } | null>(null);
   const runningPostAuthRef = useRef(false);
+  const handledOAuthCallbackRef = useRef(false);
 
   const isSignUp = flow === "signUp";
   const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
+  const oauthErrorParam = searchParams.get("oauthError");
+  const isOAuthCallbackLanding = searchParams.get("oauth") === "callback";
+
+  useEffect(() => {
+    const msg = getOAuthErrorMessage(oauthErrorParam);
+    if (msg) {
+      setError(msg);
+      setOauthBusy(false);
+    }
+  }, [oauthErrorParam]);
+
+  // Pre-fill name and persisted role when a first-time Google user enters onboarding
+  useEffect(() => {
+    if (!needsProfileCompletion) return;
+    if (pendingContext?.name && !fullName) {
+      setFullName(pendingContext.name);
+    }
+    try {
+      const savedRole = window.sessionStorage.getItem("kanoonkosh_oauth_role");
+      if (savedRole === "citizen" || savedRole === "advocate") {
+        setRoleSelection(savedRole);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [needsProfileCompletion, pendingContext?.name, fullName]);
+
+  // Returning Google user landing back from OIDC callback
+  useEffect(() => {
+    if (
+      !isOAuthCallbackLanding ||
+      authLoading ||
+      !isAuthenticated ||
+      me === undefined ||
+      me === null ||
+      pendingStep ||
+      handledOAuthCallbackRef.current
+    ) {
+      return;
+    }
+
+    handledOAuthCallbackRef.current = true;
+    void (async () => {
+      try {
+        try {
+          window.sessionStorage.removeItem("kanoonkosh_oauth_role");
+        } catch {
+          // ignore
+        }
+        if (me.mfaRequiredForSession) {
+          const channel = me.mfaChannel === "phone" ? "sms" : "email";
+          const otpRes = await requestVerificationOtp({
+            purpose: "mfa_challenge",
+            channel,
+          });
+          setMfaChallenge({
+            redirectTo: me.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
+            channel,
+            maskedTarget: otpRes.maskedTarget,
+            previewCode: otpRes.previewCode,
+            code: "",
+          });
+          setSuccess("Two-factor verification required. Enter the 6-digit code sent to your account.");
+          return;
+        }
+        await recordSignInActivity({ summary: "Google OIDC workspace sign-in" }).catch(() => undefined);
+        setSuccess("Google sign-in verified! Opening your workspace...");
+        router.replace(me.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
+      } catch (err) {
+        setError(getAuthErrorMessage(err, "signIn"));
+      }
+    })();
+  }, [
+    isOAuthCallbackLanding,
+    authLoading,
+    isAuthenticated,
+    me,
+    pendingStep,
+    requestVerificationOtp,
+    recordSignInActivity,
+    router,
+  ]);
 
   async function uploadOptionalKycFile(file?: File, extractText = true) {
     if (!file) return undefined;
@@ -262,6 +374,12 @@ export default function AuthForm({
           router.push(step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
         } else {
           const verified = await verifyPortalLogin({ expectedRole: step.expectedRole });
+          if (verified.needsOnboarding) {
+            setSuccess("Account verified! Please complete your role onboarding below.");
+            setPendingStep(null);
+            setBusy(false);
+            return;
+          }
           if (verified.mfaRequired) {
             const channel = verified.mfaChannel === "phone" ? "sms" : "email";
             const otpRes = await requestVerificationOtp({
@@ -279,6 +397,7 @@ export default function AuthForm({
             setBusy(false);
             setSuccess("Two-factor verification required. Enter the 6-digit code sent to your account.");
           } else {
+            await recordSignInActivity({ summary: "Email & password sign-in" }).catch(() => undefined);
             setSuccess("Sign in successful! Redirecting to your workspace...");
             setPendingStep(null);
             router.push(verified.redirectTo);
@@ -466,6 +585,10 @@ export default function AuthForm({
     }
 
     if (isSignUp) {
+      if (!/[A-Za-z]/.test(password) || !/[\d!@#$%^&*()_\-+=[\]{};':"\\|,.<>/?`~]/.test(password)) {
+        setError("Password must include at least one letter and one number or symbol.");
+        return;
+      }
       if (!fullName.trim()) {
         setError("Please enter your full name.");
         return;
@@ -558,6 +681,9 @@ export default function AuthForm({
 
       // Stage the post-auth mutation BEFORE calling signIn so the useEffect picks it up
       // right when ConvexProviderWithAuth completes the WebSocket authentication handshake.
+      if (!isSignUp) {
+        await checkLoginThrottle({ email: normalizedEmail, outcome: "precheck" });
+      }
       setPendingStep(nextPending);
 
       const authRes = await signIn("password", {
@@ -567,14 +693,52 @@ export default function AuthForm({
         ...(isSignUp ? { name: fullName.trim(), phone: phone.trim() } : {}),
       });
 
+      if (!isSignUp) {
+        await checkLoginThrottle({ email: normalizedEmail, outcome: "succeeded" }).catch(
+          () => undefined,
+        );
+      }
+
       if (!authRes.signingIn) {
         setPendingStep(null);
         setBusy(false);
       }
     } catch (caughtError) {
       setPendingStep(null);
+      if (!isSignUp) {
+        await checkLoginThrottle({ email: normalizedEmail, outcome: "failed_attempt" }).catch(
+          () => undefined,
+        );
+      }
       setError(getAuthErrorMessage(caughtError, flow));
       setBusy(false);
+    }
+  }
+
+  async function handleGoogleContinue() {
+    if (busy || oauthBusy) return;
+    setError(null);
+    setSuccess(null);
+
+    if (authCapabilities && !authCapabilities.googleOAuthEnabled) {
+      setError(
+        "Google Sign-In is awaiting platform configuration by the administrator. Please sign in or create an account using your email and password below.",
+      );
+      return;
+    }
+
+    setOauthBusy(true);
+    try {
+      try {
+        window.sessionStorage.setItem("kanoonkosh_oauth_role", roleSelection);
+      } catch {
+        // ignore storage errors
+      }
+      const redirectTo = `/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleSelection}&oauth=callback`;
+      await signIn("google", { redirectTo });
+    } catch (caughtError) {
+      setOauthBusy(false);
+      setError(getAuthErrorMessage(caughtError, flow));
     }
   }
 
@@ -617,7 +781,16 @@ export default function AuthForm({
 
       {needsProfileCompletion && (
         <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <span>Active session found without a role profile. Complete setup or sign out.</span>
+          <div className="min-w-0">
+            <p className="font-bold truncate">
+              {pendingContext?.email
+                ? `Signed in as ${pendingContext.email}`
+                : "Active session found without a role profile."}
+            </p>
+            <p className="text-[11px] opacity-90">
+              Select Citizen or Advocate below to complete your KanoonKOSH onboarding.
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => void signOut()}
@@ -666,6 +839,38 @@ export default function AuthForm({
           </button>
         </div>
       </div>
+
+      {/* Continue with Google OAuth 2.0 / OIDC */}
+      {!needsProfileCompletion && !mfaChallenge && (
+        <div className="mb-5 space-y-3">
+          <button
+            type="button"
+            onClick={() => void handleGoogleContinue()}
+            disabled={busy || oauthBusy}
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 hover:border-slate-400 disabled:opacity-60"
+          >
+            {oauthBusy ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+                <span>Connecting to Google…</span>
+              </>
+            ) : (
+              <>
+                <GoogleGlyph />
+                <span>{isSignUp ? "Sign up with Google" : "Continue with Google"}</span>
+              </>
+            )}
+          </button>
+
+          <div className="relative flex items-center py-0.5">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 shrink text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              or continue with email
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+        </div>
+      )}
 
       {/* Form Fields or 2FA Step-Up */}
       {mfaChallenge ? (

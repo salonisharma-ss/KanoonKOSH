@@ -48,12 +48,13 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     }
   });
 
-  test("Authentication portals support Client/Advocate selection without leaking internal jargon", async ({
+  test("Authentication portals support Client/Advocate selection, Google OAuth UI & cancelled OAuth error handling", async ({
     page,
   }) => {
     await page.goto("/signup", { waitUntil: "domcontentloaded" });
     await expect(page.locator("body")).not.toContainText(/Convex RBAC Auth/i);
     await expect(page.locator("#auth-name:visible").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Sign up with Google/i })).toBeVisible();
 
     // Switch to Lawyer / Advocate portal tab and verify Bar Council Enrollment fields appear
     const lawyerTabBtn = page.getByRole("button", { name: /Lawyer \/ Advocate|Advocate/i }).locator("visible=true").first();
@@ -61,9 +62,17 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     await expect(page.getByText(/Bar Council/i).locator("visible=true").first()).toBeVisible();
 
     await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
     await expect(page.locator("input[type='email']").first()).toBeVisible();
     await expect(page.locator("input[type='password']").first()).toBeVisible();
     await expect(page.getByRole("link", { name: /Forgot password/i })).toBeVisible();
+
+    // Cancelled & duplicate-account OAuth callback errors display calm, user-friendly guidance
+    await page.goto("/login?oauthError=cancelled", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(/Google sign-in was cancelled/i)).toBeVisible();
+
+    await page.goto("/login?oauthError=account_exists", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(/An account with this email already exists/i)).toBeVisible();
   });
 
   test("Protected Citizen, Advocate, Law Firm, Summarizer & Admin workspaces enforce auth gates", async ({

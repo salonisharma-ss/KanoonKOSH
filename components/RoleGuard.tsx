@@ -100,7 +100,7 @@ function RoleCheck({
           <p className="mt-2 text-xs sm:text-sm text-slate-500">
             Your login session is active, but your role profile has not been completed yet.
           </p>
-          <Link href={`/signup?role=${requiredRole}`} className="btn-primary mt-6 text-xs px-5 py-2.5">
+          <Link href={`/onboarding?role=${requiredRole}`} className="btn-primary mt-6 text-xs px-5 py-2.5">
             Complete Registration
           </Link>
         </div>

@@ -2,6 +2,26 @@
  * Converts internal/technical errors into calm, user-friendly NyayaSetu messages
  * without exposing database, authentication provider, or server implementation details.
  */
+export function getOAuthErrorMessage(code?: string | null): string | null {
+  if (!code) return null;
+  switch (code) {
+    case "cancelled":
+    case "access_denied":
+      return "Google sign-in was cancelled. No changes were made to your account.";
+    case "account_exists":
+      return "An account with this email already exists. Please sign in with your email and password first, then link Google securely from Profile → Security.";
+    case "email_unverified":
+      return "Your Google account must have a verified primary email address before signing in.";
+    case "invalid_callback":
+      return "Your Google sign-in verification link is missing, invalid, or expired. Please try again.";
+    case "provider_error":
+    case "callback_failed":
+      return "Unable to complete Google sign-in right now. Please try again or use your email and password.";
+    default:
+      return "Google authentication did not complete. Please try again.";
+  }
+}
+
 export function toUserFriendlyError(
   error: unknown,
   fallback = "Something went wrong while completing your request. Please try again.",
@@ -16,6 +36,12 @@ export function toUserFriendlyError(
 
   if (!raw) return fallback;
 
+  if (lower.includes("email_account_exists_link_required")) {
+    return "An account with this email already exists. Please sign in with your email and password first, then link Google from Profile → Security.";
+  }
+  if (lower.includes("google_email_unverified")) {
+    return "Your Google account must have a verified primary email address before signing in.";
+  }
   if (lower.includes("role mismatch")) {
     return raw.replace(/\[[^\]]+\]\s*/g, "").trim();
   }

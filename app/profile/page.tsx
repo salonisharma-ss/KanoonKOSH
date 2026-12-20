@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAction, useQuery, useMutation, Authenticated, Unauthenticated } from "convex/react";
-import { useState, useEffect } from "react";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { Suspense, useState, useEffect } from "react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
@@ -29,6 +31,7 @@ import {
   Check,
   AlertCircle,
   Eye,
+  EyeOff,
   Building2,
   Sparkles,
   Smartphone,
@@ -36,8 +39,7 @@ import {
   Send,
   RefreshCw,
 } from "lucide-react";
-import { toUserFriendlyError } from "@/lib/errorMessage";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { getOAuthErrorMessage, toUserFriendlyError } from "@/lib/errorMessage";
 
 const AVAILABLE_PRACTICE_AREAS = [
   "Motor Vehicle & Accident Claims",
@@ -90,7 +92,9 @@ export default function ProfilePage() {
       </Unauthenticated>
 
       <Authenticated>
-        <ProfileContent />
+        <Suspense fallback={<div className="min-h-screen bg-[#f4f6fb]" />}>
+          <ProfileContent />
+        </Suspense>
       </Authenticated>
     </>
   );
@@ -98,8 +102,10 @@ export default function ProfilePage() {
 
 function ProfileContent() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const account = useQuery(api.accounts.me);
-  const { signOut } = useAuthActions();
+  const authCapabilities = useQuery(api.accounts.getAuthCapabilities);
+  const { signIn, signOut } = useAuthActions();
 
   const updateProfile = useMutation(api.accounts.updateProfile);
   const genPhotoUrl = useMutation(api.accounts.generateProfilePhotoUploadUrl);
@@ -109,9 +115,16 @@ function ProfileContent() {
   const verifyOtp = useAction(api.security.verifyOtpChallenge);
   const toggleMfa = useMutation(api.security.toggleMfa);
   const revokeAll = useAction(api.security.revokeAllSessions);
+  const revokeOtherSessions = useMutation(api.security.revokeOtherSessions);
+  const revokeSessionById = useMutation(api.security.revokeSessionById);
+  const prepareGoogleLink = useAction(api.security.prepareGoogleAccountLink);
+  const unlinkGoogle = useMutation(api.security.unlinkGoogleProvider);
+  const changeMyPassword = useAction(api.security.changeMyPassword);
   const acceptFirmInvite = useMutation(api.firmAdmin.acceptFirmInvitation);
 
-  const [activeTab, setActiveTab] = useState<"profile" | "security">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "security">(
+    searchParams.get("tab") === "security" ? "security" : "profile",
+  );
   const [otpPurpose, setOtpPurpose] = useState<"email_verify" | "phone_verify" | null>(null);
   const [otpCodeInput, setOtpCodeInput] = useState("");
   const [otpPreviewCode, setOtpPreviewCode] = useState<string | null>(null);
@@ -120,6 +133,26 @@ function ProfileContent() {
   const [secFeedback, setSecFeedback] = useState<string | null>(null);
   const [secError, setSecError] = useState<string | null>(null);
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
+
+  const [linkPassword, setLinkPassword] = useState("");
+  const [confirmUnlinkGoogle, setConfirmUnlinkGoogle] = useState(false);
+  const [currPwd, setCurrPwd] = useState("");
+  const [newPwd, setNewPwd] = useState("");
+  const [confirmNewPwd, setConfirmNewPwd] = useState("");
+  const [showPwdFields, setShowPwdFields] = useState(false);
+
+  useEffect(() => {
+    const errCode = searchParams.get("oauthError");
+    const linkedFlag = searchParams.get("googleLinked");
+    if (searchParams.get("tab") === "security") {
+      setActiveTab("security");
+    }
+    if (errCode) {
+      setSecError(getOAuthErrorMessage(errCode));
+    } else if (linkedFlag === "1") {
+      setSecFeedback("Google sign-in linked cleanly to your KanoonKOSH account.");
+    }
+  }, [searchParams]);
 
   // Profile Form State
   const [displayName, setDisplayName] = useState("");
@@ -879,6 +912,239 @@ function ProfileContent() {
             </div>
           </div>
 
+          {/* Connected Sign-In Providers (Email/Password + Google OAuth) */}
+          <div className="card space-y-4">
+            <div className="border-b border-slate-100 pb-3">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                Connected Sign-In Methods &amp; Password
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Link or unlink Google Sign-In safely after proving account ownership, or update your account password.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <Lock size={14} className="text-blue-600" /> Email &amp; Password
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      security?.connectedProviders?.hasPassword
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {security?.connectedProviders?.hasPassword ? "Active" : "Not Set"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  {security?.connectedProviders?.hasPassword
+                    ? `Password login enabled for ${security.email}.`
+                    : "Your account currently signs in via Google only. Use Forgot Password on Login to add a password anytime."}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-900">Google Sign-In</span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      security?.connectedProviders?.googleConnected
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    {security?.connectedProviders?.googleConnected ? "Connected" : "Not Linked"}
+                  </span>
+                </div>
+
+                {security?.connectedProviders?.googleConnected ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-slate-600">
+                      Linked email: <strong>{security.connectedProviders.googleEmail || security.email}</strong>
+                    </p>
+                    {security.connectedProviders.hasPassword ? (
+                      !confirmUnlinkGoogle ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmUnlinkGoogle(true)}
+                          className="btn-outline w-full py-1.5 text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+                        >
+                          Unlink Google Account
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2 text-[11px]">
+                          <span className="font-bold text-rose-800">Unlink Google?</span>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={secBusy}
+                              onClick={async () => {
+                                setSecBusy(true);
+                                setSecError(null);
+                                try {
+                                  await unlinkGoogle({});
+                                  setConfirmUnlinkGoogle(false);
+                                  setSecFeedback("Google Sign-In unlinked cleanly. Email/password remains active.");
+                                } catch (err) {
+                                  setSecError(toUserFriendlyError(err));
+                                } finally {
+                                  setSecBusy(false);
+                                }
+                              }}
+                              className="rounded bg-rose-600 px-2.5 py-1 font-bold text-white"
+                            >
+                              Yes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmUnlinkGoogle(false)}
+                              className="font-bold text-slate-600 px-1"
+                            >
+                              No
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    ) : (
+                      <p className="text-[10px] text-slate-500">
+                        Set a local password before unlinking Google so you never lose account access.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-slate-600">
+                      {security?.connectedProviders?.hasPassword
+                        ? "Verify your current password once to authorize linking Google Sign-In to this email."
+                        : "Verify your email via OTP first, then authorize Google linking."}
+                    </p>
+                    {security?.connectedProviders?.hasPassword && (
+                      <input
+                        type="password"
+                        className="input text-xs bg-white"
+                        placeholder="Enter current password to authorize link"
+                        value={linkPassword}
+                        onChange={(e) => setLinkPassword(e.target.value)}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      disabled={secBusy}
+                      onClick={async () => {
+                        setSecBusy(true);
+                        setSecError(null);
+                        setSecFeedback(null);
+                        try {
+                          if (authCapabilities && !authCapabilities.googleOAuthEnabled) {
+                            setSecError(
+                              "Google OAuth credentials are awaiting administrator configuration. Your email/password account remains ready.",
+                            );
+                            setSecBusy(false);
+                            return;
+                          }
+                          await prepareGoogleLink({
+                            currentPassword: linkPassword || undefined,
+                          });
+                          setLinkPassword("");
+                          await signIn("google", {
+                            redirectTo: "/profile?tab=security&googleLinked=1",
+                          });
+                        } catch (err) {
+                          setSecError(toUserFriendlyError(err));
+                          setSecBusy(false);
+                        }
+                      }}
+                      className="btn-outline w-full py-2 text-xs font-bold"
+                    >
+                      Verify Ownership &amp; Link Google
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {security?.connectedProviders?.hasPassword && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSecError(null);
+                  setSecFeedback(null);
+                  if (newPwd !== confirmNewPwd) {
+                    setSecError("New Password and Confirm Password do not match.");
+                    return;
+                  }
+                  setSecBusy(true);
+                  try {
+                    await changeMyPassword({
+                      currentPassword: currPwd,
+                      newPassword: newPwd,
+                    });
+                    setCurrPwd("");
+                    setNewPwd("");
+                    setConfirmNewPwd("");
+                    setSecFeedback(
+                      "Password updated cleanly and previous sessions signed out. Please sign in again if prompted.",
+                    );
+                  } catch (err) {
+                    setSecError(toUserFriendlyError(err));
+                  } finally {
+                    setSecBusy(false);
+                  }
+                }}
+                className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <KeyRound size={14} className="text-blue-600" />
+                    Change Account Password
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowPwdFields((v) => !v)}
+                    className="text-[11px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
+                  >
+                    {showPwdFields ? <EyeOff size={12} /> : <Eye size={12} />}
+                    {showPwdFields ? "Hide" : "Show"}
+                  </button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3 text-xs">
+                  <input
+                    type={showPwdFields ? "text" : "password"}
+                    required
+                    placeholder="Current password"
+                    className="input bg-white text-xs"
+                    value={currPwd}
+                    onChange={(e) => setCurrPwd(e.target.value)}
+                  />
+                  <input
+                    type={showPwdFields ? "text" : "password"}
+                    required
+                    minLength={8}
+                    placeholder="New password (min 8 chars + number)"
+                    className="input bg-white text-xs"
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                  />
+                  <input
+                    type={showPwdFields ? "text" : "password"}
+                    required
+                    minLength={8}
+                    placeholder="Confirm new password"
+                    className="input bg-white text-xs"
+                    value={confirmNewPwd}
+                    onChange={(e) => setConfirmNewPwd(e.target.value)}
+                  />
+                </div>
+                <button type="submit" disabled={secBusy} className="btn-primary text-xs px-4 py-2">
+                  Update Password &amp; Rotate Sessions
+                </button>
+              </form>
+            )}
+          </div>
+
           {/* Pending Law Firm Invitations */}
           {(security?.pendingFirmInvites?.length ?? 0) > 0 && (
             <div className="card space-y-3 border-blue-200 bg-blue-50/40">
@@ -933,38 +1199,107 @@ function ProfileContent() {
                     : "Track verification actions, sign-ins, and revoke sessions across all devices."}
                 </p>
               </div>
-              {!confirmRevokeAll ? (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setConfirmRevokeAll(true)}
-                  className="btn-outline text-xs py-2 px-3 text-rose-700 border-rose-200 hover:bg-rose-50"
+                  disabled={secBusy || (security?.activeSessions?.length ?? 0) <= 1}
+                  onClick={async () => {
+                    setSecBusy(true);
+                    setSecError(null);
+                    try {
+                      const res = await revokeOtherSessions({});
+                      setSecFeedback(
+                        `Signed out ${res.revokedCount} other active session(s). Current session remains active.`,
+                      );
+                    } catch (err) {
+                      setSecError(toUserFriendlyError(err));
+                    } finally {
+                      setSecBusy(false);
+                    }
+                  }}
+                  className="btn-outline text-xs py-2 px-3 disabled:opacity-50"
                 >
-                  <LogOut size={13} /> Sign Out All Devices
+                  Sign Out Other Sessions
                 </button>
-              ) : (
-                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs">
-                  <span className="font-bold text-rose-800">Invalidate all active sessions?</span>
+                {!confirmRevokeAll ? (
                   <button
                     type="button"
-                    onClick={async () => {
-                      await revokeAll({});
-                      setConfirmRevokeAll(false);
-                      void signOut();
-                    }}
-                    className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                    onClick={() => setConfirmRevokeAll(true)}
+                    className="btn-outline text-xs py-2 px-3 text-rose-700 border-rose-200 hover:bg-rose-50"
                   >
-                    Confirm
+                    <LogOut size={13} /> Sign Out All Devices
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRevokeAll(false)}
-                    className="text-[11px] font-bold text-slate-600"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
+                ) : (
+                  <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs">
+                    <span className="font-bold text-rose-800">Invalidate all active sessions?</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await revokeAll({});
+                        setConfirmRevokeAll(false);
+                        void signOut();
+                      }}
+                      className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRevokeAll(false)}
+                      className="text-[11px] font-bold text-slate-600"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {(security?.activeSessions?.length ?? 0) > 0 && (
+              <div className="space-y-2 pb-3 border-b border-slate-100">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Active Authenticated Sessions ({security!.activeSessions.length})
+                </p>
+                {security!.activeSessions.map((sess: any, idx: number) => (
+                  <div
+                    key={sess._id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-[#081a33]">
+                        Session #{idx + 1}{" "}
+                        {sess.isCurrent && (
+                          <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Current Device
+                          </span>
+                        )}
+                      </span>
+                      <p className="text-[11px] text-slate-500">
+                        Started {new Date(sess.createdAt).toLocaleString("en-IN")} · Expires{" "}
+                        {new Date(sess.expiresAt).toLocaleDateString("en-IN")}
+                      </p>
+                    </div>
+                    {!sess.isCurrent && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setSecError(null);
+                          try {
+                            await revokeSessionById({ sessionId: sess._id });
+                            setSecFeedback("Remote session revoked cleanly.");
+                          } catch (err) {
+                            setSecError(toUserFriendlyError(err));
+                          }
+                        }}
+                        className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-50"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="divide-y divide-slate-100">
               {(security?.events ?? []).length === 0 ? (
