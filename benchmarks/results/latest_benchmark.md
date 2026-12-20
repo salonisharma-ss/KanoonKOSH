@@ -1,6 +1,6 @@
 # Digital KANOONKOSH — Reproducible AI & Legal NLP Benchmark Report
 
-- **Generated:** 2026-12-19T16:21:41.856Z
+- **Generated:** 2026-12-20T13:30:26.648Z
 - **Dataset:** `benchmarks/data/indian_legal_eval_50.json` (**50** verified Indian court judgments: **35 Supreme Court of India** + **15 Indian High Court**, CC-BY-4.0)
 - **Production Preservation:** All LLM prompts, providers, sensitivity routing rules, and API contracts remained unmodified.
 

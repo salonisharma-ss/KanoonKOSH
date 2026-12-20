@@ -25,6 +25,7 @@ import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/upload
 import Nav from "@/components/Nav";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import LegalIntelWorkspace from "@/components/dashboards/LegalIntelWorkspace";
+import OcrQueuePanel from "@/components/billing/OcrQueuePanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import { exportFormattedPdf } from "@/lib/pdfExport";
@@ -259,7 +260,8 @@ export default function SummarizerPage() {
 
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Input Column */}
-          <form onSubmit={handleAnalyze} className="space-y-4 lg:col-span-5">
+          <div className="space-y-4 lg:col-span-5">
+            <form onSubmit={handleAnalyze} className="space-y-4">
             <div className="kanoon-card space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-black text-[#081a33]">Upload Legal Document</h2>
@@ -403,6 +405,24 @@ export default function SummarizerPage() {
               </button>
             </div>
           </form>
+
+          <OcrQueuePanel
+            onSelectCompletedText={(docTitle, storageId) => {
+              if (!title) setTitle(docTitle);
+              if (storageId) {
+                setPreparedDoc({
+                  title: docTitle,
+                  fileName: `${docTitle}.txt`,
+                  storageId: undefined,
+                  extractedTextStorageId: storageId,
+                  pageCount: 1,
+                  wordCount: 0,
+                });
+                setExtractNotice("OCR extracted text loaded from Secure Vault. Click Summarize to analyze.");
+              }
+            }}
+          />
+          </div>
 
           {/* Output Column */}
           <div className="space-y-4 lg:col-span-7">

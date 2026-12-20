@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import AdminBillingPanel from "@/components/admin/AdminBillingPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdminWorkspaceNav } from "@/lib/workspaceNav";
 import { toUserFriendlyError } from "@/lib/errorMessage";
@@ -35,6 +36,7 @@ type AdminTab =
   | "users"
   | "contacts"
   | "updates"
+  | "billing"
   | "security"
   | "audit";
 
@@ -2040,6 +2042,11 @@ export default function AdminVerificationPage() {
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* Tab: SaaS Billing, Webhooks & Backups */}
+            {activeTab === "billing" && (
+              <AdminBillingPanel activeKey={activeKey || undefined} />
             )}
 
             {/* Tab 4: Audit Logs */}

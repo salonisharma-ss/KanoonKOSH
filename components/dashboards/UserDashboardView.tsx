@@ -48,6 +48,7 @@ import ChatHistorySidebar from "@/components/ChatHistorySidebar";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
 import CitizenCaseWorkspaceModal from "@/components/dashboards/citizen/CitizenCaseWorkspaceModal";
 import LegalAwarenessPanel from "@/components/dashboards/citizen/LegalAwarenessPanel";
 import {
@@ -2453,6 +2454,7 @@ function ClientSettingsPanel({ me }: { me: any }) {
   }
 
   return (
+    <div className="space-y-6">
     <form onSubmit={saveAll} className="kanoon-card space-y-5">
       <h2 className="text-lg font-black text-[#081a33]">User Profile &amp; Account Settings</h2>
 
@@ -2574,5 +2576,8 @@ function ClientSettingsPanel({ me }: { me: any }) {
         Save Account Settings
       </button>
     </form>
+
+    <BillingWorkspacePanel />
+    </div>
   );
 }

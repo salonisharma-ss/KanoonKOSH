@@ -22,6 +22,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
+import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
@@ -30,6 +31,7 @@ type FirmAdminTab =
   | "matters"
   | "tasks"
   | "documents"
+  | "billing"
   | "reports"
   | "audit";
 
@@ -227,6 +229,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
             { id: "matters", label: `Matter Assignment (${matters.length})`, icon: Briefcase },
             { id: "tasks", label: `Team Tasks (${tasks.length})`, icon: CheckSquare },
             { id: "documents", label: `Firm Documents (${firmDocs.length})`, icon: FolderOpen },
+            { id: "billing", label: `Billing & Seats (${stats.teamCount}/${seatLimit})`, icon: Shield },
             { id: "reports", label: "Firm Analytics & Reports", icon: FileBarChart },
             { id: "audit", label: `Audit History (${auditLogs.length})`, icon: History },
           ] as const
@@ -745,7 +748,14 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
         </div>
       )}
 
-      {/* TAB 6: AUDIT LOG HISTORY */}
+      {/* TAB 6: FIRM SUBSCRIPTION BILLING & SEATS */}
+      {tab === "billing" && (
+        <div className="space-y-4">
+          <BillingWorkspacePanel firmId={firmId as any} />
+        </div>
+      )}
+
+      {/* TAB 7: AUDIT LOG HISTORY */}
       {tab === "audit" && (
         <div className="kanoon-card space-y-3">
           <h2 className="text-base font-black text-[#081a33]">Firm Security &amp; Practice Audit History</h2>

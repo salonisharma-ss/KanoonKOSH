@@ -46,6 +46,7 @@ export default function Nav() {
     { label: t.nav.assistant, href: assistantHref, key: "assistant" },
     { label: t.nav.summarizer, href: summarizerHref, key: "summarizer" },
     { label: t.nav.findLawyer, href: "/marketplace", key: "marketplace" },
+    { label: lang === "HI" ? "मूल्य निर्धारण" : "Pricing", href: "/pricing", key: "pricing" },
     { label: t.nav.contact, href: "/contact", key: "contact" },
   ];
 

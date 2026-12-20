@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import zlib from "node:zlib";
 import { fetchMutation } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
+import { reportErrorToSentry } from "@/lib/sentry";
 import {
   extractDocxText,
   extractPdfLegacy,
@@ -181,6 +182,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ text: "" });
   } catch (err) {
+    void reportErrorToSentry(err, { route: "/api/extract-document" });
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Extraction failed." },
       { status: 500 },

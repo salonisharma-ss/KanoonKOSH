@@ -5,7 +5,7 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     page,
     request,
   }) => {
-    const publicRoutes = ["/", "/about", "/services", "/marketplace", "/updates", "/contact", "/privacy"];
+    const publicRoutes = ["/", "/about", "/services", "/marketplace", "/updates", "/contact", "/privacy", "/pricing"];
     for (const route of publicRoutes) {
       const res = await request.get(route);
       expect(res.status(), `Route ${route} should return 200`).toBe(200);
@@ -17,6 +17,7 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
       expect(headers["x-powered-by"]).toBeUndefined();
       expect(headers["content-security-policy"]).toContain("default-src 'self'");
       expect(headers["content-security-policy"]).toContain("https://*.convex.site");
+      expect(headers["content-security-policy"]).toContain("https://checkout.razorpay.com");
       expect(headers["content-security-policy"]).toContain("object-src 'none'");
       // HSTS must NOT leak on non-HTTPS local requests, and MUST apply on HTTPS production requests
       expect(headers["strict-transport-security"]).toBeUndefined();
@@ -199,5 +200,20 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     }
     expect(hit429).toBe(true);
     expect(Number(retryAfterHeader)).toBeGreaterThan(0);
+  });
+
+  test("Pricing page renders configurable SaaS plans, monthly/annual toggle, and GST disclosures", async ({
+    page,
+  }) => {
+    await page.goto("/pricing", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(/Transparent Plans for Citizens, Advocates/i)).toBeVisible();
+    await expect(page.getByText(/Starter \/ Free/i).first()).toBeVisible();
+    await expect(page.getByText(/Professional Chambers/i).first()).toBeVisible();
+    await expect(page.getByText(/Law Firm Enterprise/i).first()).toBeVisible();
+    await expect(page.getByText(/Configurable Tariff Notice/i)).toBeVisible();
+
+    const annualBtn = page.getByRole("button", { name: /Annual Billing/i });
+    await annualBtn.click();
+    await expect(page.getByText(/\/ year \+ GST/i).first()).toBeVisible();
   });
 });

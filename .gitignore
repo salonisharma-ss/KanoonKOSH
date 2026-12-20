@@ -45,3 +45,6 @@ playwright-report/
 
 # TS incremental build info
 *.tsbuildinfo
+
+# Phase 6 local database backup artifacts
+/backups/

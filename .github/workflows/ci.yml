@@ -1,0 +1,53 @@
+name: KanoonKOSH CI & Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality_and_build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Next.js TypeScript check
+        run: npm run typecheck
+
+      - name: Run Convex TypeScript check
+        run: npm run typecheck:convex
+
+      - name: Run ESLint strict check
+        run: npm run lint
+
+      - name: Run Vitest unit, security & billing tests
+        run: npm run test
+
+      - name: Run AI 50-judgment benchmark verification
+        run: npm run benchmark
+
+      - name: Build production Next.js bundle
+        env:
+          NEXT_PUBLIC_CONVEX_URL: ${{ vars.NEXT_PUBLIC_CONVEX_URL || 'https://placeholder.convex.cloud' }}
+          NEXT_PUBLIC_CONVEX_SITE_URL: ${{ vars.NEXT_PUBLIC_CONVEX_SITE_URL || 'https://placeholder.convex.site' }}
+        run: npm run build
+
+      - name: Install Playwright browser & run E2E smoke tests
+        env:
+          NEXT_PUBLIC_CONVEX_URL: ${{ vars.NEXT_PUBLIC_CONVEX_URL || 'https://placeholder.convex.cloud' }}
+          NEXT_PUBLIC_CONVEX_SITE_URL: ${{ vars.NEXT_PUBLIC_CONVEX_SITE_URL || 'https://placeholder.convex.site' }}
+        run: |
+          npx playwright install chromium
+          npm run test:e2e

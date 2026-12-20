@@ -52,6 +52,7 @@ import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
 import BookingChatModal from "@/components/BookingChatModal";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
 import PracticeOperationsPanel from "@/components/dashboards/practice/PracticeOperationsPanel";
 import LegalIntelWorkspace from "@/components/dashboards/LegalIntelWorkspace";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -520,6 +521,8 @@ function LawyerOverview({
           )}
         </div>
       </div>
+
+      <BillingWorkspacePanel firmId={firmId as any} compact={true} />
     </div>
   );
 }
@@ -2107,6 +2110,8 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
           )}
         </div>
       </div>
+
+      <BillingWorkspacePanel firmId={firmId as any} compact={true} />
     </div>
   );
 }

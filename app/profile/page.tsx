@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import {
@@ -1057,6 +1058,8 @@ function ProfileContent() {
               Under Indian data protection standards, your legal notices, queries, and matter drafts remain strictly confidential. You have the right to request deletion of all your consultation logs at any time.
             </div>
           </div>
+
+          <BillingWorkspacePanel />
         </div>
       )}
       </div>

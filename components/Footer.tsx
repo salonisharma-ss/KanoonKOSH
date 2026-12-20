@@ -94,6 +94,11 @@ export default function Footer() {
                   {t.footer.links.directory}
                 </Link>
               </li>
+              <li>
+                <Link href="/pricing" className="hover:text-white transition">
+                  SaaS Plans &amp; Pricing
+                </Link>
+              </li>
             </ul>
           </div>
 
