@@ -3,7 +3,11 @@ import { Password } from "@convex-dev/auth/providers/Password";
 import { convexAuth } from "@convex-dev/auth/server";
 import { DataModel, Id } from "./_generated/dataModel";
 import { GenericMutationCtx } from "convex/server";
-import { normalizeEmailAddress, resolveUserForAuthCallback } from "./lib/authPolicy";
+import {
+  normalizeEmailAddress,
+  resolveAllowedOAuthRedirect,
+  resolveUserForAuthCallback,
+} from "./lib/authPolicy";
 
 const SESSION_TOTAL_DURATION_MS = 14 * 24 * 60 * 60 * 1000; // 14 days maximum session lifetime
 const SESSION_INACTIVE_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days inactivity window
@@ -54,6 +58,9 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     maxFailedAttempsPerHour: 10,
   },
   callbacks: {
+    async redirect({ redirectTo }) {
+      return resolveAllowedOAuthRedirect(redirectTo, process.env.SITE_URL);
+    },
     async createOrUpdateUser(ctx, args) {
       return await resolveUserForAuthCallback(
         ctx as unknown as GenericMutationCtx<DataModel>,

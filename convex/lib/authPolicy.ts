@@ -8,6 +8,42 @@ export function normalizeEmailAddress(raw?: unknown): string {
   return typeof raw === "string" ? raw.trim().toLowerCase() : "";
 }
 
+/**
+ * Strictly validates OAuth post-login redirect targets so both local dev
+ * (`http://localhost:3000`) and configured production origins (`SITE_URL`)
+ * work seamlessly while preventing any open-redirect attacks.
+ */
+export function resolveAllowedOAuthRedirect(
+  redirectTo: string,
+  siteUrlRaw?: string,
+): string {
+  const siteUrl = (siteUrlRaw || "https://nyaya-setu-henna.vercel.app").replace(/\/$/, "");
+  const clean = (redirectTo || "").trim();
+  if (!clean) return siteUrl;
+  if (clean.startsWith("/") || clean.startsWith("?")) {
+    return `${siteUrl}${clean}`;
+  }
+  const allowedOrigins = new Set<string>([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://nyaya-setu-henna.vercel.app",
+  ]);
+  try {
+    allowedOrigins.add(new URL(siteUrl).origin);
+  } catch {
+    // ignore malformed env
+  }
+  try {
+    const parsed = new URL(clean);
+    if (allowedOrigins.has(parsed.origin)) {
+      return parsed.toString();
+    }
+  } catch {
+    // reject malformed target
+  }
+  throw new Error(`Invalid OAuth redirect destination for configured site.`);
+}
+
 export function validatePasswordStrength(password: string): {
   valid: boolean;
   message?: string;

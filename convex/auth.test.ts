@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import {
+  resolveAllowedOAuthRedirect,
   resolveUserForAuthCallback,
   validatePasswordStrength,
 } from "./lib/authPolicy";
@@ -20,6 +21,17 @@ describe("Phase 7 Authentication, Google OAuth Linking, Onboarding & Session Har
     expect(validatePasswordStrength("onlyletters").valid).toBe(false);
     expect(validatePasswordStrength("12345678").valid).toBe(false);
     expect(validatePasswordStrength("StrongPass9!").valid).toBe(true);
+
+    // OAuth redirect allowlist protects against open redirects while supporting localhost & Vercel
+    expect(
+      resolveAllowedOAuthRedirect("/auth?oauth=callback", "https://nyaya-setu-henna.vercel.app"),
+    ).toBe("https://nyaya-setu-henna.vercel.app/auth?oauth=callback");
+    expect(
+      resolveAllowedOAuthRedirect("http://localhost:3000/auth?oauth=callback"),
+    ).toBe("http://localhost:3000/auth?oauth=callback");
+    expect(() =>
+      resolveAllowedOAuthRedirect("https://evil.example.com/steal", "https://nyaya-setu-henna.vercel.app"),
+    ).toThrow(/Invalid OAuth redirect/i);
   });
 
   test("Google signup, returning Google login, unverified email rejection, and non-auto-merge duplicate email protection", async () => {

@@ -734,7 +734,9 @@ export default function AuthForm({
       } catch {
         // ignore storage errors
       }
-      const redirectTo = `/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleSelection}&oauth=callback`;
+      const originPrefix =
+        typeof window !== "undefined" && window.location?.origin ? window.location.origin : "";
+      const redirectTo = `${originPrefix}/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleSelection}&oauth=callback`;
       await signIn("google", { redirectTo });
     } catch (caughtError) {
       setOauthBusy(false);

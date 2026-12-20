@@ -10,7 +10,17 @@ auth.addHttpRoutes(http);
 const oauthCallbackMatch = http.lookup("/api/auth/callback/_probe", "GET");
 
 function resolveSafeRedirectBase(request: Request): string {
-  const siteUrl = (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const siteUrl = (process.env.SITE_URL || "https://nyaya-setu-henna.vercel.app").replace(/\/$/, "");
+  const allowedOrigins = new Set([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://nyaya-setu-henna.vercel.app",
+  ]);
+  try {
+    allowedOrigins.add(new URL(siteUrl).origin);
+  } catch {
+    // ignore
+  }
   const cookieHeader = request.headers.get("cookie") || "";
   const match = cookieHeader.match(/(?:^|;\s*)(?:__Host-)?googleOAuthRedirectTo=([^;]+)/i);
   if (match && match[1]) {
@@ -20,8 +30,9 @@ function resolveSafeRedirectBase(request: Request): string {
         const cleanPath = decoded.split("?")[0];
         return `${siteUrl}${cleanPath}`;
       }
-      if (decoded.startsWith(siteUrl)) {
-        return decoded.split("?")[0];
+      const parsed = new URL(decoded);
+      if (allowedOrigins.has(parsed.origin)) {
+        return `${parsed.origin}${parsed.pathname}`;
       }
     } catch {
       // Fallback to /login

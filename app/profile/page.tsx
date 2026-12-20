@@ -1049,8 +1049,12 @@ function ProfileContent() {
                             currentPassword: linkPassword || undefined,
                           });
                           setLinkPassword("");
+                          const originPrefix =
+                            typeof window !== "undefined" && window.location?.origin
+                              ? window.location.origin
+                              : "";
                           await signIn("google", {
-                            redirectTo: "/profile?tab=security&googleLinked=1",
+                            redirectTo: `${originPrefix}/profile?tab=security&googleLinked=1`,
                           });
                         } catch (err) {
                           setSecError(toUserFriendlyError(err));
