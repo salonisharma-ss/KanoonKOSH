@@ -1,16 +1,32 @@
 import { v } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import { getEffectivePlanForOwner, loadCatalogueAndTax } from "./billing";
 import { audit, createNotification, requireAdvocate, requireFirmMember, requireUser } from "./model/access";
 
 const PLAN_SEAT_LIMITS: Record<string, number> = {
   basic: 3,
+  free: 3,
   professional: 10,
   enterprise: 50,
 };
 
 function getFirmSeatLimit(firm: any): number {
   return firm?.seatLimit ?? PLAN_SEAT_LIMITS[firm?.plan || "basic"] ?? 3;
+}
+
+async function resolveEffectiveSeatLimit(ctx: any, firm: any): Promise<number> {
+  if (!firm) return 3;
+  const [{ plans }, eff] = await Promise.all([
+    loadCatalogueAndTax(ctx),
+    getEffectivePlanForOwner(ctx, { ownerKey: `firm:${firm._id}`, firmId: firm._id }),
+  ]);
+  const baseLimit = getFirmSeatLimit(firm);
+  if (eff.subscription && (eff.subscription.status === "active" || eff.subscription.status === "trialing")) {
+    const catalogueSeats = plans[eff.planId]?.quotas.seatLimit ?? baseLimit;
+    return Math.max(baseLimit, catalogueSeats);
+  }
+  return baseLimit;
 }
 
 async function generateInviteTokenHash(seed: string): Promise<{ raw: string; hash: string }> {
@@ -104,7 +120,7 @@ export const getFirmDashboard = query({
       .filter((i) => i.status === "sent" || i.status === "overdue")
       .reduce((s, i) => s + i.amountInr + i.taxInr, 0);
 
-    const seatLimit = getFirmSeatLimit(firm);
+    const seatLimit = await resolveEffectiveSeatLimit(ctx, firm);
     const activeTeamCount = team.filter((t) => t.active !== false).length;
 
     return {
@@ -171,7 +187,7 @@ export const addFirmMemberByEmail = mutation({
       ctx.db.get(args.firmId),
       ctx.db.query("memberships").withIndex("by_firm", (q) => q.eq("firmId", args.firmId)).collect(),
     ]);
-    const seatLimit = getFirmSeatLimit(firm);
+    const seatLimit = await resolveEffectiveSeatLimit(ctx, firm);
     const activeSeats = firmMembers.filter((m) => m.active !== false).length;
 
     const existing = await ctx.db
@@ -359,7 +375,7 @@ export const createFirmInvitation = mutation({
       ctx.db.query("firmInvitations").withIndex("by_firm", (q) => q.eq("firmId", args.firmId)).collect(),
     ]);
 
-    const seatLimit = getFirmSeatLimit(firm);
+    const seatLimit = await resolveEffectiveSeatLimit(ctx, firm);
     const activeMembers = memberships.filter((m) => m.active !== false).length;
     const activeInvites = existingInvites.filter(
       (i) => i.status === "pending" && i.expiresAt > Date.now(),
@@ -449,6 +465,16 @@ export const acceptFirmInvitation = mutation({
       .query("memberships")
       .withIndex("by_user_firm", (q) => q.eq("userId", userId).eq("firmId", inv.firmId))
       .unique();
+
+    const [firm, memberships] = await Promise.all([
+      ctx.db.get(inv.firmId),
+      ctx.db.query("memberships").withIndex("by_firm", (q) => q.eq("firmId", inv.firmId)).collect(),
+    ]);
+    const seatLimit = await resolveEffectiveSeatLimit(ctx, firm);
+    const activeSeats = memberships.filter((m) => m.active !== false).length;
+    if ((!existingMem || existingMem.active === false) && activeSeats >= seatLimit) {
+      throw new Error(`Firm seat quota reached (${activeSeats}/${seatLimit}). Ask the managing partner to upgrade seats.`);
+    }
 
     if (existingMem) {
       await ctx.db.patch(existingMem._id, {

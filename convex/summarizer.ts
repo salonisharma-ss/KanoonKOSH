@@ -393,6 +393,11 @@ export const analyzeDocument = action({
       throw new Error("Document text cannot be empty.");
     }
 
+    await ctx.runMutation(internal.billing.consumeMeteredUsage, {
+      userId,
+      metric: "docAnalyses",
+    });
+
     // Store full extracted text safely in Convex Storage (supports 1000-page docs without hitting 1 MiB DB cap)
     let storedTextId = args.extractedTextStorageId;
     if (!storedTextId) {
@@ -619,6 +624,11 @@ export const compareDocuments = action({
         rightAnalysisId: args.rightAnalysisId,
       },
     );
+
+    await ctx.runMutation(internal.billing.consumeMeteredUsage, {
+      userId,
+      metric: "multiDocOps",
+    });
 
     const langRule =
       args.language === "HI"

@@ -17,8 +17,8 @@ export const matterAccess = internalQuery({
   handler: async (ctx, { matterId }) => {
     const matter = await ctx.db.get(matterId);
     if (!matter) throw new Error("Matter not found");
-    await requireFirmMember(ctx, matter.firmId);
-    return { firmId: matter.firmId, matter };
+    const { userId } = await requireFirmMember(ctx, matter.firmId);
+    return { userId, firmId: matter.firmId, matter };
   },
 });
 
@@ -130,8 +130,14 @@ export const runResearch = action({
   }> => {
     const sensitivity = args.sensitivity ?? "privileged";
     const topK = args.topK ?? 8;
-    const { firmId } = await ctx.runQuery(internal.research.matterAccess, {
+    const { userId, firmId } = await ctx.runQuery(internal.research.matterAccess, {
       matterId: args.matterId,
+    });
+
+    await ctx.runMutation(internal.billing.consumeMeteredUsage, {
+      userId,
+      firmId,
+      metric: "researchOps",
     });
 
     // 1) retrieve from the grounded corpus (vector search — actions only)

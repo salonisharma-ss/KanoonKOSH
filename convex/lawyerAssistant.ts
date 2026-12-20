@@ -64,7 +64,7 @@ export const checkAdvocateAndChunks = internalQuery({
         passages.push({ caseName: c.caseName, text: c.text, sourceUrl: c.sourceUrl });
       }
     }
-    return passages;
+    return { userId, passages };
   },
 });
 
@@ -96,12 +96,23 @@ export const ask = action({
       vector: qvec,
       limit: 5,
     });
-    const passages: Array<{
-      caseName: string;
-      text: string;
-      sourceUrl?: string;
-    }> = await ctx.runQuery(internal.lawyerAssistant.checkAdvocateAndChunks, {
+    const {
+      userId,
+      passages,
+    }: {
+      userId: Id<"users">;
+      passages: Array<{
+        caseName: string;
+        text: string;
+        sourceUrl?: string;
+      }>;
+    } = await ctx.runQuery(internal.lawyerAssistant.checkAdvocateAndChunks, {
       ids: hits.map((h) => h._id as Id<"corpusChunks">),
+    });
+
+    await ctx.runMutation(internal.billing.consumeMeteredUsage, {
+      userId,
+      metric: "aiQueries",
     });
 
     const contextBlock =

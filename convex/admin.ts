@@ -15,7 +15,7 @@ import { ingestNormalizedRecordsHelper } from "./publicDiscovery";
 
 type AdminRole = "super_admin" | "verification_officer" | "compliance_auditor";
 
-async function assertAdminAccess(
+export async function assertAdminAccess(
   ctx: any,
   adminKey?: string,
   requiredRoles?: AdminRole[],
@@ -1191,6 +1191,68 @@ export const processPrivacyRequest = mutation({
       alreadyProcessed: false,
       status: "completed",
       executionSummary,
+    };
+  },
+});
+
+export const adminGetBillingMonitoring = query({
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    await assertAdminAccess(ctx, args.adminKey, ["super_admin", "compliance_auditor"]);
+
+    const [
+      planConfigs,
+      subscriptions,
+      payments,
+      invoices,
+      webhookLogs,
+      usageMeters,
+      ocrJobs,
+      backupRuns,
+    ] = await Promise.all([
+      ctx.db.query("planCatalogueConfigs").collect(),
+      ctx.db.query("subscriptions").order("desc").take(60),
+      ctx.db.query("billingPayments").order("desc").take(60),
+      ctx.db.query("billingInvoices").order("desc").take(60),
+      ctx.db.query("billingWebhookLogs").order("desc").take(60),
+      ctx.db.query("usageMeters").order("desc").take(60),
+      ctx.db.query("ocrJobs").order("desc").take(40),
+      ctx.db.query("backupRuns").order("desc").take(25),
+    ]);
+
+    const capturedRevenuePaise = payments
+      .filter((p) => p.status === "captured")
+      .reduce((sum, p) => sum + p.totalPaise, 0);
+    const failedPaymentsCount = payments.filter((p) => p.status === "failed").length;
+    const refundedPaymentsCount = payments.filter(
+      (p) => p.status === "refunded",
+    ).length;
+
+    return {
+      summary: {
+        activeSubscriptions: subscriptions.filter(
+          (s) => s.status === "active" || s.status === "trialing",
+        ).length,
+        pastDueSubscriptions: subscriptions.filter((s) => s.status === "past_due").length,
+        capturedRevenuePaise,
+        failedPaymentsCount,
+        refundedPaymentsCount,
+        invoicesIssued: invoices.length,
+        webhooksLogged: webhookLogs.length,
+        ocrQueuedOrActive: ocrJobs.filter(
+          (j) => j.status === "queued" || j.status === "processing",
+        ).length,
+        ocrFailed: ocrJobs.filter((j) => j.status === "failed").length,
+        latestBackupStatus: backupRuns[0]?.status ?? "none",
+      },
+      planConfigs,
+      subscriptions,
+      payments,
+      invoices,
+      webhookLogs,
+      usageMeters,
+      ocrJobs,
+      backupRuns,
     };
   },
 });

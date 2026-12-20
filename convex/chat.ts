@@ -506,6 +506,12 @@ export const respond = action({
     modelUsed: string;
   }> => {
     const authUserId = await getAuthUserId(ctx);
+    if (authUserId) {
+      await ctx.runMutation(internal.billing.consumeMeteredUsage, {
+        userId: authUserId,
+        metric: "aiQueries",
+      });
+    }
     const language: "EN" | "HI" = args.language ?? "EN";
     const guidedBlock = args.guidedQuery
       ? `\n[GUIDED LEGAL QUERY FORM]: Category=${args.guidedQuery.issueCategory || "General"}; Location=${args.guidedQuery.cityOrState || "Not stated"}; Counterparty=${args.guidedQuery.counterparty || "Not stated"}; Relief Sought=${args.guidedQuery.reliefSought || "Legal guidance"}; Deadline=${args.guidedQuery.urgentDate || "None specified"}`

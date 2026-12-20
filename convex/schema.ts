@@ -1179,4 +1179,261 @@ export default defineSchema({
     blockedUntil: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
+
+  // Phase 6: Commercial SaaS Subscription Catalogue, Billing, Metering, OCR Queue & Backups
+  planCatalogueConfigs: defineTable({
+    planId: v.union(v.literal("free"), v.literal("professional"), v.literal("enterprise")),
+    name: v.optional(v.string()),
+    monthlyInrPaise: v.number(),
+    annualInrPaise: v.number(),
+    trialDays: v.number(),
+    aiQueriesPerMonth: v.number(),
+    docAnalysesPerMonth: v.number(),
+    researchOpsPerMonth: v.number(),
+    multiDocOpsPerMonth: v.number(),
+    ocrPagesPerMonth: v.number(),
+    storageMb: v.number(),
+    seatLimit: v.number(),
+    gstEnabled: v.optional(v.boolean()),
+    gstRatePercent: v.optional(v.number()),
+    sacCode: v.optional(v.string()),
+    sellerLegalName: v.optional(v.string()),
+    sellerGstin: v.optional(v.string()),
+    sellerAddress: v.optional(v.string()),
+    sellerStateCode: v.optional(v.string()),
+    ownerApproved: v.optional(v.boolean()),
+    updatedBy: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_plan", ["planId"]),
+
+  billingCustomers: defineTable({
+    ownerKey: v.string(),
+    ownerType: v.union(v.literal("user"), v.literal("firm")),
+    userId: v.id("users"),
+    firmId: v.optional(v.id("firms")),
+    razorpayCustomerId: v.optional(v.string()),
+    billingName: v.string(),
+    billingEmail: v.string(),
+    billingPhone: v.optional(v.string()),
+    gstin: v.optional(v.string()),
+    billingAddress: v.optional(v.string()),
+    stateCode: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerKey"])
+    .index("by_firm", ["firmId"])
+    .index("by_user", ["userId"]),
+
+  subscriptions: defineTable({
+    ownerKey: v.string(),
+    ownerType: v.union(v.literal("user"), v.literal("firm")),
+    userId: v.id("users"),
+    firmId: v.optional(v.id("firms")),
+    planId: v.union(v.literal("free"), v.literal("professional"), v.literal("enterprise")),
+    interval: v.union(v.literal("monthly"), v.literal("annual")),
+    status: v.union(
+      v.literal("free"),
+      v.literal("trialing"),
+      v.literal("created"),
+      v.literal("active"),
+      v.literal("past_due"),
+      v.literal("cancelled"),
+      v.literal("expired"),
+      v.literal("halted"),
+    ),
+    razorpaySubscriptionId: v.optional(v.string()),
+    razorpayPlanId: v.optional(v.string()),
+    currentPeriodStart: v.number(),
+    currentPeriodEnd: v.number(),
+    trialEndsAt: v.optional(v.number()),
+    cancelAtPeriodEnd: v.boolean(),
+    cancelledAt: v.optional(v.number()),
+    pendingDowngradePlanId: v.optional(
+      v.union(v.literal("free"), v.literal("professional"), v.literal("enterprise")),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerKey"])
+    .index("by_firm", ["firmId"])
+    .index("by_user", ["userId"])
+    .index("by_rzp_sub", ["razorpaySubscriptionId"]),
+
+  billingPayments: defineTable({
+    ownerKey: v.string(),
+    ownerType: v.union(v.literal("user"), v.literal("firm")),
+    userId: v.id("users"),
+    firmId: v.optional(v.id("firms")),
+    subscriptionId: v.optional(v.id("subscriptions")),
+    planId: v.union(v.literal("free"), v.literal("professional"), v.literal("enterprise")),
+    interval: v.union(v.literal("monthly"), v.literal("annual")),
+    razorpayOrderId: v.optional(v.string()),
+    razorpayPaymentId: v.optional(v.string()),
+    razorpaySubscriptionId: v.optional(v.string()),
+    razorpaySignatureVerified: v.boolean(),
+    taxablePaise: v.number(),
+    gstPaise: v.number(),
+    totalPaise: v.number(),
+    currency: v.string(),
+    status: v.union(
+      v.literal("created"),
+      v.literal("authorized"),
+      v.literal("captured"),
+      v.literal("failed"),
+      v.literal("refunded"),
+      v.literal("disputed"),
+    ),
+    failureReason: v.optional(v.string()),
+    refundId: v.optional(v.string()),
+    refundedPaise: v.optional(v.number()),
+    refundedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerKey"])
+    .index("by_order", ["razorpayOrderId"])
+    .index("by_payment", ["razorpayPaymentId"])
+    .index("by_created", ["createdAt"]),
+
+  billingInvoices: defineTable({
+    invoiceNumber: v.string(),
+    ownerKey: v.string(),
+    ownerType: v.union(v.literal("user"), v.literal("firm")),
+    userId: v.id("users"),
+    firmId: v.optional(v.id("firms")),
+    paymentId: v.optional(v.id("billingPayments")),
+    subscriptionId: v.optional(v.id("subscriptions")),
+    planId: v.union(v.literal("free"), v.literal("professional"), v.literal("enterprise")),
+    planName: v.string(),
+    interval: v.union(v.literal("monthly"), v.literal("annual")),
+    customerName: v.string(),
+    customerEmail: v.string(),
+    customerGstin: v.optional(v.string()),
+    customerAddress: v.optional(v.string()),
+    sellerName: v.string(),
+    sellerGstin: v.string(),
+    sellerAddress: v.string(),
+    sacCode: v.string(),
+    taxRatePercent: v.number(),
+    taxablePaise: v.number(),
+    cgstPaise: v.number(),
+    sgstPaise: v.number(),
+    igstPaise: v.number(),
+    totalPaise: v.number(),
+    currency: v.string(),
+    status: v.union(v.literal("paid"), v.literal("refunded"), v.literal("void")),
+    periodStart: v.number(),
+    periodEnd: v.number(),
+    issuedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_owner", ["ownerKey"])
+    .index("by_payment", ["paymentId"])
+    .index("by_created", ["createdAt"]),
+
+  billingEvents: defineTable({
+    ownerKey: v.string(),
+    userId: v.optional(v.id("users")),
+    firmId: v.optional(v.id("firms")),
+    eventType: v.string(),
+    summary: v.string(),
+    metadata: v.optional(v.any()),
+    createdAt: v.number(),
+  })
+    .index("by_owner", ["ownerKey"])
+    .index("by_created", ["createdAt"]),
+
+  billingWebhookLogs: defineTable({
+    razorpayEventId: v.string(),
+    eventType: v.string(),
+    signatureValid: v.boolean(),
+    status: v.union(
+      v.literal("processed"),
+      v.literal("duplicate"),
+      v.literal("rejected"),
+      v.literal("failed"),
+    ),
+    payloadSummary: v.string(),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_event_id", ["razorpayEventId"])
+    .index("by_created", ["createdAt"]),
+
+  usageMeters: defineTable({
+    ownerKey: v.string(),
+    ownerType: v.union(v.literal("user"), v.literal("firm")),
+    userId: v.optional(v.id("users")),
+    firmId: v.optional(v.id("firms")),
+    periodKey: v.string(),
+    aiQueriesCount: v.number(),
+    docAnalysesCount: v.number(),
+    researchOpsCount: v.number(),
+    multiDocOpsCount: v.number(),
+    ocrPagesCount: v.number(),
+    storageBytesUsed: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner_period", ["ownerKey", "periodKey"])
+    .index("by_owner", ["ownerKey"]),
+
+  usageEvents: defineTable({
+    idempotencyKey: v.string(),
+    ownerKey: v.string(),
+    metric: v.union(
+      v.literal("aiQueries"),
+      v.literal("docAnalyses"),
+      v.literal("researchOps"),
+      v.literal("multiDocOps"),
+      v.literal("ocrPages"),
+      v.literal("storageBytes"),
+    ),
+    amount: v.number(),
+    periodKey: v.string(),
+    createdAt: v.number(),
+  }).index("by_idempotency", ["idempotencyKey"]),
+
+  ocrJobs: defineTable({
+    userId: v.id("users"),
+    firmId: v.optional(v.id("firms")),
+    title: v.string(),
+    fileName: v.string(),
+    storageId: v.optional(v.id("_storage")),
+    extractedTextStorageId: v.optional(v.id("_storage")),
+    totalPages: v.number(),
+    processedPages: v.number(),
+    ocrLanguage: v.optional(v.string()),
+    status: v.union(
+      v.literal("uploaded"),
+      v.literal("queued"),
+      v.literal("processing"),
+      v.literal("completed"),
+      v.literal("failed"),
+      v.literal("retry_available"),
+    ),
+    previewSnippet: v.optional(v.string()),
+    error: v.optional(v.string()),
+    attempts: v.number(),
+    idempotencyKey: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_firm", ["firmId"])
+    .index("by_status", ["status"]),
+
+  backupRuns: defineTable({
+    backupId: v.string(),
+    target: v.union(v.literal("s3_r2"), v.literal("local_snapshot")),
+    status: v.union(v.literal("completed"), v.literal("failed"), v.literal("verified_restore")),
+    tablesCount: v.number(),
+    recordsCount: v.number(),
+    checksumSha256: v.string(),
+    objectKey: v.optional(v.string()),
+    encrypted: v.boolean(),
+    triggeredBy: v.string(),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_created", ["createdAt"]),
 });
