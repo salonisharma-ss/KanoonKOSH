@@ -22,7 +22,9 @@ function resolveSafeRedirectBase(request: Request): string {
     // ignore
   }
   const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader.match(/(?:^|;\s*)(?:__Host-)?googleOAuthRedirectTo=([^;]+)/i);
+  const match = cookieHeader.match(
+    /(?:^|;\s*)(?:__Host-)?google(?:OAuth)?RedirectTo=([^;]+)/i,
+  );
   if (match && match[1]) {
     try {
       const decoded = decodeURIComponent(match[1]);
