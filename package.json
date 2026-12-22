@@ -25,7 +25,7 @@
     "lucide-react": "^1.47.0",
     "next": "^15.5.25",
     "pdfjs-dist": "^6.5.438",
-    "react": "^19.0.0",
+    "react": "^19.3.1",
     "react-dom": "^19.0.0",
     "tesseract.js": "^7.0.0"
   },
@@ -33,7 +33,7 @@
     "@edge-runtime/vm": "^4.0.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.10.0",
-    "@types/react": "^19.0.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
     "convex-test": "^0.0.35",
