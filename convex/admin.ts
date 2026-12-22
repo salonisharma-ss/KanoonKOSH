@@ -9,7 +9,6 @@ import {
   createNotification,
   currentUserId,
   getUserProfile,
-  hasSessionMfaApproval,
 } from "./model/access";
 import { ingestNormalizedRecordsHelper } from "./publicDiscovery";
 
@@ -38,14 +37,6 @@ export async function assertAdminAccess(
         .withIndex("by_email", (q: any) => q.eq("email", email))
         .unique();
       if (adminRow && adminRow.active) {
-        if (adminRow.mfaRequired) {
-          const mfaApproved = await hasSessionMfaApproval(ctx, userId);
-          if (!mfaApproved) {
-            throw new Error(
-              "ADMIN_MFA_REQUIRED: Two-factor verification is required for your administrator session.",
-            );
-          }
-        }
         if (requiredRoles && !requiredRoles.includes(adminRow.role)) {
           throw new Error(`Forbidden: Requires ${requiredRoles.join(" or ")} permissions.`);
         }
@@ -1011,14 +1002,13 @@ export const getMyAdminStatus = query({
     if (!row || !row.active) {
       return { signedIn: true, isAdmin: false, email, mfaRequired: false, mfaVerified: true };
     }
-    const mfaVerified = row.mfaRequired ? await hasSessionMfaApproval(ctx, userId) : true;
     return {
       signedIn: true,
       isAdmin: true,
       email,
       role: row.role,
-      mfaRequired: row.mfaRequired,
-      mfaVerified,
+      mfaRequired: false,
+      mfaVerified: true,
     };
   },
 });

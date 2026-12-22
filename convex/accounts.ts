@@ -17,7 +17,6 @@ import {
   createNotification,
   currentUserId,
   getUserProfile,
-  isSessionMfaSatisfied,
   requireUser,
 } from "./model/access";
 
@@ -379,13 +378,11 @@ export const verifyPortalLogin = mutation({
       );
     }
 
-    const mfaRequired = !(await isSessionMfaSatisfied(ctx, userId, profile));
-
     return {
       needsOnboarding: false as const,
       accountType: profile.accountType,
       redirectTo: profile.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
-      mfaRequired,
+      mfaRequired: false,
       mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",
       suggestedName: profile.displayName ?? user?.name ?? "",
       suggestedEmail: profile.email ?? user?.email ?? "",
@@ -457,9 +454,9 @@ export const me = query({
       legalTopic: profile.legalTopic ?? null,
       emailVerified: Boolean(profile.emailVerified || user?.emailVerificationTime),
       mobileVerified: profile.mobileVerified ?? false,
-      mfaEnabled: Boolean(profile.mfaEnabled),
+      mfaEnabled: false,
       mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",
-      mfaRequiredForSession: !(await isSessionMfaSatisfied(ctx, userId, profile)),
+      mfaRequiredForSession: false,
       consentSettings: profile.consentSettings ?? {
         aiProcessing: true,
         lawyerDiscovery: true,
@@ -762,11 +759,11 @@ export const requestPasswordReset = action({
     return {
       ok: true,
       message: dispatched.deliveredExternal
-        ? "Password reset verification code has been emailed to your registered address."
+        ? "Password reset instructions have been emailed to your registered address."
         : isStrictOtpMode()
           ? "Password reset instructions have been sent to your registered email."
-          : "Password reset token generated. Use the reset link or 6-digit code below (live email/SMS delivery activates when provider keys are configured).",
-      ...(hideCodeFromClient ? {} : { resetToken: rawToken, otpCode }),
+          : "Password reset link generated below.",
+      ...(hideCodeFromClient ? {} : { resetToken: rawToken }),
       expiresInMinutes: 15,
     };
   },

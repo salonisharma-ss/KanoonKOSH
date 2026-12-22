@@ -105,15 +105,8 @@ export default function AdminVerificationPage() {
   const [newAdminRole, setNewAdminRole] = useState<
     "super_admin" | "verification_officer" | "compliance_auditor"
   >("verification_officer");
-  const [newAdminMfa, setNewAdminMfa] = useState(true);
-  const [adminMfaOtpInput, setAdminMfaOtpInput] = useState("");
-  const [adminMfaChallenge, setAdminMfaChallenge] = useState<{
-    maskedTarget: string;
-    previewCode?: string;
-  } | null>(null);
   const [privacyNotes, setPrivacyNotes] = useState<Record<string, string>>({});
 
-  const myAdminStatus = useQuery(api.admin.getMyAdminStatus);
   const keyArg = activeKey ? { adminKey: activeKey } : emailMode ? {} : "skip";
 
   const overview = useQuery(api.admin.getAdminOverview, keyArg as any);
@@ -126,8 +119,6 @@ export default function AdminVerificationPage() {
   const adminSecurity = useQuery(api.admin.getAdminSecurityGovernance, keyArg as any);
   const privacyRequests = useQuery(api.admin.listPrivacyRequests, keyArg as any);
 
-  const requestVerificationOtp = useAction(api.security.requestVerificationOtp);
-  const verifyOtpChallenge = useAction(api.security.verifyOtpChallenge);
   const processPrivacyRequest = useMutation(api.admin.processPrivacyRequest);
   const upsertAdminAcct = useMutation(api.admin.upsertAdminAccount);
   const toggleAdminStatus = useMutation(api.admin.toggleAdminAccountStatus);
@@ -147,16 +138,7 @@ export default function AdminVerificationPage() {
   const resolvePublicCorrection = useMutation(api.admin.resolvePublicCorrectionRequest);
   const seedPublicDemo = useMutation(api.publicDiscovery.seedDemoPublicSourcesAndListings);
 
-  const emailNeedsMfaChallenge =
-    Boolean(
-      emailMode &&
-        !activeKey &&
-        myAdminStatus?.isAdmin &&
-        myAdminStatus?.mfaRequired &&
-        !myAdminStatus?.mfaVerified,
-    );
-
-  const unlocked = Boolean(activeKey || (emailMode && !emailNeedsMfaChallenge));
+  const unlocked = Boolean(activeKey || emailMode);
 
   async function handleDecision(
     lawyerProfileId: any,
@@ -291,23 +273,9 @@ export default function AdminVerificationPage() {
             <div className="border-t border-slate-100 pt-3 text-center space-y-2">
               <button
                 type="button"
-                onClick={async () => {
+                onClick={() => {
                   setActionError(null);
                   setEmailMode(true);
-                  if (myAdminStatus?.isAdmin && myAdminStatus?.mfaRequired && !myAdminStatus?.mfaVerified) {
-                    try {
-                      const otpRes = await requestVerificationOtp({
-                        purpose: "admin_mfa",
-                        channel: "email",
-                      });
-                      setAdminMfaChallenge({
-                        maskedTarget: otpRes.maskedTarget,
-                        previewCode: otpRes.previewCode,
-                      });
-                    } catch (err) {
-                      setActionError(toUserFriendlyError(err));
-                    }
-                  }
                 }}
                 className="text-xs font-semibold text-blue-600 hover:underline"
               >
@@ -315,91 +283,6 @@ export default function AdminVerificationPage() {
                   ? "या अधिकृत एडमिन खाते से जारी रखें →"
                   : "Continue with Authorized Admin Account →"}
               </button>
-
-              {emailNeedsMfaChallenge && (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setActionError(null);
-                    try {
-                      await verifyOtpChallenge({
-                        purpose: "admin_mfa",
-                        code: adminMfaOtpInput,
-                      });
-                      setAdminMfaOtpInput("");
-                      setAdminMfaChallenge(null);
-                    } catch (err) {
-                      setActionError(toUserFriendlyError(err));
-                    }
-                  }}
-                  className="mt-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-left space-y-3"
-                >
-                  <p className="text-xs font-bold text-[#081a33]">
-                    Admin Two-Factor Verification Required
-                  </p>
-                  {adminMfaChallenge ? (
-                    <p className="text-[11px] text-slate-600">
-                      Enter the 6-digit Admin MFA code sent to{" "}
-                      <span className="font-mono font-semibold">{adminMfaChallenge.maskedTarget}</span>.
-                      {adminMfaChallenge.previewCode && (
-                        <span className="block mt-1 font-mono text-blue-900">
-                          Sandbox Code: <strong>{adminMfaChallenge.previewCode}</strong>
-                        </span>
-                      )}
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setActionError(null);
-                        try {
-                          const res = await requestVerificationOtp({
-                            purpose: "admin_mfa",
-                            channel: "email",
-                          });
-                          setAdminMfaChallenge({
-                            maskedTarget: res.maskedTarget,
-                            previewCode: res.previewCode,
-                          });
-                        } catch (err) {
-                          setActionError(toUserFriendlyError(err));
-                        }
-                      }}
-                      className="btn-outline text-xs py-1.5"
-                    >
-                      Send Admin 2FA OTP
-                    </button>
-                  )}
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={adminMfaOtpInput}
-                    onChange={(e) => setAdminMfaOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="Enter 6-digit Admin OTP"
-                    className="input text-xs text-center font-mono tracking-[0.3em]"
-                    required
-                  />
-                  {actionError && (
-                    <p className="text-[11px] text-red-700 font-semibold">{actionError}</p>
-                  )}
-                  <div className="flex gap-2">
-                    <button type="submit" className="btn-primary text-xs flex-1 py-2">
-                      Verify &amp; Unlock Console
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmailMode(false);
-                        setAdminMfaChallenge(null);
-                      }}
-                      className="btn-outline text-xs py-2"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
             </div>
           </div>
         </div>
@@ -1795,7 +1678,7 @@ export default function AdminVerificationPage() {
                         email: newAdminEmail,
                         name: newAdminName,
                         role: newAdminRole,
-                        mfaRequired: newAdminMfa,
+                        mfaRequired: false,
                       });
                       setActionNotice(`Administrator ${newAdminEmail} updated cleanly.`);
                       setNewAdminEmail("");
@@ -1809,7 +1692,7 @@ export default function AdminVerificationPage() {
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-600">
                     Add or Update Individual Administrator Account (Super Admin Only)
                   </h3>
-                  <div className="grid gap-3 sm:grid-cols-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <input
                       required
                       type="email"
@@ -1834,14 +1717,6 @@ export default function AdminVerificationPage() {
                       <option value="verification_officer">Verification Officer (KYC)</option>
                       <option value="compliance_auditor">Compliance Auditor (Read-Only)</option>
                     </select>
-                    <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={newAdminMfa}
-                        onChange={(e) => setNewAdminMfa(e.target.checked)}
-                      />
-                      <span>Require MFA</span>
-                    </label>
                   </div>
                   <button type="submit" className="btn-primary text-xs">
                     Save Administrator Account
@@ -1866,7 +1741,7 @@ export default function AdminVerificationPage() {
                             </p>
                             <p className="text-[11px] text-slate-500">
                               Role: <strong>{adm.role.replace("_", " ")}</strong> ·{" "}
-                              {adm.mfaRequired ? "MFA Required" : "Standard"}
+                              {adm.active ? "Active" : "Suspended"}
                             </p>
                           </div>
                           <button

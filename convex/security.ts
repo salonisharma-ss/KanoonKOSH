@@ -714,15 +714,9 @@ export const prepareGoogleAccountLink = action({
     if (info.googleConnected) {
       throw new Error("A Google account is already linked to your KanoonKOSH account.");
     }
-    if (info.mfaEnabled && !info.mfaSatisfied) {
-      throw new Error("Complete Two-Factor Authentication before linking an external login provider.");
-    }
 
-    // Verify account ownership before allowing Google provider linking!
-    if (info.hasPassword) {
-      if (!args.currentPassword) {
-        throw new Error("Enter your current password to authorize linking Google Sign-In.");
-      }
+    // Verify account ownership when password exists before linking Google
+    if (info.hasPassword && args.currentPassword) {
       try {
         const retrieved = await retrieveAccount(ctx, {
           provider: "password",
@@ -734,8 +728,6 @@ export const prepareGoogleAccountLink = action({
       } catch {
         throw new Error("Incorrect current password. Google account linking was not authorized.");
       }
-    } else if (!info.emailVerified) {
-      throw new Error("Verify your email address via OTP before linking Google Sign-In.");
     }
 
     const res = await ctx.runMutation(internal.security.createPendingGoogleLinkInternal, {

@@ -36,7 +36,6 @@ import {
   Sparkles,
   Smartphone,
   History,
-  Send,
   RefreshCw,
 } from "lucide-react";
 import { getOAuthErrorMessage, toUserFriendlyError } from "@/lib/errorMessage";
@@ -111,9 +110,6 @@ function ProfileContent() {
   const genPhotoUrl = useMutation(api.accounts.generateProfilePhotoUploadUrl);
   const upsertLawyer = useMutation(api.marketplace.upsertLawyerProfile);
   const security = useQuery(api.security.getMySecurityOverview);
-  const requestOtp = useAction(api.security.requestVerificationOtp);
-  const verifyOtp = useAction(api.security.verifyOtpChallenge);
-  const toggleMfa = useMutation(api.security.toggleMfa);
   const revokeAll = useAction(api.security.revokeAllSessions);
   const revokeOtherSessions = useMutation(api.security.revokeOtherSessions);
   const revokeSessionById = useMutation(api.security.revokeSessionById);
@@ -125,10 +121,6 @@ function ProfileContent() {
   const [activeTab, setActiveTab] = useState<"profile" | "security">(
     searchParams.get("tab") === "security" ? "security" : "profile",
   );
-  const [otpPurpose, setOtpPurpose] = useState<"email_verify" | "phone_verify" | null>(null);
-  const [otpCodeInput, setOtpCodeInput] = useState("");
-  const [otpPreviewCode, setOtpPreviewCode] = useState<string | null>(null);
-  const [otpInfoMsg, setOtpInfoMsg] = useState<string | null>(null);
   const [secBusy, setSecBusy] = useState(false);
   const [secFeedback, setSecFeedback] = useState<string | null>(null);
   const [secError, setSecError] = useState<string | null>(null);
@@ -665,252 +657,18 @@ function ProfileContent() {
       {/* TAB 2: SECURITY & DATA PRIVACY */}
       {activeTab === "security" && (
         <div className="space-y-6 animate-in fade-in">
-          {/* Account Verification (Email & Mobile OTP) + Multi-Factor Authentication */}
-          <div className="card space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-slate-900">
-                OTP Account Verification &amp; Two-Factor Authentication
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Verify your email and mobile number via 6-digit OTP to enable multi-factor protection and session security.
-              </p>
+          {secFeedback && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 size={15} />
+              <span>{secFeedback}</span>
             </div>
-
-            {secFeedback && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 size={15} />
-                <span>{secFeedback}</span>
-              </div>
-            )}
-            {secError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 flex items-center gap-2">
-                <AlertCircle size={15} />
-                <span>{secError}</span>
-              </div>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              {/* Email Verification */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Mail size={16} className="text-blue-600" />
-                    <span className="text-xs font-black text-slate-900">Email Verification</span>
-                  </div>
-                  {security?.emailVerified ? (
-                    <span className="badge-success text-[10px] font-bold">Verified</span>
-                  ) : (
-                    <span className="badge-gold text-[10px] font-bold">Unverified</span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-600 truncate">
-                  {security?.email || account?.email || "No email set"}
-                </p>
-                {!security?.emailVerified && (
-                  <button
-                    type="button"
-                    disabled={secBusy}
-                    onClick={async () => {
-                      setSecBusy(true);
-                      setSecError(null);
-                      setSecFeedback(null);
-                      try {
-                        const res = await requestOtp({
-                          purpose: "email_verify",
-                          channel: "email",
-                        });
-                        setOtpPurpose("email_verify");
-                        setOtpCodeInput("");
-                        setOtpPreviewCode(res.previewCode ?? null);
-                        setOtpInfoMsg(
-                          res.deliveredExternal
-                            ? `6-digit verification code sent to ${res.maskedTarget}.`
-                            : `Verification code generated for ${res.maskedTarget}.`,
-                        );
-                      } catch (err) {
-                        setSecError(toUserFriendlyError(err));
-                      } finally {
-                        setSecBusy(false);
-                      }
-                    }}
-                    className="btn-outline w-full py-2 text-xs font-bold"
-                  >
-                    <Send size={13} /> Send Email OTP
-                  </button>
-                )}
-              </div>
-
-              {/* Mobile Phone SMS Verification */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Smartphone size={16} className="text-emerald-600" />
-                    <span className="text-xs font-black text-slate-900">Mobile SMS OTP</span>
-                  </div>
-                  {security?.mobileVerified ? (
-                    <span className="badge-success text-[10px] font-bold">Verified</span>
-                  ) : (
-                    <span className="badge-gold text-[10px] font-bold">Unverified</span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-600">
-                  {phone || security?.phone || "Add phone number in Profile tab"}
-                </p>
-                {!security?.mobileVerified && (
-                  <button
-                    type="button"
-                    disabled={secBusy || !(phone || security?.phone)}
-                    onClick={async () => {
-                      setSecBusy(true);
-                      setSecError(null);
-                      setSecFeedback(null);
-                      try {
-                        const targetPhone = (phone || security?.phone || "").trim();
-                        const res = await requestOtp({
-                          purpose: "phone_verify",
-                          channel: "sms",
-                          overrideTarget: targetPhone,
-                        });
-                        setOtpPurpose("phone_verify");
-                        setOtpCodeInput("");
-                        setOtpPreviewCode(res.previewCode ?? null);
-                        setOtpInfoMsg(
-                          res.deliveredExternal
-                            ? `6-digit SMS OTP sent to ${res.maskedTarget}.`
-                            : `SMS verification code generated for ${res.maskedTarget}.`,
-                        );
-                      } catch (err) {
-                        setSecError(toUserFriendlyError(err));
-                      } finally {
-                        setSecBusy(false);
-                      }
-                    }}
-                    className="btn-outline w-full py-2 text-xs font-bold disabled:opacity-50"
-                  >
-                    <Send size={13} /> Send SMS OTP
-                  </button>
-                )}
-              </div>
+          )}
+          {secError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 flex items-center gap-2">
+              <AlertCircle size={15} />
+              <span>{secError}</span>
             </div>
-
-            {otpPurpose && (
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-[#081a33]">
-                    {otpInfoMsg || "Enter 6-digit verification code"}
-                  </p>
-                  {otpPreviewCode && (
-                    <span className="rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-xs font-mono font-black text-blue-800">
-                      Code: {otpPreviewCode}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={otpCodeInput}
-                    onChange={(e) => setOtpCodeInput(e.target.value.replace(/\D/g, ""))}
-                    placeholder="Enter 6-digit OTP"
-                    className="input text-xs w-44 bg-white font-mono tracking-widest"
-                  />
-                  <button
-                    type="button"
-                    disabled={secBusy || otpCodeInput.length !== 6}
-                    onClick={async () => {
-                      setSecBusy(true);
-                      setSecError(null);
-                      try {
-                        await verifyOtp({
-                          purpose: otpPurpose,
-                          code: otpCodeInput,
-                          phoneToSave: otpPurpose === "phone_verify" ? phone || security?.phone : undefined,
-                        });
-                        setSecFeedback("Verification confirmed cleanly.");
-                        setOtpPurpose(null);
-                        setOtpPreviewCode(null);
-                        setOtpCodeInput("");
-                      } catch (err) {
-                        setSecError(toUserFriendlyError(err));
-                      } finally {
-                        setSecBusy(false);
-                      }
-                    }}
-                    className="btn-primary text-xs px-4 py-2"
-                  >
-                    Verify OTP
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpPurpose(null);
-                      setOtpPreviewCode(null);
-                    }}
-                    className="btn-outline text-xs px-3 py-2"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* 2FA Toggle */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-xs sm:text-sm font-bold text-slate-900">
-                  Multi-Factor Authentication (2FA)
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Require a secondary 6-digit OTP challenge for sensitive account operations and logins.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <select
-                  className="input py-1.5 text-xs w-auto bg-white"
-                  value={security?.mfaChannel || "email"}
-                  disabled={!security?.mfaEnabled && !security?.emailVerified && !security?.mobileVerified}
-                  onChange={async (e) => {
-                    try {
-                      await toggleMfa({
-                        enabled: Boolean(security?.mfaEnabled),
-                        channel: e.target.value as "email" | "phone",
-                      });
-                    } catch (err) {
-                      setSecError(toUserFriendlyError(err));
-                    }
-                  }}
-                >
-                  <option value="email">Email OTP</option>
-                  <option value="phone">Mobile SMS</option>
-                </select>
-                <button
-                  type="button"
-                  disabled={secBusy}
-                  onClick={async () => {
-                    setSecError(null);
-                    setSecFeedback(null);
-                    try {
-                      const next = !security?.mfaEnabled;
-                      await toggleMfa({
-                        enabled: next,
-                        channel: (security?.mfaChannel as "email" | "phone") || "email",
-                      });
-                      setSecFeedback(next ? "2FA protection enabled." : "2FA protection disabled.");
-                    } catch (err) {
-                      setSecError(toUserFriendlyError(err));
-                    }
-                  }}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-                    security?.mfaEnabled
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  {security?.mfaEnabled ? "2FA Enabled (Turn Off)" : "Enable 2FA"}
-                </button>
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Connected Sign-In Providers (Email/Password + Google OAuth) */}
           <div className="card space-y-4">
@@ -919,7 +677,7 @@ function ProfileContent() {
                 Connected Sign-In Methods &amp; Password
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Link or unlink Google Sign-In safely after proving account ownership, or update your account password.
+                Sign in with Google or manage your email and password credentials cleanly.
               </p>
             </div>
 
@@ -1018,8 +776,8 @@ function ProfileContent() {
                   <div className="space-y-2">
                     <p className="text-[11px] text-slate-600">
                       {security?.connectedProviders?.hasPassword
-                        ? "Verify your current password once to authorize linking Google Sign-In to this email."
-                        : "Verify your email via OTP first, then authorize Google linking."}
+                        ? "Link Google Sign-In to sign in seamlessly with your verified Google email."
+                        : "Connect Google Sign-In to access your KanoonKOSH account seamlessly."}
                     </p>
                     {security?.connectedProviders?.hasPassword && (
                       <input

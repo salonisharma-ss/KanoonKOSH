@@ -86,7 +86,7 @@ function ResetPasswordForm() {
 
             <h1 className="text-2xl font-black text-[#081a33]">{t.pages.resetTitle}</h1>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
-              Enter your email, verification token or 6-digit code, and your new password.
+              Enter your email, reset token, and your new password.
             </p>
 
             {!done ? (
@@ -113,7 +113,7 @@ function ResetPasswordForm() {
 
                 <div>
                   <label className="label" htmlFor="rp-token">
-                    Reset Token or 6-Digit Code *
+                    Reset Token *
                   </label>
                   <div className="relative">
                     <KeyRound
@@ -125,7 +125,7 @@ function ResetPasswordForm() {
                       type="text"
                       required
                       className="input !pl-11 font-mono text-xs"
-                      placeholder="Paste reset token or 6-digit code"
+                      placeholder="Paste reset token"
                       value={tokenOrCode}
                       onChange={(e) => setTokenOrCode(e.target.value)}
                     />

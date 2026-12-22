@@ -167,8 +167,6 @@ export default function AuthForm({
   const verifyPortalLogin = useMutation(api.accounts.verifyPortalLogin);
   const checkLoginThrottle = useMutation(api.security.checkLoginThrottleAndRecordFailure);
   const recordSignInActivity = useMutation(api.security.recordSignInActivity);
-  const requestVerificationOtp = useAction(api.security.requestVerificationOtp);
-  const verifyOtpChallenge = useAction(api.security.verifyOtpChallenge);
   const { t } = useLanguage();
 
   const [flow, setFlow] = useState<"signIn" | "signUp">(defaultFlow);
@@ -216,13 +214,6 @@ export default function AuthForm({
 
   // Holds the post-signIn Convex mutation until the WebSocket connection finishes authenticating.
   const [pendingStep, setPendingStep] = useState<PendingPostAuth | null>(null);
-  const [mfaChallenge, setMfaChallenge] = useState<{
-    redirectTo: string;
-    channel: "email" | "sms";
-    maskedTarget: string;
-    previewCode?: string;
-    code: string;
-  } | null>(null);
   const runningPostAuthRef = useRef(false);
   const handledOAuthCallbackRef = useRef(false);
 
@@ -278,22 +269,6 @@ export default function AuthForm({
         } catch {
           // ignore
         }
-        if (me.mfaRequiredForSession) {
-          const channel = me.mfaChannel === "phone" ? "sms" : "email";
-          const otpRes = await requestVerificationOtp({
-            purpose: "mfa_challenge",
-            channel,
-          });
-          setMfaChallenge({
-            redirectTo: me.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
-            channel,
-            maskedTarget: otpRes.maskedTarget,
-            previewCode: otpRes.previewCode,
-            code: "",
-          });
-          setSuccess("Two-factor verification required. Enter the 6-digit code sent to your account.");
-          return;
-        }
         await recordSignInActivity({ summary: "Google OIDC workspace sign-in" }).catch(() => undefined);
         setSuccess("Google sign-in verified! Opening your workspace...");
         router.replace(me.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
@@ -307,7 +282,6 @@ export default function AuthForm({
     isAuthenticated,
     me,
     pendingStep,
-    requestVerificationOtp,
     recordSignInActivity,
     router,
   ]);
@@ -381,28 +355,10 @@ export default function AuthForm({
             setBusy(false);
             return;
           }
-          if (verified.mfaRequired) {
-            const channel = verified.mfaChannel === "phone" ? "sms" : "email";
-            const otpRes = await requestVerificationOtp({
-              purpose: "mfa_challenge",
-              channel,
-            });
-            setMfaChallenge({
-              redirectTo: verified.redirectTo,
-              channel,
-              maskedTarget: otpRes.maskedTarget,
-              previewCode: otpRes.previewCode,
-              code: "",
-            });
-            setPendingStep(null);
-            setBusy(false);
-            setSuccess("Two-factor verification required. Enter the 6-digit code sent to your account.");
-          } else {
-            await recordSignInActivity({ summary: "Email & password sign-in" }).catch(() => undefined);
-            setSuccess("Sign in successful! Redirecting to your workspace...");
-            setPendingStep(null);
-            router.push(verified.redirectTo);
-          }
+          await recordSignInActivity({ summary: "Email & password sign-in" }).catch(() => undefined);
+          setSuccess("Sign in successful! Redirecting to your workspace...");
+          setPendingStep(null);
+          router.push(verified.redirectTo);
         }
       } catch (caughtError) {
         setPendingStep(null);
@@ -415,53 +371,7 @@ export default function AuthForm({
         runningPostAuthRef.current = false;
       }
     })();
-  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, generateKycUploadUrl, runVerification, verifyPortalLogin, requestVerificationOtp, signOut, router]);
-
-  async function handleVerifyMfaSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!mfaChallenge) return;
-    setError(null);
-    setBusy(true);
-    try {
-      await verifyOtpChallenge({
-        purpose: "mfa_challenge",
-        code: mfaChallenge.code,
-      });
-      setSuccess("Two-factor authentication confirmed. Entering workspace...");
-      const dest = mfaChallenge.redirectTo;
-      setMfaChallenge(null);
-      router.push(dest);
-    } catch (caughtError) {
-      setError(toUserFriendlyError(caughtError, "Invalid 6-digit code. Please try again."));
-      setBusy(false);
-    }
-  }
-
-  async function handleResendMfa() {
-    if (!mfaChallenge) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const otpRes = await requestVerificationOtp({
-        purpose: "mfa_challenge",
-        channel: mfaChallenge.channel,
-      });
-      setMfaChallenge((prev) =>
-        prev
-          ? {
-              ...prev,
-              maskedTarget: otpRes.maskedTarget,
-              previewCode: otpRes.previewCode,
-            }
-          : null,
-      );
-      setSuccess("A fresh 6-digit verification code has been issued.");
-    } catch (caughtError) {
-      setError(toUserFriendlyError(caughtError, "Could not resend verification code."));
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [pendingStep, authLoading, isAuthenticated, completeRegistration, generateKycUploadUrl, runVerification, verifyPortalLogin, recordSignInActivity, signOut, router]);
 
   function toggleSpecialization(area: string) {
     setSelectedSpecializations((prev) => {
@@ -844,7 +754,7 @@ export default function AuthForm({
       </div>
 
       {/* Continue with Google OAuth 2.0 / OIDC */}
-      {!needsProfileCompletion && !mfaChallenge && (
+      {!needsProfileCompletion && (
         <div className="mb-5 space-y-3">
           <button
             type="button"
@@ -875,92 +785,7 @@ export default function AuthForm({
         </div>
       )}
 
-      {/* Form Fields or 2FA Step-Up */}
-      {mfaChallenge ? (
-        <form onSubmit={handleVerifyMfaSubmit} className="space-y-4">
-          <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-700 space-y-1.5">
-            <p className="font-bold text-[#081a33] flex items-center gap-1.5">
-              <ShieldCheck size={15} className="text-[#3157d5]" /> Two-Factor Authentication Required
-            </p>
-            <p>
-              Enter the 6-digit verification code sent via{" "}
-              <span className="font-semibold uppercase">{mfaChallenge.channel}</span> to{" "}
-              <span className="font-mono font-semibold">{mfaChallenge.maskedTarget}</span>.
-            </p>
-            {mfaChallenge.previewCode && (
-              <p className="rounded-lg bg-white px-2.5 py-1.5 border border-blue-200 font-mono text-[11px] text-blue-900">
-                Verification Code (Sandbox Preview): <strong>{mfaChallenge.previewCode}</strong>
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="label" htmlFor="mfa-otp-code">
-              6-Digit Security Code
-            </label>
-            <input
-              id="mfa-otp-code"
-              className="input font-mono text-center tracking-[0.35em] text-base font-bold"
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              placeholder="••••••"
-              required
-              value={mfaChallenge.code}
-              onChange={(e) =>
-                setMfaChallenge((prev) =>
-                  prev ? { ...prev, code: e.target.value.replace(/\D/g, "").slice(0, 6) } : null,
-                )
-              }
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs sm:text-sm text-red-700">
-              <AlertCircle size={17} className="mt-0.5 shrink-0" />
-              <div>{error}</div>
-            </div>
-          )}
-
-          {success && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-800">
-              <Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />
-              <div>{success}</div>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={busy || mfaChallenge.code.length !== 6}
-            className="btn-primary w-full py-3 font-bold text-sm"
-          >
-            {busy ? "Verifying 2FA..." : "Verify & Open Workspace"}
-          </button>
-
-          <div className="flex items-center justify-between text-xs pt-1">
-            <button
-              type="button"
-              onClick={() => void handleResendMfa()}
-              disabled={busy}
-              className="font-semibold text-[#3157d5] hover:underline"
-            >
-              Resend OTP Code
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                setMfaChallenge(null);
-                setError(null);
-                setSuccess(null);
-                await signOut();
-              }}
-              className="font-semibold text-red-600 hover:underline flex items-center gap-1"
-            >
-              <LogOut size={12} /> Cancel & Sign Out
-            </button>
-          </div>
-        </form>
-      ) : (
+      {/* Email / Password & Onboarding Form */}
       <form onSubmit={submit} className="space-y-4">
         {(isSignUp || needsProfileCompletion) && (
           <div>
@@ -1566,7 +1391,6 @@ export default function AuthForm({
           </div>
         )}
       </form>
-      )}
 
       {/* Trust Cues */}
       <div className="mt-5 border-t border-slate-100 pt-4">

@@ -224,7 +224,7 @@ export async function resolveUserForAuthCallback(
     }
   }
 
-  // No verified link request: ensure we NEVER silently auto-merge onto an existing email account!
+  // Auto-link verified Google emails (`emailVerified === true`) to any matching existing email/password account
   const existingUsersWithEmail = await ctx.db
     .query("users")
     .withIndex("email", (q) => q.eq("email", normalizedEmail))
@@ -236,16 +236,44 @@ export async function resolveUserForAuthCallback(
     )
     .unique();
 
-  if (existingUsersWithEmail.length > 0 || existingPasswordAccount !== null) {
-    await ctx.db.insert("oauthSecurityEvents", {
-      provider: args.provider.id || "google",
-      eventType: "account_conflict",
-      reason: "EMAIL_ACCOUNT_EXISTS_LINK_REQUIRED",
+  const matchedUser =
+    existingUsersWithEmail[0] ??
+    (existingPasswordAccount ? await ctx.db.get(existingPasswordAccount.userId) : null);
+
+  if (matchedUser) {
+    await ctx.db.patch(matchedUser._id, {
+      emailVerificationTime: matchedUser.emailVerificationTime ?? now,
+      ...(!matchedUser.name && cleanName ? { name: cleanName } : {}),
+      ...(cleanImage && !matchedUser.image ? { image: cleanImage } : {}),
+    });
+
+    const targetProfile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", matchedUser._id))
+      .unique();
+    if (targetProfile && !targetProfile.emailVerified) {
+      await ctx.db.patch(targetProfile._id, {
+        emailVerified: true,
+        emailVerifiedAt: now,
+      });
+    }
+
+    await ctx.db.insert("loginEvents", {
+      userId: matchedUser._id,
+      email: normalizedEmail,
+      eventType: "oauth_linked",
+      status: "success",
+      detail: "Verified Google account automatically linked to existing KanoonKOSH account",
       createdAt: now,
     });
-    throw new Error(
-      "EMAIL_ACCOUNT_EXISTS_LINK_REQUIRED: An account with this email already exists. Please sign in with your password and link Google securely from Profile -> Security.",
-    );
+    await ctx.db.insert("auditLogs", {
+      actorId: matchedUser._id,
+      action: "auth.provider_linked_auto",
+      resource: `users/${matchedUser._id}`,
+      metadata: { provider: "google", email: normalizedEmail },
+    });
+
+    return matchedUser._id;
   }
 
   // Brand-new Google user: insert clean user record; onboarding collects citizen/advocate role & profile.

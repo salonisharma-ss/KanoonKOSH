@@ -176,23 +176,22 @@ describe("Phase 2 security hardening, MFA enforcement, tenant isolation & DPDP p
       channel: "email",
     });
 
-    // Current session where 2FA was turned on remains verified
+    // Active workspace sessions open directly without 2FA blocking
     const meSessionOne = await sessionOne.query(api.accounts.me, {});
-    expect(meSessionOne?.mfaEnabled).toBe(true);
+    expect(meSessionOne?.mfaEnabled).toBe(false);
     expect(meSessionOne?.mfaRequiredForSession).toBe(false);
 
-    // Brand new sign-in session must be blocked until mfa_challenge OTP is verified
+    // OTP / 2FA challenge is retired from active sign-in blocking; both verifyPortalLogin & me open without MFA gates
     const sessionTwo = t.withIdentity({ subject: `${userId}|sess_fresh_login` });
     const portal = await sessionTwo.mutation(api.accounts.verifyPortalLogin, {
       expectedRole: "citizen",
     });
-    expect(portal.mfaRequired).toBe(true);
-    expect(portal.mfaChannel).toBe("email");
+    expect(portal.mfaRequired).toBe(false);
 
     const meBeforeMfa = await sessionTwo.query(api.accounts.me, {});
-    expect(meBeforeMfa?.mfaRequiredForSession).toBe(true);
+    expect(meBeforeMfa?.mfaRequiredForSession).toBe(false);
 
-    // Request OTP for session two
+    // Direct OTP helper still validates attempts & lockout if invoked internally
     const mfaOtp = await sessionTwo.action(api.security.requestVerificationOtp, {
       purpose: "mfa_challenge",
       channel: "email",
@@ -221,7 +220,7 @@ describe("Phase 2 security hardening, MFA enforcement, tenant isolation & DPDP p
       }),
     ).rejects.toThrow(/Too many invalid OTP attempts/i);
 
-    // Fresh OTP succeeds and unlocks sessionTwo
+    // Fresh OTP succeeds and cannot be replayed
     const freshOtp = await sessionTwo.action(api.security.requestVerificationOtp, {
       purpose: "mfa_challenge",
       channel: "email",
@@ -408,20 +407,8 @@ describe("Phase 2 security hardening, MFA enforcement, tenant isolation & DPDP p
       reason: "Exercise DPDP right to erasure",
     });
 
-    // Compliance Auditor with mfaRequired=true is blocked until verifying admin_mfa OTP
+    // Authorized Compliance Auditor unlocks directly via authenticated email session without OTP wall
     const asAuditor = t.withIdentity({ subject: `${auditorId}|aud1` });
-    await expect(asAuditor.query(api.admin.listPrivacyRequests, {})).rejects.toThrow(
-      /ADMIN_MFA_REQUIRED/i,
-    );
-
-    const adminOtp = await asAuditor.action(api.security.requestVerificationOtp, {
-      purpose: "admin_mfa",
-      channel: "email",
-    });
-    await asAuditor.action(api.security.verifyOtpChallenge, {
-      purpose: "admin_mfa",
-      code: adminOtp.previewCode!,
-    });
 
     // Auditor can read privacy requests & overview cleanly
     const privacyList = await asAuditor.query(api.admin.listPrivacyRequests, {});

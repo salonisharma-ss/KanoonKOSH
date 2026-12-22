@@ -226,11 +226,13 @@ describe("Advocate Practice Management, Drafting, Firm Permissions & Auth Edge C
     });
     expect(ghost.ok).toBe(true);
     expect(ghost.otpCode).toBeUndefined();
+    expect(ghost.resetToken).toBeUndefined();
 
     // Request password reset for valid user
     const req1 = await t.action(api.accounts.requestPasswordReset, { email: resetEmail });
     expect(req1.ok).toBe(true);
-    expect(req1.otpCode).toMatch(/^\d{6}$/);
+    expect(req1.otpCode).toBeUndefined();
+    expect(req1.resetToken).toBeTruthy();
 
     // 4 wrong attempts + 5th attempt triggers reset code lockout (stored atomically!)
     for (let i = 0; i < 4; i++) {
@@ -250,11 +252,11 @@ describe("Advocate Practice Management, Drafting, Firm Permissions & Auth Edge C
       }),
     ).rejects.toThrow(/Too many failed reset attempts/i);
 
-    // Original code is now locked out cleanly
+    // Original token is now locked out cleanly
     await expect(
       t.action(api.accounts.resetPassword, {
         email: resetEmail,
-        tokenOrCode: req1.otpCode!,
+        tokenOrCode: req1.resetToken!,
         newPassword: "NewStrongPassword123!",
       }),
     ).rejects.toThrow(/Invalid or expired|Too many/i);

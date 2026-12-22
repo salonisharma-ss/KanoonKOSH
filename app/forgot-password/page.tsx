@@ -115,14 +115,8 @@ export default function ForgotPasswordPage() {
                 {result.resetToken && (
                   <div className="rounded-xl border border-emerald-200 bg-white p-3 space-y-2 text-slate-700">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Verification Details (Valid {result.expiresInMinutes} mins)
+                      Reset Link Ready (Valid {result.expiresInMinutes} mins)
                     </p>
-                    {result.otpCode && (
-                      <p>
-                        6-Digit Verification Code:{" "}
-                        <strong className="font-mono text-sm text-[#081a33]">{result.otpCode}</strong>
-                      </p>
-                    )}
                     <Link
                       href={`/reset-password?email=${encodeURIComponent(
                         email.trim().toLowerCase(),

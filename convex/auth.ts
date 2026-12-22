@@ -32,7 +32,9 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
       checks: ["pkce", "state", "nonce"],
-      allowDangerousEmailAccountLinking: false,
+      // Verified primary Google emails are explicitly checked in `resolveUserForAuthCallback`
+      // (`args.profile.emailVerified === true`) before linking onto any matching user record.
+      allowDangerousEmailAccountLinking: true,
       authorization: {
         params: {
           scope: "openid email profile",
