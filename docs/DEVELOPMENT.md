@@ -42,7 +42,7 @@ npm run test:e2e
 
 Authenticated Playwright specs (`e2e/authenticated.spec.ts`) run cleanly only against an isolated **dev/staging** Convex deployment and skip automatically when credentials are absent:
 
-1. Copy staging environment keys into a gitignored `.env.e2e` file (`E2E_CITIZEN_EMAIL`, `E2E_CITIZEN_PASSWORD`, `E2E_ADVOCATE_EMAIL`, `E2E_ADVOCATE_PASSWORD`, optional `E2E_ADMIN_KEY`, `NEXT_PUBLIC_CONVEX_URL`, and `NEXT_PUBLIC_CONVEX_SITE_URL`).
+1. Copy staging environment keys into a gitignored `.env.e2e` file (`E2E_CONVEX_URL`, `E2E_CITIZEN_EMAIL`, `E2E_CITIZEN_PASSWORD`, `E2E_ADVOCATE_EMAIL`, `E2E_ADVOCATE_PASSWORD`, and optionally `E2E_ADMIN_KEY` + `E2E_ALLOW_ADMIN_TEST=1` for staging Admin verification). Ensure `.env.local` points to that isolated staging deployment before running `npm run build` so Next.js bundles the staging `NEXT_PUBLIC_CONVEX_URL`.
 2. Provision or inspect isolated staging accounts (restricted strictly to `.test` / `@example.com` emails and blocked against `prod:` deployments):
 
 ```bash
@@ -50,7 +50,7 @@ node scripts/e2e_staging_fixtures.mjs status
 node scripts/e2e_staging_fixtures.mjs seed
 ```
 
-3. Run `npm run test:e2e` — `e2e/run_e2e.mjs` automatically loads `.env.e2e` without storing credentials in tracked repository files.
+3. Build and run `npm run test:e2e` — `e2e/run_e2e.mjs` automatically loads `.env.e2e` without storing credentials in tracked repository files. Run `node scripts/e2e_staging_fixtures.mjs cleanup` afterward to remove synthetic `[E2E]` test records.
 
 
 To execute the 50-judgment Supreme Court & High Court NLP evaluation benchmark (`benchmarks/data/indian_legal_eval_50.json`):
