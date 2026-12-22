@@ -1,172 +1,171 @@
-# ⚖️ KanoonKOSH — Indian LegalTech & Practice Management Platform
+# KanoonKOSH (कानूनकोश)
 
-### Bilingual AI Legal Intelligence • Document Summarization • Chambers CRM • Advocate Marketplace
+**Intelligent Legal Analytics, Document Intelligence & Legal Practice Management Platform for India**
 
-<p align="center">
-  <strong>A production-ready LegalTech platform for grounded Indian legal guidance, PDF/DOCX notice analysis, client–advocate live consultations, and chambers practice management.</strong>
-</p>
-
-<p align="center">
-
-![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
-![Convex](https://img.shields.io/badge/Convex-Backend%20%26%20RAG-EE342F)
-![TailwindCSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-Tested-6E9F18?logo=vitest&logoColor=white)
-
-</p>
+KanoonKOSH is a full-stack Indian LegalTech web application built with **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS**, and **Convex**. It provides dedicated workspaces for citizens, practicing advocates, law firms, and platform administrators — combining bilingual (`English ↔ Hindi`) legal guidance, large-document summarization, citation-checked precedent research, dual-tier lawyer discovery, and chamber practice management.
 
 ---
 
-## 📌 About the Project
+## 1. Problem Statement
 
-The **Intelligent Legal Analytics & Legal Practice Management System** is a web-based AI platform designed to assist lawyers, legal researchers, law students, law firms, and citizens in working with complex Indian legal information.
+Both everyday citizens and legal practitioners in India face structural workflow friction:
+- Citizens struggle to understand lengthy legal notices, agreements, court orders, and recent criminal-law transitions (**BNS, BNSS, BSA 2023**) in everyday Hindi or English.
+- Advocates and small chambers often track clients, hearings, tasks, drafts, and billing across disconnected spreadsheets and paper diaries.
+- Generic AI chatbots can fabricate Indian case citations or risk exposing personally identifiable information (Aadhaar, PAN, mobile numbers) when uploading confidential filings.
+- Public lawyer listings frequently mix unverified directory entries with platform-registered advocates.
 
-Indian legal judgments, contracts, notices, and agreements are often lengthy, highly technical, and difficult to analyze manually. Traditional keyword-based legal search systems may require users to spend significant time locating relevant cases, sections, clauses, and precedents.
+## 2. Proposed Solution
 
-This project addresses these challenges by combining:
+KanoonKOSH unifies citizen legal literacy and advocate practice management inside role-isolated workspaces (`WorkspaceShell`), backed by deterministic Indian statutory extraction (`convex/lib/legalNlp.ts`, `convex/lib/citation.ts`), PII redaction (`convex/lib/pii.ts`), sensitivity-aware LLM routing (`convex/lib/llm.ts`), hybrid Google OAuth + PBKDF2 authentication, and strict separation between verified bookable advocates and read-only public listings on `/marketplace`.
 
-- Artificial Intelligence
-- Natural Language Processing
-- Transformer-based models
-- Large Language Models
-- Retrieval-Augmented Generation
-- Semantic Search
-- Named Entity Recognition
-- Legal Text Analytics
-- Explainable AI
-- Legal Practice Management
-
-into a unified LegalTech platform.
+> **Informational Notice:** AI summaries, extracted points, and assistant responses in KanoonKOSH are strictly informational aids grounded in provided documents or corpus sources and are not a substitute for formal advice from a qualified advocate.
 
 ---
 
-# 🎯 Problem Statement
+## 3. Main Features Implemented
 
-Legal professionals frequently work with documents containing hundreds of pages of procedural history, arguments, statutory references, precedents, and judicial observations.
+### Citizen Workspace (`/user-dashboard`, `/citizen`, `/summarizer`)
+- **Bilingual Live Interface (`EN ↔ HI`):** Instant English ↔ Hindi switcher persisted in browser storage and synced to signed-in user profiles (`accounts:setPreferredLanguage`).
+- **Guided Legal AI Assistant & Chat History:** Plain-language Q&A with a 7-field guided intake option, Aadhaar/PAN/phone PII masking before general-tier AI calls, and Pin / Rename / Search / Delete conversation controls (`ChatHistorySidebar.tsx`).
+- **Personal Cases, Calendar & Vault (`/user-dashboard`):** Case tracking timeline, `My Case Intelligence` plain-language breakdown, hearing calendar with scheduled 48-hour reminder notifications, versioned Document Vault, Legal Awareness Centre, support tickets, and DPDP data export / erasure requests.
+- **Consultation Booking & Messaging:** Search verified advocates on `/marketplace`, send consultation requests, and exchange booking messages inside `BookingChatModal.tsx`.
 
-Existing workflows can involve:
+### Advocate Practice Suite (`/dashboard`, `/dashboard/matter/[id]`, `/dashboard/leads`, `/advocate`)
+- **Chambers CRM & Matter Management:** 360° Client Drawer, matter intake/closure workflows, task tracking, hearing schedules, unified `.ics` calendar export, invoices, and time tracking.
+- **Versioned Document Management System (DMS):** Matter-wise storage with sharing controls (`firm_only` vs. `shared_client`), version history, annotations, and inline statutory review.
+- **Legal Drafting Studio & Privileged AI Assistant:** Clause library, versioned drafts, and grounded vector RAG precedent research (`convex/research.ts`).
+- **Advocate KYC & Bar Enrollment Upload:** Structured onboarding capturing Bar Council enrollment details, government ID (last 4 digits stored), passport photo, and Bar documents (`kycDocumentHelper.ts`).
 
-- Manual reading of lengthy judgments
-- Keyword-based searching
-- Repetitive legal research
-- Manual extraction of important sections and clauses
-- Fragmented case and client management
-- Separate systems for appointments and billing
-- Difficulty obtaining contextual information from large legal corpora
+### Law Firm Management (`/firm-admin`)
+- Multi-seat law firm workspace supporting member roles (`firm_admin`, `lawyer`), formal email invitations (`firmInvitations`), seat-limit enforcement (`Free/Basic: 3`, `Professional: 10`, `Enterprise: 50`), matter assignment, workload tracking, firm documents, and audit logs.
 
-General-purpose AI systems may also lack domain-specific optimization for Indian legal documents and can generate unsupported or inaccurate information.
+### Platform Admin Capabilities (`/admin`)
+- Delegated admin access controls (`super_admin`, `verification_officer`, `compliance_auditor`) alongside `ADMIN_ACCESS_KEY` and `ADMIN_EMAILS`.
+- Advocate KYC verification review, `barCouncilRolls` management, impersonation report handling, Dual Marketplace external source/correction moderation, billing/webhook/backup inspection (`AdminBillingPanel.tsx`), and safeguarded DPDP erasure processing (`processPrivacyRequest`).
 
-### The proposed platform addresses these challenges through an integrated AI-assisted legal intelligence and practice-management architecture.
+### Legal AI & Document Intelligence (`/summarizer`, `convex/legalIntel.ts`)
+- **Hybrid Extraction up to 1,000 Pages:** Browser `pdfjs-dist` parsing + OOXML `.docx` XML reader + Node API route `/api/extract-document` fallback + `tesseract.js` OCR and durable `ocrJobs` queue for scanned PDFs.
+- **Configurable Bilingual Output:** Independent **Explanation Language** (`Simple Hindi`, `Simple English`, `Hindi + English Side-by-Side`) and **Complexity Level** (`Very Simple`, `Simple`, `Detailed`, `Professional`), plus instant re-explanation without re-uploading (`reexplainSavedAnalysis`), `[Para X]` original excerpt viewer, follow-up document Q&A, 12-category Legal NER, chronological timeline, contract risk review, judgment comparison, and Word (`.docx`) / Print-PDF export.
 
 ---
 
-# 💡 Proposed Solution
+## 4. Technology Stack
 
-The platform follows a complete pipeline:
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | Next.js 15 (`App Router`), React 19, TypeScript 5.7, Tailwind CSS 3.4, `lucide-react` |
+| **Backend & Database** | Convex (73 application tables + `@convex-dev/auth` core tables, reactive queries/mutations, actions, vector index, blob `_storage`, cron jobs) |
+| **Authentication** | `@convex-dev/auth` + `@auth/core` (Google OAuth 2.0 / OIDC with PKCE/State/Nonce + fast Web Crypto PBKDF2-SHA256 & C++ Node Scrypt migration) |
+| **Document Parsing & OCR** | `pdfjs-dist` (local worker & CMaps in `public/pdfjs/`), `tesseract.js`, custom browser `.docx`/`.pdf` exporters (`lib/`) |
+| **AI & Legal NLP** | Sensitivity-aware routing (`convex/lib/llm.ts`: Groq / Gemini / deterministic fallback), `768`-dim embeddings, deterministic Legal NER & citation verifier |
+| **Billing & Webhooks** | Razorpay REST order/capture + constant-time HMAC-SHA256 webhook verification (`convex/razorpay.ts`, `convex/http.ts`) |
+| **Testing & CI** | Vitest + `convex-test` (`@edge-runtime/vm`), Playwright (`e2e/`), ESLint 9, GitHub Actions (`.github/workflows/ci.yml`) |
 
-```mermaid
-flowchart LR
-    A[Legal Document] --> B[Document Processing]
-    B --> C[OCR / Text Extraction]
-    C --> D[NLP Preprocessing]
-    D --> E[Legal NLP Analysis]
+---
 
-    E --> F[Summarization]
-    E --> G[NER & Clause Extraction]
-    E --> H[Semantic Embeddings]
+## 5. Repository Structure
 
-    H --> I[Vector Database]
-    I --> J[RAG Retrieval]
-
-    J --> K[LLM / Transformer]
-    K --> L[AI Legal Insights]
-
-    L --> M[Explainable Output]
-    M --> N[Web Dashboard]
+```text
+KanoonKOSH/
+├── README.md                     # Project overview, setup, commands, and status
+├── AGENTS.md                     # Coding agent guidelines & mandatory Git push policy
+├── THIRD_PARTY.md                # Dependency, font, API, and dataset license notices
+├── SECURITY.md                   # Implemented security controls & vulnerability reporting
+├── .env.example                  # Safe placeholder environment template
+├── .gitignore                    # Exclusion rules for secrets, backups, build & local artifacts
+├── .nvmrc                        # Target Node.js runtime version (22)
+├── package.json                  # Scripts and dependency manifest
+├── package-lock.json             # Locked dependency tree
+│
+├── .github/
+│   ├── dependabot.yml            # Automated npm & Actions dependency update checks
+│   ├── pull_request_template.md  # Pre-merge verification checklist
+│   └── workflows/ci.yml          # Automated lint, typecheck, test, benchmark, build & E2E gate
+│
+├── docs/                         # Reviewed public engineering documentation
+│   ├── README.md                 # Documentation index
+│   ├── ARCHITECTURE.md           # System architecture, 73-table schema & AI pipeline
+│   ├── DEVELOPMENT.md            # Local setup, scripts, tests & benchmark guide
+│   ├── DEPLOYMENT.md             # Generic Convex + Vercel deployment & webhook setup
+│   └── SECURITY.md               # Auth, upload validation, PII masking & HTTP header summary
+│
+├── app/                          # Next.js 15 App Router (24 pages + /api/extract-document)
+├── components/                   # Shared UI, WorkspaceShell, dashboards, billing & OCR panels
+├── convex/                       # Convex schema, backend modules, lib helpers & test suites
+├── lib/                          # Client parsers, extractors, i18n, error sanitization & exports
+├── public/                       # Static images, PDF.js worker & font/CMap assets
+├── scripts/                      # Backup, staging restore verification & Convex env helpers
+├── types/                        # Shared TypeScript interfaces
+├── e2e/                          # Playwright E2E runner and specifications
+└── benchmarks/                   # 50-judgment SC/HC reproducible NLP benchmark scripts & report
 ```
 
 ---
 
-## 📁 Project Architecture & Directory Structure
+## 6. Local Setup & Environment Configuration
 
-```
-Nayasetu-prod/
-├── app/                          # Next.js 15 App Router (Pages & Dynamic Routes)
-│   ├── layout.tsx                # Root layout with responsive styling & providers
-│   ├── page.tsx                  # Kanoon-AI style legal homepage & bento grid
-│   ├── about/                    # Academic project overview & team profiles
-│   ├── advocate/                 # BCI registration & verified advocate portal
-│   ├── auth/                     # Dedicated dual-role Citizen & Advocate auth
-│   ├── citizen/                  # Plain-language AI Legal Assistant & Notice Summarizer
-│   ├── dashboard/                # Lawyer Chambers Suite, CRM & Matter Briefs
-│   │   ├── leads/                # Client matter intake & inquiry workflow
-│   │   └── matter/[id]/          # Case brief & statutory evidentiary checklist
-│   ├── marketplace/              # Bar Council verified advocate directory
-│   ├── privacy/                  # DPDP Act 2023 compliance & PII redaction policy
-│   ├── profile/                  # Interactive user profile & settings
-│   └── updates/                  # Curated Supreme Court rulings & Gazette feed
-├── components/                   # Reusable UI & Layout Components
-│   ├── AuthForm.tsx              # Role-aware authentication form with BCI validation
-│   ├── Nav.tsx                   # Solid 2-column dropdown navigation bar
-│   └── Footer.tsx                # Statutory legal notice & project team footer
-├── lib/                          # Shared Utility Functions & Legal Constants
-│   ├── utils.ts                  # Client helpers, date formatting, and PII masking
-│   └── constants.ts              # Indian courts, new criminal codes & practice areas
-├── types/                        # Core TypeScript Interfaces & Data Models
-│   └── index.ts                  # Matter, Precedent, Notice, Profile & Query types
-├── convex/                       # Backend Cloud Functions & Real-time Services
-│   ├── schema.ts                 # Database schema with validation & indexes
-│   ├── auth.ts                   # Password & token authentication handlers
-│   ├── chat.ts                   # Grounded AI assistant conversation endpoints
-│   ├── drafting.ts               # Assisted legal pleading & petition generation
-│   ├── intake.ts                 # Case matter intake & client CRM actions
-│   ├── marketplace.ts            # Verified advocate directory queries & mutations
-│   └── updates.ts                # Real-time legal gazette & judgment updates
-├── public/                       # Static Assets & Curated Legal Imagery
-└── scripts/                      # Deployment and Environment Setup Scripts
-```
+### Prerequisites
+- **Node.js** `>= 20` (recommended: `22`, see [`.nvmrc`](.nvmrc))
+- **npm** (bundled with Node.js)
+- A free [Convex](https://convex.dev) account for local backend syncing (`npx convex dev`)
 
----
-
-## 🚀 Quick Start & Deployment
-
-### Local Development
-1. Install dependencies:
+### Installation Steps
+1. Clone the repository and install dependencies cleanly:
    ```bash
+   git clone https://github.com/salonisharma-ss/KanoonKOSH.git
+   cd KanoonKOSH
    npm ci
    ```
-2. Copy `.env.example` to `.env.local` and configure your Convex URL (`npx convex dev` sets this automatically).
-3. Start Next.js + Convex dev servers:
+2. Copy the placeholder environment template:
    ```bash
-   npm run dev
+   cp .env.example .env.local
    ```
-4. Verify checks:
+3. Initialize local Convex backend configuration (this populates `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL` in `.env.local`):
    ```bash
-   npm run typecheck && npm run typecheck:convex && npm test && npm run build
+   npx convex dev --once
    ```
-
-### Production Deployment (Convex + Vercel)
-1. Deploy the Convex production backend:
-   ```bash
-   npx convex deploy
-   ```
-2. Set production secrets in Convex (never commit `.env.local`):
-   ```bash
-   npx convex env set --prod GROQ_API_KEY "<your-key>"
-   npx convex env set --prod ADMIN_ACCESS_KEY "<your-admin-passphrase>"
-   npx convex env set --prod ADMIN_EMAILS "admin@yourdomain.com"
-   ```
-3. Import this GitHub repository in **Vercel** (`vercel.json` is pre-configured) and add:
-   - `NEXT_PUBLIC_CONVEX_URL` (your production Convex `.convex.cloud` URL)
-   - `NEXT_PUBLIC_CONVEX_SITE_URL` (your production Convex `.convex.site` URL)
+4. Configure optional AI, OAuth, Admin, and Billing variables using `npx convex env set <KEY> <VALUE>` (never commit `.env.local` or expose backend keys via `NEXT_PUBLIC_*`). See [`.env.example`](.env.example) and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 ---
 
-## 👥 Project Team
+## 7. Development, Testing & Verification Commands
 
-- **Saloni Sharma** — *Project Lead & AI Engineer*
-- **Raman** — *Legal NLP & Grounding Lead*
-- **Rohit Kumar Rai** — *Full-Stack & Systems Architect*
-- **Priyanshu Yadav** — *Frontend Engineer & UI/UX*
+| Command | Purpose |
+| :--- | :--- |
+| `npm run dev` | Runs Next.js (`dev:web`) and Convex (`dev:convex`) concurrently |
+| `npm run typecheck` | Runs strict TypeScript checks on Next.js app, components, and libs |
+| `npm run typecheck:convex` | Runs strict TypeScript checks on `convex/` backend code |
+| `npm run lint` | Runs ESLint across all workspace source files (`eslint .`) |
+| `npm run test` | Executes all 30 Vitest unit, security, billing, and integration test suites |
+| `npm run benchmark` | Executes the 50-judgment SC/HC AI & NLP benchmark suite (`benchmarks/`) |
+| `npm run build` | Builds the production Next.js App Router bundle |
+| `npm run test:e2e` | Runs the Playwright browser verification suite against a local production build |
+
+---
+
+## 8. Deployment & Security Overview
+
+- **Deployment Model:** Frontend hosts on **Vercel** (`vercel.json`); reactive data, auth, storage, cron jobs, and webhooks host on **Convex** (`convex.json`). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+- **Security Controls:** Google OAuth 2.0/OIDC (`PKCE`, `state`, `nonce`) + fast `PBKDF2-SHA256` password hashing (`100,000` iterations) + Node C++ legacy Scrypt upgrade, upload magic-byte rejection (`415`), Convex-backed `/api/extract-document` rate limiting (`429 Retry-After`), PII masking prior to citizen AI calls, HTTP CSP/HSTS headers (`next.config.mjs`), and sanitized bilingual error banners (`lib/errorMessage.ts`). See [`SECURITY.md`](SECURITY.md) and [`docs/SECURITY.md`](docs/SECURITY.md).
+
+---
+
+## 9. Documentation & Attribution
+
+- **Documentation Index:** [`docs/README.md`](docs/README.md)
+- **System Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Developer Guide & Tests:** [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)
+- **Deployment Guide:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+- **Security & Compliance:** [`docs/SECURITY.md`](docs/SECURITY.md) & [`SECURITY.md`](SECURITY.md)
+- **Third-Party Licenses & Datasets:** [`THIRD_PARTY.md`](THIRD_PARTY.md)
+- **Agent Contribution & Push Rules:** [`AGENTS.md`](AGENTS.md)
+
+---
+
+## 10. Current Project Status & Known Limitations
+
+- **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript, ESLint, Vitest (`30` suites / `110` tests), production `next build`, and Playwright (`6` specs).
+- **Known Limitations & External Dependencies:**
+  - **External Service Credentials:** Live Razorpay payments, high-quota Groq/Gemini inference, Sentry error forwarding, and external Resend/Twilio notifications require operator-provided API keys in Convex/Vercel environment settings. When LLM keys are absent, AI features gracefully use deterministic offline extraction/fallback logic.
+  - **Bar Council Verification Scope:** Automated checks cross-reference the application's seeded `barCouncilRolls` registry and uploaded KYC evidence; direct automated querying of external State Bar Council websites is not active where official public APIs are unavailable.
+  - **Licensing Notice:** Repository licensing terms (`LICENSE`) have not yet been finalized by the project owner; see [`THIRD_PARTY.md`](THIRD_PARTY.md) for upstream component and `CC-BY-4.0` benchmark dataset notices.

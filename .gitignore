@@ -49,7 +49,18 @@ playwright-report/
 # Phase 6 local database backup artifacts
 /backups/
 
-# Internal planning, academic & showcase documentation (kept local only)
-/docs/
+# Temporary, cache & Playwright artifacts
+blob-report/
+playwright/.cache/
+tmp/
+*.tmp
+*.bak
+Desktop.ini
+
+# Local / private project notes, showcase drafts, and environment-specific blueprints
 /NYAYASETU_PROJECT_BLUEPRINT.md
 /PRD.md
+/docs/MASTER_PROJECT_DOCUMENTATION.md
+/docs/CLOUD_INFRASTRUCTURE_AND_OPERATIONS.md
+/docs/GOOGLE_OAUTH_SETUP_GUIDE.md
+/docs/internal/

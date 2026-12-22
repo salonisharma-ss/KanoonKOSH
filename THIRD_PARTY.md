@@ -1,40 +1,56 @@
-# Third-party components & licenses
+# Third-Party Components, Dependencies & Dataset Licenses
 
-License rule (commercial SaaS): **MIT / Apache-2.0 / BSD only** for code we keep closed.
-No AGPL/GPL. No non-commercial datasets in the product.
+KanoonKOSH integrates open-source libraries, cloud APIs, and permissively licensed evaluation datasets. Before any commercial redistribution, verify all upstream license obligations listed below.
 
-## Runtime dependencies
+---
 
-| Component | License | Use |
-|---|---|---|
-| Convex (`convex`) | Apache-2.0 / FSL (client libs Apache-2.0) ✅ | Backend: DB, vector search, auth, storage, scheduler |
-| `@convex-dev/auth`, `@auth/core` | Apache-2.0 / ISC ✅ | Email/password auth |
-| Next.js, React | MIT ✅ | Frontend |
-| Tailwind CSS | MIT ✅ | Styling |
-| Groq API | Commercial API (no training on API data) ✅ | Primary LLM (OpenAI-compatible) |
-| Google Gemini API | Commercial API ✅ | Embeddings; optional LLM (paid tier = no training) |
+## 1. Runtime & Build Dependencies (`package.json`)
 
-All RAG/legal logic (denoise, citation parsing/verification, chunking, PII, routing) is **our own
-code** in `convex/lib` and `convex/model`, unit-tested.
+| Dependency | Version | License | Purpose in Repository |
+| :--- | :--- | :--- | :--- |
+| `next` | `^15.5.25` | MIT | Full-stack React framework (App Router & Node API routes) |
+| `react` / `react-dom` | `^19.0.0` | MIT | UI rendering & reactive client hooks |
+| `convex` | `^1.17.0` | Apache-2.0 / FSL (client MIT/Apache-2.0) | Serverless database, queries, mutations, actions, crons & blob storage |
+| `@convex-dev/auth` / `@auth/core` | `^0.0.87` / `0.37.0` | Apache-2.0 / ISC | Session management, Google OAuth 2.0/OIDC & credential authentication |
+| `tailwindcss` / `postcss` / `autoprefixer` | `^3.4.17` / `^10.4.20` | MIT | Utility CSS design system |
+| `lucide-react` | `^1.47.0` | ISC | Iconography across public pages and workspaces |
+| `framer-motion` | `^13.4.1` | MIT | Installed UI motion library (currently retained in `package.json`) |
+| `pdfjs-dist` | `^6.5.438` | Apache-2.0 | Browser/Node PDF parsing, worker & standard fonts/CMaps (`public/pdfjs/`) |
+| `tesseract.js` | `^7.0.0` | Apache-2.0 | Client-side optical character recognition (OCR) for scanned documents |
 
-## Datasets — the "bring all cases in" path
+## 2. Development & Verification Tooling
 
-| Source | License | Verdict |
-|---|---|---|
-| eCourts / OpenJustice HC + SC judgment dumps | Public court records | ✅ Foundation bulk corpus (free). Ingest via `ingestBulk` (NDJSON shards). |
-| Hugging Face Indian-judgment datasets | ⚠️ per-dataset — **check each** | ✅ when permissive; ingest via `ingestBulk`. |
-| Indian Kanoon API | Paid per-call, commercially usable ✅ | **Optional on-demand top-up only** — NOT the bulk path (it's paid). |
-| **ILDC corpus** | ❌ non-commercial / research | **EXCLUDED from the product.** No adapter ships. |
+| Tooling Package | License | Purpose |
+| :--- | :--- | :--- |
+| `typescript` | Apache-2.0 | Static type checking (`tsconfig.json` & `convex/tsconfig.json`) |
+| `vitest` / `convex-test` / `@edge-runtime/vm` | MIT / Apache-2.0 | Unit, security, billing & in-process Convex backend test suites |
+| `@playwright/test` | Apache-2.0 | Automated end-to-end browser verification |
+| `eslint` / `eslint-config-next` | MIT | Static code linting |
 
-## Excluded on license grounds
+## 3. Bundled Font & Worker Notices (`public/pdfjs/`)
 
-| Component | License | Reason |
-|---|---|---|
-| Twenty CRM | AGPL-3.0 ❌ | Viral network-copyleft. (We use Convex + our own CRM instead of forking a CRM.) |
-| ILDC corpus | non-commercial ❌ | Illegal to ship in a commercial product. |
+- `public/pdfjs/cmaps/LICENSE` — Adobe CMap files license (bundled alongside `pdfjs-dist`)
+- `public/pdfjs/standard_fonts/LICENSE_FOXIT` — Foxit standard PDF fonts notice
+- `public/pdfjs/standard_fonts/LICENSE_LIBERATION` — Liberation Fonts SIL Open Font License notice
 
-## Note on the earlier architecture
+## 4. External Cloud APIs (Configured via Environment Secrets)
 
-An initial Python/FastAPI + Postgres/pgvector implementation was built and validated, then
-**replaced** by this Convex + Next.js monorepo for a Docker-free, one-command deploy (Convex +
-Vercel). The RAG/verifier logic was ported to TypeScript and re-tested.
+| Provider | Usage | Notes |
+| :--- | :--- | :--- |
+| **Google OAuth 2.0 / OIDC** | User Sign-In & Sign-Up | Standard OpenID Connect (`openid email profile`) |
+| **Groq API** | LLM Legal Reasoning & Summarization | Zero-retention commercial API tier configured for sensitive legal queries |
+| **Google Gemini API** | Citizen Guidance & 768-dim Embeddings | Used per sensitivity policy (`convex/lib/llm.ts`) |
+| **Razorpay API** | SaaS Plan Orders, Verification & Webhooks | Server-computed INR/GST verification (`convex/razorpay.ts`) |
+| **Sentry** *(optional)* | Privacy-scrubbed exception telemetry | PII/secret scrubbing in `lib/sentry.ts` |
+
+## 5. Benchmark & Corpus Datasets (`benchmarks/` & Legal Ingest)
+
+| Source | License | Usage Status |
+| :--- | :--- | :--- |
+| `Shreyasrao/Indian-law-supreme-court-judgements-2016` | `CC-BY-4.0` | Used in offline reproducible NLP benchmark (`benchmarks/data/indian_legal_eval_50.json`, 35 SC judgments; requires attribution) |
+| `Immanuel30303/Indian-High-Court-Judgments-all` | `CC-BY-4.0` | Used in offline reproducible NLP benchmark (15 HC judgments; requires attribution) |
+| Public Indian court orders / statutory feeds | Public Government Records | Supported via optional ingest pipeline (`convex/ingest.ts`, `convex/updates.ts`) |
+| **ILDC Corpus** | Non-Commercial Research Only | **Excluded** from commercial product pipelines |
+| **External AGPL Repositories (e.g., Twenty CRM)** | AGPL-3.0 | **Excluded** — CRM & DMS implemented natively inside `convex/` |
+
+> **Owner / Legal Review Note:** Before commercial redistribution of bundled benchmark artifacts or ingest corpora, confirm attribution compliance for `CC-BY-4.0` evaluation subsets and verify terms of service for any third-party live RSS/feed sources configured in deployment environments.
