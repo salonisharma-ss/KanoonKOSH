@@ -1,0 +1,20 @@
+KanoonKOSH (कानूनकोश) — Proprietary Software License
+
+Copyright (c) 2026 KanoonKOSH / Saloni Sharma. All Rights Reserved.
+
+Notice:
+This repository and all source code, documentation, UI assets, schemas, and
+accompanying materials contained herein (excluding third-party packages and
+externally licensed datasets identified in THIRD_PARTY.md) are proprietary and
+confidential intellectual property of the repository owner.
+
+No license or right is granted to any third party to copy, fork for reuse,
+modify, merge, publish, distribute, sublicense, sell, or otherwise use this
+software or its source code, in whole or in part, for commercial or
+non-commercial purposes without prior express written permission from the
+repository owner.
+
+Third-Party Attributions:
+Upstream open-source libraries and datasets (including any CC-BY-4.0 benchmark
+datasets) remain governed by their respective licenses as documented in
+THIRD_PARTY.md.

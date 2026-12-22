@@ -183,8 +183,8 @@ KanoonKOSH/
 
 ## 📊 10. Current Project Status & Known Limitations
 
-- ✅ **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript, ESLint, Vitest (`30` suites / `110` tests), production `next build`, and Playwright (`6` specs).
+- ✅ **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript, ESLint, Vitest (`31` suites / `113` tests), production `next build`, and Playwright (`7` platform specs passing; `4` credential-gated authenticated specs ready via staging `.env.e2e`).
 - ⚠️ **Known Limitations & External Dependencies:**
   - 🔑 **External Service Credentials:** Live Razorpay payments, high-quota Groq/Gemini inference, Sentry error forwarding, and external Resend/Twilio notifications require operator-provided API keys in Convex/Vercel environment settings. When LLM keys are absent, AI features gracefully use deterministic offline extraction/fallback logic.
   - 🏛️ **Bar Council Verification Scope:** Automated checks cross-reference the application's seeded `barCouncilRolls` registry and uploaded KYC evidence; direct automated querying of external State Bar Council websites is not active where official public APIs are unavailable.
-  - 📝 **Licensing Notice:** Repository licensing terms (`LICENSE`) have not yet been finalized by the project owner; see [`THIRD_PARTY.md`](THIRD_PARTY.md) for upstream component and `CC-BY-4.0` benchmark dataset notices.
+  - 📝 **Licensing Notice:** Proprietary — All Rights Reserved. See [`LICENSE`](LICENSE) for ownership terms and [`THIRD_PARTY.md`](THIRD_PARTY.md) for upstream component and `CC-BY-4.0` benchmark dataset notices.
