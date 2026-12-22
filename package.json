@@ -21,7 +21,7 @@
     "@auth/core": "0.37.0",
     "@convex-dev/auth": "^0.0.87",
     "convex": "^1.17.0",
-    "framer-motion": "^13.4.1",
+    "framer-motion": "^15.0.3",
     "lucide-react": "^1.47.0",
     "next": "^15.5.25",
     "pdfjs-dist": "^6.5.438",
