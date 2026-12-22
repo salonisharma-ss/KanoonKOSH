@@ -31,17 +31,17 @@ export function getCitizenWorkspaceNav(
   return [
     { id: "overview", label: t?.dashboards?.userTabs?.overview || "Overview", icon: LayoutDashboard, href: "/user-dashboard?tab=overview" },
     { id: "cases", label: t?.dashboards?.userTabs?.cases || "My Cases & Intelligence", icon: Briefcase, href: "/user-dashboard?tab=cases" },
-    { id: "hearings", label: "Hearing Calendar", icon: Calendar, href: "/user-dashboard?tab=hearings" },
-    { id: "vault", label: "Document Vault", icon: FolderOpen, href: "/user-dashboard?tab=vault" },
+    { id: "hearings", label: t?.dashboards?.userTabs?.hearings || "Hearing Calendar", icon: Calendar, href: "/user-dashboard?tab=hearings" },
+    { id: "vault", label: t?.dashboards?.userTabs?.vault || "Document Vault", icon: FolderOpen, href: "/user-dashboard?tab=vault" },
     { id: "assistant", label: t?.dashboards?.userTabs?.assistant || "Legal AI Assistant", icon: MessageSquare, href: "/user-dashboard?tab=assistant" },
     { id: "summarizer", label: t?.dashboards?.userTabs?.summarizer || "Document Summarizer", icon: FileSearch, href: "/user-dashboard?tab=summarizer" },
     { id: "lawyers", label: t?.dashboards?.userTabs?.lawyers || "Find Verified Lawyers", icon: Search, href: "/user-dashboard?tab=lawyers" },
     { id: "saved", label: t?.dashboards?.userTabs?.saved || "Saved Lawyers", icon: Bookmark, href: "/user-dashboard?tab=saved" },
-    { id: "appointments", label: "Consultation History", icon: Clock, href: "/user-dashboard?tab=appointments" },
+    { id: "appointments", label: t?.dashboards?.userTabs?.appointments || "Consultation History", icon: Clock, href: "/user-dashboard?tab=appointments" },
     { id: "documents", label: t?.dashboards?.userTabs?.documents || "Saved Summaries", icon: FileText, href: "/user-dashboard?tab=documents" },
     { id: "notifications", label: t?.dashboards?.userTabs?.notifications || "Notifications", icon: Bell, href: "/user-dashboard?tab=notifications", badge: unreadNotifications },
-    { id: "awareness", label: "Legal Awareness Centre", icon: BookOpen, href: "/user-dashboard?tab=awareness" },
-    { id: "support", label: "Support & Privacy", icon: HelpCircle, href: "/user-dashboard?tab=support" },
+    { id: "awareness", label: t?.dashboards?.userTabs?.awareness || "Legal Awareness Centre", icon: BookOpen, href: "/user-dashboard?tab=awareness" },
+    { id: "support", label: t?.dashboards?.userTabs?.support || "Support & Privacy", icon: HelpCircle, href: "/user-dashboard?tab=support" },
     { id: "settings", label: t?.dashboards?.userTabs?.settings || "Profile & Settings", icon: Settings, href: "/user-dashboard?tab=settings" },
   ];
 }
@@ -60,7 +60,7 @@ export function getAdvocateWorkspaceNav(
     { id: "availability", label: t?.dashboards?.lawyerTabs?.availability || "Availability & Slots", icon: Clock, href: "/dashboard?tab=availability" },
     { id: "profile", label: t?.dashboards?.lawyerTabs?.profile || "Profile & KYC", icon: Settings, href: "/dashboard?tab=profile" },
     { id: "notifications", label: t?.dashboards?.lawyerTabs?.notifications || "Notifications", icon: Bell, href: "/dashboard?tab=notifications", badge: opts?.unreadNotifications },
-    { id: "leads", label: "Consented Citizen Leads", icon: Users, href: "/dashboard/leads" },
+    { id: "leads", label: t?.dashboards?.lawyerTabs?.leads || "Consented Citizen Leads", icon: Users, href: "/dashboard/leads" },
   ];
 }
 

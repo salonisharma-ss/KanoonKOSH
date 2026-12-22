@@ -549,6 +549,23 @@ export const updateNotificationPrefs = mutation({
   },
 });
 
+/** Persist user's live EN / HI interface preference across reloads and sessions. */
+export const setPreferredLanguage = mutation({
+  args: {
+    language: v.union(v.literal("EN"), v.literal("HI")),
+  },
+  handler: async (ctx, { language }) => {
+    const userId = await currentUserId(ctx);
+    if (!userId) return { ok: false };
+    const profile = await getUserProfile(ctx, userId);
+    if (!profile) return { ok: false };
+    await ctx.db.patch(profile._id, {
+      preferredLanguage: language === "HI" ? "Hindi" : "English",
+    });
+    return { ok: true, preferredLanguage: language === "HI" ? "Hindi" : "English" };
+  },
+});
+
 // ── Forgot Password / Reset Password (OTP-Ready Architecture) ────────────────
 
 export const findPasswordAccountByEmail = internalQuery({

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
@@ -160,7 +161,7 @@ export default function LegalIntelWorkspace({
                         });
                         setLiveJudgment(res);
                       } catch (err) {
-                        setErrMsg(err instanceof Error ? err.message : "Judgment analysis failed.");
+                        setErrMsg(toUserFriendlyError(err, "Judgment analysis could not be completed right now.", lang));
                       } finally {
                         setBusyTag(null);
                       }
@@ -184,7 +185,7 @@ export default function LegalIntelWorkspace({
                         });
                         setLiveContract(res);
                       } catch (err) {
-                        setErrMsg(err instanceof Error ? err.message : "Contract analysis failed.");
+                        setErrMsg(toUserFriendlyError(err, "Contract analysis could not be completed right now.", lang));
                       } finally {
                         setBusyTag(null);
                       }
@@ -451,7 +452,7 @@ export default function LegalIntelWorkspace({
                   });
                   setJudgeCompareResult(res);
                 } catch (err) {
-                  setErrMsg(err instanceof Error ? err.message : "Comparison failed.");
+                  setErrMsg(toUserFriendlyError(err, "Judgment comparison could not be completed right now.", lang));
                 } finally {
                   setBusyTag(null);
                 }
@@ -606,7 +607,7 @@ export default function LegalIntelWorkspace({
                 });
                 setMultiResult(res);
               } catch (err) {
-                setErrMsg(err instanceof Error ? err.message : "Multi-document analysis failed.");
+                setErrMsg(toUserFriendlyError(err, "Multi-document analysis could not be completed right now.", lang));
               } finally {
                 setBusyTag(null);
               }

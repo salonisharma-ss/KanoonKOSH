@@ -36,7 +36,7 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).not.toMatch(/Convex RBAC Auth/i);
 
-    // Live EN ↔ HI language toggle check via header button if visible
+    // Live EN ↔ HI language toggle & persistence across navigation and page reload (Journey E)
     const langBtn = page.getByRole("button", { name: /EN|HI|हिन्दी/i }).first();
     if (await langBtn.isVisible()) {
       await langBtn.click();
@@ -45,7 +45,16 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
         await hiChoice.click();
         await expect(page.locator("html")).toHaveAttribute("lang", "hi");
       }
+      await page.goto("/marketplace", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.locator("html")).toHaveAttribute("lang", "hi");
     }
+
+    // Journey D: Forgot password page renders bilingual friendly form without exposing developer tokens/OTP prompts
+    await page.goto("/forgot-password", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("input[type='email']")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(/RESEND_API_KEY|OTP/i);
   });
 
   test("Authentication portals support Client/Advocate selection, Google OAuth UI & cancelled OAuth error handling", async ({

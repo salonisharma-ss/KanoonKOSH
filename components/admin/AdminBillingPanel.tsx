@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 
 function formatInr(paise: number): string {
   return `₹${(paise / 100).toLocaleString("en-IN", {
@@ -76,7 +77,7 @@ export default function AdminBillingPanel({ activeKey }: { activeKey?: string })
       });
       setFeedback(`Updated central plan config for "${editPlanId}".`);
     } catch (err: any) {
-      setFeedback(err?.message || "Failed to update plan catalogue.");
+      setFeedback(toUserFriendlyError(err, "Could not update plan catalogue right now."));
     } finally {
       setBusy(false);
     }
@@ -140,7 +141,7 @@ export default function AdminBillingPanel({ activeKey }: { activeKey?: string })
                 const res = await reconcilePending({});
                 setFeedback(`Pending order check completed: ${res.reconciled}/${res.checked} reconciled.`);
               } catch (err: any) {
-                setFeedback(err?.message || "Sign in with an admin account to run reconciliation.");
+                setFeedback(toUserFriendlyError(err, "Sign in with an admin account to run reconciliation."));
               }
             }}
             className="btn-outline text-xs py-1.5 px-3 inline-flex items-center gap-1"

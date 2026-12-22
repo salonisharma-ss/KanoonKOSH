@@ -14,45 +14,154 @@ import { redactPii } from "./lib/pii";
 import { currentUserId, getUserProfile, requireUser } from "./model/access";
 
 const CITIZEN_SYS = `You are KanoonKOSH's Intelligent Document & Legal Summarizer for everyday users (clients).
-Read the provided document carefully — whether it is a legal notice, agreement, court judgment, petition, OR a general book/guide/report — and produce a rich, comprehensive, well-organized intelligence report in simple, plain everyday terms.
+Read the provided document carefully — whether it is a legal notice, agreement, court judgment, petition, OR a general book/guide/report — and produce an accurate, transparent intelligence report.
 
 RULES:
 - NEVER copy-paste copyright disclaimers, ISBNs, publisher blurbs, or raw alphabetical index entries as your summary.
-- Automatically identify the documentType (e.g., "Legal Notice", "Rental / Tenancy Agreement", "Court Judgment / Order", "Commercial Contract", "Consumer Complaint", "General Reference / Book").
-- Extract named parties/authorities (extractedParties), key dates/periods found (extractedDates), and applicable Indian legal sections/Acts (legalProvisions) if present.
-- Include ALL major clauses/topics, practical rights, deadlines, and risk assessment clearly.
+- NEVER invent names, dates, section numbers, monetary values, or facts missing from the text. Preserve exact names, dates, sections, and currency amounts verbatim.
+- Cite paragraph references like [Para 1] or [Excerpt 2] when explaining key facts where possible.
+- Automatically identify documentType, named parties/authorities, dates/periods, statutory provisions, financial amounts, rights, obligations, conditions/risks, required practical actions, and explain any hard legal jargon simply in legalGlossary.
+- If dates, signatures, or pages appear unclear or missing from the document, list that explicitly in unclearOrMissingNotes.
 
 Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
 {
   "documentType": "Concise document classification label",
-  "summary": "2 clear paragraphs (6-9 sentences total) explaining the core purpose, full scope, main sections/parts, and key takeaways in plain everyday language",
+  "purpose": "1-2 sentence plain statement of why this document exists and what it seeks",
+  "summary": "2 clear paragraphs (6-9 sentences total) explaining core purpose, facts, scope, and takeaways",
+  "summaryHi": "Optional concise Hindi translation when bilingual side-by-side output is requested",
   "extractedParties": ["Named party, court, company, or authority 1", "Party 2"],
   "extractedDates": ["Important date or statutory window 1", "Date 2"],
   "legalProvisions": ["Applicable Indian Act / Section (or 'General document — no statutory citation in text')"],
+  "financialAmounts": ["Exact currency/fee/damages/rent mentioned, or 'None specified'"],
   "importantPoints": ["detailed takeaway 1", "detailed takeaway 2", "detailed takeaway 3", "detailed takeaway 4", "detailed takeaway 5", "detailed takeaway 6"],
-  "keyClauses": ["major topic, rule, or operative clause explained simply 1", "topic/clause 2", "topic/clause 3", "topic/clause 4"],
+  "rightsAndProtections": ["Party right or legal protection found in document"],
+  "obligationsAndResponsibilities": ["Obligation, duty, or compliance step stated"],
+  "keyClauses": ["major topic, rule, or operative clause explained 1", "clause 2", "clause 3", "clause 4"],
+  "risksAndConditions": ["Noticeable risk, penalty, forfeiture, or condition"],
+  "requiredActions": ["Practical step or document verification next step"],
+  "legalGlossary": [{"term": "Legal term in document", "explanation": "Easy everyday meaning"}],
+  "unclearOrMissingNotes": ["Any missing date, signature, or unreadable scan detail"],
   "deadlinesAndObligations": "Clear summary of any dates, notice periods, or practical action items (or state clearly if this is a reference/book without legal deadlines)",
   "riskLevel": "Informational / Low | Moderate | High (with concise reason)"
 }`;
 
 const ADVOCATE_SYS = `You are KanoonKOSH's Advocate Statutory & Case Document Summarizer for Indian legal practice.
-Analyze the provided case filing, judgment, petition, pleading, notice, or reference text thoroughly and produce an authoritative practitioner brief.
+Analyze the provided case filing, judgment, petition, pleading, notice, or reference text thoroughly and produce an authoritative practitioner brief without fabricating citations or facts.
 
 RULES:
 - NEVER copy-paste raw copyright lines, publisher metadata, or raw alphabetical back-of-book index entries.
-- For legal instruments/cases: explicitly cite exact Indian Acts, Sections, Articles, CPC Orders/Rules, BNS/BNSS/BSA 2023 (and IPC/CrPC/IEA cross-references), Limitation Act windows, maintainability/jurisdiction points, and material facts/arguments.
-- For general/academic reference books or guides: summarize the core doctrines, chapters, structural framework, and legal/analytical relevance clearly.
+- NEVER invent sections, citations, party names, dates, or monetary claims absent from the source text. Preserve exact [Para X] citations where helpful.
+- For legal instruments/cases: cite exact Indian Acts, Sections, Articles, CPC Orders/Rules, BNS/BNSS/BSA 2023 (and IPC/CrPC/IEA cross-references), Limitation Act windows, maintainability/jurisdiction points, financial stakes, rights/obligations, and material facts/arguments.
 
 Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
 {
-  "summary": "Comprehensive practitioner overview covering instrument/work nature, core legal issues or chapters, operative conclusions/reliefs, and governing statutory framework",
+  "documentType": "Instrument / Case Category",
+  "purpose": "1-2 sentence litigation or transactional object",
+  "summary": "Comprehensive practitioner overview covering instrument/work nature, core legal issues, operative conclusions/reliefs, and governing statutory framework",
+  "summaryHi": "Optional concise Hindi translation when bilingual side-by-side output is requested",
+  "extractedParties": ["Petitioner/Claimant", "Respondent/Noticee"],
+  "extractedDates": ["Exact hearing, execution, or limitation dates found"],
+  "financialAmounts": ["Claim, decree, penalty, deposit, or cheque amount"],
   "importantPoints": ["key takeaway 1", "takeaway 2", "takeaway 3", "takeaway 4", "takeaway 5"],
-  "keyClauses": ["operative pleading, prayer, jurisdiction, or core chapter theme 1", "clause/theme 2", "clause/theme 3", "clause/theme 4"],
-  "legalProvisions": ["Exact Act, Section, Article, Order/Rule (or 'Reference work — no statutory citation in text' if non-legal)"],
+  "rightsAndProtections": ["Statutory or contractual right/remedy available"],
+  "obligationsAndResponsibilities": ["Statutory or contractual duty imposed"],
+  "keyClauses": ["operative pleading, prayer, jurisdiction, or core clause 1", "clause 2", "clause 3", "clause 4"],
+  "legalProvisions": ["Exact Act, Section, Article, Order/Rule"],
   "factsAndArguments": ["material chronological fact, contention, or thesis 1", "argument/thesis 2", "argument/thesis 3"],
-  "deadlinesAndObligations": "Limitation periods (Limitation Act, 1963), notice windows, or procedural compliance requirements (or note if reference guide without deadlines)",
+  "risksAndConditions": ["Jurisdictional objection, limitation bar, penalty, or adverse inference risk"],
+  "requiredActions": ["Filing step, statutory reply window, or evidentiary checklist action"],
+  "legalGlossary": [{"term": "Statutory doctrine or term", "explanation": "Concise doctrinal meaning"}],
+  "unclearOrMissingNotes": ["Unstated dates, unverified annexure references, or illegible text flags"],
+  "deadlinesAndObligations": "Limitation periods (Limitation Act, 1963), notice windows, or procedural compliance requirements",
   "riskLevel": "Procedural / Maintainability / Exposure Assessment"
 }`;
+
+export type ExplanationLanguage = "EN" | "HI" | "BOTH";
+export type ExplanationLevel = "very_simple" | "simple" | "detailed" | "professional";
+
+export function detectDocumentLanguage(text: string): string {
+  const sample = text.slice(0, 8000);
+  const devanagariMatches = sample.match(/[\u0900-\u097F]/g) ?? [];
+  const latinMatches = sample.match(/[A-Za-z]/g) ?? [];
+  if (devanagariMatches.length > 40 && latinMatches.length > 40) {
+    return "Bilingual (English + Hindi)";
+  }
+  if (devanagariMatches.length > 30) {
+    return "Hindi (Devanagari)";
+  }
+  return "English";
+}
+
+function buildLevelInstruction(level: ExplanationLevel, mode: "citizen" | "advocate"): string {
+  switch (level) {
+    case "very_simple":
+      return "COMPLEXITY LEVEL: VERY SIMPLE. Explain as if speaking to an ordinary person with zero legal background. Replace complex words with short, everyday examples and explain every legal term cleanly in `legalGlossary`.";
+    case "simple":
+      return "COMPLEXITY LEVEL: SIMPLE. Use clear everyday sentences with plain practical takeaways and keep legal jargon explained simply.";
+    case "detailed":
+      return "COMPLEXITY LEVEL: DETAILED. Provide thorough section-by-section context, facts, statutory links, obligations, risks, and action items while staying clear.";
+    case "professional":
+    default:
+      return mode === "advocate"
+        ? "COMPLEXITY LEVEL: PROFESSIONAL. Use precise Indian statutory citations, procedural posture, maintainability analysis, and exact legal terminology."
+        : "COMPLEXITY LEVEL: PROFESSIONAL. Preserve exact legal terminology and statutory references alongside crisp structured explanations.";
+  }
+}
+
+function buildExplanationLangInstruction(explanationLang: ExplanationLanguage): string {
+  if (explanationLang === "HI") {
+    return "OUTPUT LANGUAGE: SIMPLE NATURAL HINDI (Devanagari script). Write ALL explanatory JSON strings in clear, natural, everyday Hindi (not awkward machine literal translation). Preserve original English proper names, Indian Act/Section numbers, dates, and currency amounts cleanly alongside Hindi explanations.";
+  }
+  if (explanationLang === "BOTH") {
+    return "OUTPUT LANGUAGE: BILINGUAL (ENGLISH + HINDI SIDE-BY-SIDE). Write main explanatory fields in clear English AND provide a complete, natural Devanagari Hindi equivalent of the main explanation in `summaryHi`, plus bilingual key takeaways where helpful. Never omit `summaryHi`.";
+  }
+  return "OUTPUT LANGUAGE: CLEAR PLAIN ENGLISH. Preserve exact names, dates, statutory sections, and currency amounts.";
+}
+
+const KNOWN_LEGAL_GLOSSARY: Array<{ pattern: RegExp; term: string; en: string; hi: string }> = [
+  {
+    pattern: /\bmesne profits\b/i,
+    term: "Mesne Profits",
+    en: "Compensation/rent claimed for wrongful possession of property after lease or notice expiry.",
+    hi: "अवैध कब्ज़े की अवधि के लिए मांगा जाने वाला किराया या मुआवज़ा।",
+  },
+  {
+    pattern: /\bevict|eviction\b/i,
+    term: "Eviction (बेदखली)",
+    en: "Legal process through court to ask a tenant or occupant to vacate premises.",
+    hi: "किरायेदार या कब्ज़ाधारक से संपत्ति खाली कराने की कानूनी प्रक्रिया।",
+  },
+  {
+    pattern: /\bsection 138\b|\bdishonour/i,
+    term: "Section 138 NI Act (चेक बाउंस)",
+    en: "Criminal/statutory remedy for a bounced cheque, requiring a 30-day demand notice and 15-day payment window.",
+    hi: "चेक बाउंस होने पर 30 दिन में कानूनी नोटिस और 15 दिन में भुगतान मांगने की धारा।",
+  },
+  {
+    pattern: /\bindemnif|indemnity\b/i,
+    term: "Indemnity (क्षतिपूर्ति)",
+    en: "A contractual promise where one party covers financial loss or legal claims suffered by the other.",
+    hi: "एक पक्ष द्वारा दूसरे पक्ष को होने वाले नुकसान या दावे की भरपाई करने का वादा।",
+  },
+  {
+    pattern: /\barbitration\b/i,
+    term: "Arbitration (मध्यस्थता)",
+    en: "Resolving a dispute privately before an agreed arbitrator instead of filing a regular civil suit.",
+    hi: "नियमित अदालत के बजाय तय किए गए मध्यस्थ के सामने विवाद सुलझाने की प्रक्रिया।",
+  },
+  {
+    pattern: /\blimitation\b/i,
+    term: "Limitation Period (समय-सीमा)",
+    en: "The maximum legal deadline within which a case, appeal, or claim must be filed in court.",
+    hi: "अदालत में केस या दावा दायर करने की अधिकतम कानूनी समय-सीमा।",
+  },
+  {
+    pattern: /\bdeficiency in service\b/i,
+    term: "Deficiency in Service (सेवा में कमी)",
+    en: "Any fault, delay, or inadequacy in the quality or performance promised to a consumer.",
+    hi: "उपभोक्ता को दी गई सेवा की गुणवत्ता या वादे में कमी या लापरवाही।",
+  },
+];
 
 export function parseSummaryJson(text: string): any {
   if (!text) return null;
@@ -147,22 +256,27 @@ export function buildSmartDocumentDigest(fullText: string, maxBudget = 13500): s
   return `${tocBlock}${excerpts.join("\n\n")}`.slice(0, maxBudget);
 }
 
-export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" | "advocate") {
+export function deterministicFallbackAnalysis(
+  rawText: string,
+  mode: "citizen" | "advocate",
+  explanationLanguage: ExplanationLanguage = "EN",
+) {
   const digest = buildSmartDocumentDigest(rawText, 12000);
   const cleanLines = digest
     .split(/\n+/)
     .map((l) => l.trim())
     .filter((l) => !l.startsWith("[") && !isBoilerplateOrIndexLine(l));
   const clean = cleanLines.join(" ").replace(/\s+/g, " ").trim();
+  const hi = explanationLanguage === "HI";
 
   const sentences = clean
-    .split(/(?<=[.!?])\s+/)
+    .split(/(?<=[.!?।])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length > 30 && !isBoilerplateOrIndexLine(s));
+    .filter((s) => s.length > 25 && !isBoilerplateOrIndexLine(s));
   const words = rawText.trim().split(/\s+/).length;
 
   const isLegalDoc =
-    /\b(legal notice|petition|plaintiff|defendant|petitioner|respondent|court|section \d+|ipc|bns|bnss|crpc|cpc|affidavit|agreement|tenant|evict|cheque|tribunal|plaintiff|judgment|appellant)\b/i.test(
+    /\b(legal notice|petition|plaintiff|defendant|petitioner|respondent|court|section \d+|ipc|bns|bnss|crpc|cpc|affidavit|agreement|tenant|evict|cheque|tribunal|judgment|appellant|नोटिस|न्यायालय|धारा|याचिका|अनुबंध)\b/i.test(
       rawText.slice(0, 20000),
     );
 
@@ -175,19 +289,37 @@ export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" |
   ).slice(0, 8);
 
   const deadlineMatches = clean.match(
-    /\b\d+\s+(?:days?|months?|weeks?|years?)\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/gi,
+    /\b\d+\s+(?:days?|months?|weeks?|years?|दिन|माह|सप्ताह|वर्ष)\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/gi,
   );
 
-  const summary =
+  const financialAmounts = Array.from(
+    new Set(
+      clean.match(
+        /(?:INR|Rs\.?|₹)\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:lakh|crore|thousand))?/gi,
+      ) ?? [],
+    ),
+  ).slice(0, 8);
+
+  const summaryEn =
     sentences.slice(0, 4).join(" ") ||
-    `Analyzed a ${words.toLocaleString()}-word document across its sections. Review key topics and takeaways below.`;
+    `Analyzed a ${words.toLocaleString()}-word document across its sections. Review key topics, dates, and action steps below.`;
+
+  const summaryHi =
+    `यह दस्तावेज़ लगभग ${words.toLocaleString()} शब्दों का है। ` +
+    (isLegalDoc
+      ? "इसमें कानूनी प्रावधान, पक्षकारों के विवरण और महत्वपूर्ण तिथियाँ शामिल हैं — नीचे दिए गए मुख्य बिंदु, समय-सीमा और अगला कदम ध्यान से देखें।"
+      : "यह एक सामान्य संदर्भ या सूचनात्मक दस्तावेज़ है — मुख्य विषय और बिंदु नीचे दिए गए हैं।");
+
+  const summary = hi ? `${summaryHi}\n\n${summaryEn}` : summaryEn;
 
   const importantPoints =
     sentences.slice(0, 5).length > 0
       ? sentences.slice(0, 5)
       : [
-          `Document spans approximately ${words.toLocaleString()} words stored securely in backend.`,
-          "Review the extracted sections and main points listed below.",
+          hi
+            ? `यह दस्तावेज़ लगभग ${words.toLocaleString()} शब्दों का है और आपके वॉल्ट में सुरक्षित है।`
+            : `Document spans approximately ${words.toLocaleString()} words stored securely in backend.`,
+          hi ? "नीचे दिए गए मुख्य खंड और बिंदु देखें।" : "Review the extracted sections and main points listed below.",
         ];
 
   const keyClauses = isLegalDoc
@@ -201,18 +333,24 @@ export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" |
     : sentences.slice(5, 9);
 
   const deadlinesAndObligations = deadlineMatches?.length
-    ? `Timeframes/references mentioned in text: ${Array.from(new Set(deadlineMatches)).slice(0, 6).join(", ")}.`
+    ? hi
+      ? `दस्तावेज़ में मिली समय-सीमा / तिथियाँ: ${Array.from(new Set(deadlineMatches)).slice(0, 6).join(", ")}।`
+      : `Timeframes/references mentioned in text: ${Array.from(new Set(deadlineMatches)).slice(0, 6).join(", ")}.`
     : isLegalDoc
       ? mode === "advocate"
         ? "No explicit numerical deadline parsed; verify limitation under the Limitation Act, 1963 or applicable special statute."
-        : "Check the notice date and reply within any stated notice period."
-      : "No legal or contractual deadlines found — this appears to be an informational/reference document.";
+        : hi
+          ? "कोई निश्चित संख्यात्मक तारीख नहीं मिली — नोटिस की तिथि जांचें और उचित समय में उत्तर दें।"
+          : "Check the notice date and reply within any stated notice period."
+      : hi
+        ? "कोई कानूनी समय-सीमा नहीं मिली — यह एक सूचनात्मक / संदर्भ दस्तावेज़ प्रतीत होता है।"
+        : "No legal or contractual deadlines found — this appears to be an informational/reference document.";
 
   const riskLevel = isLegalDoc
     ? /evict|summons|arrest|warrant|criminal|fir|section 138|dishonour|termination|forfeit/i.test(clean)
-      ? "Moderate–High (Timely legal response recommended)"
-      : "Moderate (Review terms and preserve documentary evidence)"
-    : "Informational (Reference / General Document)";
+      ? hi ? "मध्यम से उच्च (समय पर कानूनी कार्रवाई आवश्यक)" : "Moderate–High (Timely legal response recommended)"
+      : hi ? "मध्यम (शर्तें और प्रमाण सुरक्षित रखें)" : "Moderate (Review terms and preserve documentary evidence)"
+    : hi ? "सूचनात्मक (संदर्भ / सामान्य दस्तावेज़)" : "Informational (Reference / General Document)";
 
   const documentType = /\blegal notice\b|\bdemand notice\b|\bnotice u\/s\b/i.test(clean)
     ? "Legal Notice"
@@ -223,6 +361,14 @@ export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" |
         : isLegalDoc
           ? "Legal Pleading / Filing"
           : "General / Reference Document";
+
+  const purpose = isLegalDoc
+    ? hi
+      ? `${documentType} के रूप में पक्षकारों के अधिकार, शर्तें और संभावित कानूनी दायित्व स्पष्ट करना।`
+      : `This ${documentType} sets out formal legal rights, obligations, or demands between the stated parties.`
+    : hi
+      ? "सामान्य संदर्भ या शैक्षिक जानकारी प्रदान करना।"
+      : "Provides general informational or reference guidance across the included sections.";
 
   const extractedDates = Array.from(
     new Set(
@@ -240,12 +386,64 @@ export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" |
     ),
   ).slice(0, 8);
 
+  const rightsAndProtections = isLegalDoc
+    ? [
+        hi
+          ? "लिखित रूप में उत्तर देने, साक्ष्य प्रस्तुत करने और सक्षम न्यायालय/प्राधिकरण के समक्ष पक्ष रखने का अधिकार।"
+          : "Right to respond in writing, preserve receipts/replies, and present evidence before the appropriate authority.",
+      ]
+    : [hi ? "दस्तावेज़ की मुख्य जानकारी सुरक्षित उपयोग के लिए उपलब्ध है।" : "Reference rights depend on the applicable statutory framework."];
+
+  const obligationsAndResponsibilities = keyClauses.length > 0 ? keyClauses.slice(0, 3) : [deadlinesAndObligations];
+
+  const risksAndConditions = isLegalDoc
+    ? [
+        hi
+          ? "तय समय-सीमा के भीतर जवाब न देने पर एकपक्षीय कानूनी कार्रवाई या जुर्माने का जोखिम हो सकता है।"
+          : "Ignoring stated deadlines or payment/reply terms may expose a party to litigation or adverse claims.",
+      ]
+    : [hi ? "कोई प्रत्यक्ष कानूनी जोखिम नहीं मिला।" : "No direct litigation or penalty clauses detected in excerpts."];
+
+  const requiredActions = isLegalDoc
+    ? [
+        hi
+          ? "मूल दस्तावेज़ पर तिथि और हस्ताक्षर जांचें, संबंधित रसीदें/संदेश सुरक्षित रखें, और आवश्यकता हो तो सत्यापित अधिवक्ता से परामर्श लें।"
+          : "Verify dates and signatures on the original signed copy, preserve supporting proofs, and consult a qualified advocate before sending a formal reply.",
+      ]
+    : [hi ? "आवश्यक संदर्भ बिंदु बुकमार्क करें।" : "Review relevant chapters and bookmark sections for quick reference."];
+
+  const legalGlossary = KNOWN_LEGAL_GLOSSARY.filter((g) => g.pattern.test(rawText.slice(0, 20000)))
+    .slice(0, 6)
+    .map((g) => ({ term: g.term, explanation: hi ? g.hi : g.en }));
+
+  const unclearOrMissingNotes: string[] = [];
+  if (isLegalDoc && extractedDates.length === 0) {
+    unclearOrMissingNotes.push(
+      hi
+        ? "पाठ में कोई स्पष्ट कैलेंडर तिथि नहीं मिली — मूल स्कैन या हस्ताक्षर पृष्ठ पर तिथि जांचें।"
+        : "No explicit calendar date was detected in the extracted text — verify the issue date on the original header.",
+    );
+  }
+  if (rawText.trim().length < 250) {
+    unclearOrMissingNotes.push(
+      hi
+        ? "दस्तावेज़ का पाठ बहुत छोटा है; यदि यह स्कैन कॉपी है तो OCR कतार या स्पष्ट फ़ोटो आज़माएं।"
+        : "Extracted text is brief; if pages were scanned images, check clarity or use the Scanned-PDF OCR Queue.",
+    );
+  }
+
   return {
     documentType,
+    purpose,
+    sourceLanguage: detectDocumentLanguage(rawText),
     extractedDates,
     extractedParties: partyMatches,
+    financialAmounts: financialAmounts.length ? financialAmounts : [hi ? "कोई राशि स्पष्ट नहीं" : "No specific amount stated"],
     summary,
+    summaryHi,
     importantPoints,
+    rightsAndProtections,
+    obligationsAndResponsibilities,
     keyClauses:
       keyClauses.length > 0
         ? keyClauses
@@ -260,6 +458,10 @@ export function deterministicFallbackAnalysis(rawText: string, mode: "citizen" |
       sentences.slice(0, 4).length > 0
         ? sentences.slice(0, 4)
         : ["Key points extracted from uploaded content."],
+    risksAndConditions,
+    requiredActions,
+    legalGlossary,
+    unclearOrMissingNotes,
     deadlinesAndObligations,
     riskLevel,
   };
@@ -326,6 +528,37 @@ export const saveAnalysis = internalMutation({
       ),
     ),
     missingDateWarnings: v.optional(v.array(v.string())),
+    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    sourceLanguage: v.optional(v.string()),
+    explanationLevel: v.optional(
+      v.union(
+        v.literal("very_simple"),
+        v.literal("simple"),
+        v.literal("detailed"),
+        v.literal("professional"),
+      ),
+    ),
+    purpose: v.optional(v.string()),
+    rightsAndProtections: v.optional(v.array(v.string())),
+    obligationsAndResponsibilities: v.optional(v.array(v.string())),
+    financialAmounts: v.optional(v.array(v.string())),
+    risksAndConditions: v.optional(v.array(v.string())),
+    requiredActions: v.optional(v.array(v.string())),
+    legalGlossary: v.optional(
+      v.array(
+        v.object({
+          term: v.string(),
+          explanation: v.string(),
+        }),
+      ),
+    ),
+    sideBySideSummary: v.optional(
+      v.object({
+        en: v.string(),
+        hi: v.string(),
+      }),
+    ),
+    unclearOrMissingNotes: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args): Promise<Id<"documentAnalyses">> => {
     return ctx.db.insert("documentAnalyses", {
@@ -334,6 +567,192 @@ export const saveAnalysis = internalMutation({
     });
   },
 });
+
+export const getOwnedAnalysisInternal = internalQuery({
+  args: {
+    userId: v.id("users"),
+    analysisId: v.id("documentAnalyses"),
+  },
+  handler: async (ctx, { userId, analysisId }) => {
+    const doc = await ctx.db.get(analysisId);
+    if (!doc || doc.userId !== userId) return null;
+    return doc;
+  },
+});
+
+export const patchReexplainedAnalysis = internalMutation({
+  args: {
+    analysisId: v.id("documentAnalyses"),
+    userId: v.id("users"),
+    explanationLanguage: v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH")),
+    sourceLanguage: v.string(),
+    explanationLevel: v.union(
+      v.literal("very_simple"),
+      v.literal("simple"),
+      v.literal("detailed"),
+      v.literal("professional"),
+    ),
+    purpose: v.string(),
+    summary: v.string(),
+    importantPoints: v.array(v.string()),
+    rightsAndProtections: v.array(v.string()),
+    obligationsAndResponsibilities: v.array(v.string()),
+    financialAmounts: v.array(v.string()),
+    keyClauses: v.array(v.string()),
+    legalProvisions: v.array(v.string()),
+    risksAndConditions: v.array(v.string()),
+    requiredActions: v.array(v.string()),
+    legalGlossary: v.array(v.object({ term: v.string(), explanation: v.string() })),
+    sideBySideSummary: v.optional(v.object({ en: v.string(), hi: v.string() })),
+    unclearOrMissingNotes: v.array(v.string()),
+    deadlinesAndObligations: v.string(),
+    riskLevel: v.string(),
+    shortSummary: v.string(),
+    detailedSummary: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.analysisId);
+    if (!existing || existing.userId !== args.userId) {
+      throw new Error("Document summary not found or unauthorized.");
+    }
+    const { analysisId, userId: _omitUser, ...fields } = args;
+    await ctx.db.patch(analysisId, fields);
+    return { ...existing, ...fields };
+  },
+});
+
+async function runCoreSummarySynthesis(params: {
+  title: string;
+  inputText: string;
+  pageCount?: number;
+  mode: "citizen" | "advocate";
+  explanationLanguage: ExplanationLanguage;
+  explanationLevel: ExplanationLevel;
+}) {
+  const { title, inputText, pageCount, mode, explanationLanguage, explanationLevel } = params;
+  const sensitivity = mode === "advocate" ? "privileged" : "general";
+  const baseSys = mode === "advocate" ? ADVOCATE_SYS : CITIZEN_SYS;
+  const sysPrompt = `${baseSys}\n\n${buildLevelInstruction(explanationLevel, mode)}\n${buildExplanationLangInstruction(explanationLanguage)}`;
+
+  const digest = buildSmartDocumentDigest(inputText, 13500);
+  const totalWords = inputText.trim().split(/\s+/).length;
+  const docHeader =
+    `DOCUMENT TITLE: ${title}\n` +
+    `SOURCE LANGUAGE DETECTED: ${detectDocumentLanguage(inputText)}\n` +
+    `TOTAL LENGTH: ${pageCount ? `${pageCount} pages, ` : ""}${totalWords.toLocaleString()} words\n\n`;
+
+  let res = await complete(
+    sensitivity,
+    sysPrompt,
+    `${docHeader}DOCUMENT DIGEST (Headings & Representative Content Across Full Document):\n${digest}`,
+    { maxTokens: 2800 },
+  );
+
+  let parsed = parseSummaryJson(res.text);
+  if (!parsed && res.provider !== "echo") {
+    const compactDigest = buildSmartDocumentDigest(inputText, 7500);
+    res = await complete(
+      sensitivity,
+      sysPrompt,
+      `${docHeader}DOCUMENT EXCERPTS:\n${compactDigest}`,
+      { maxTokens: 2800 },
+    );
+    parsed = parseSummaryJson(res.text);
+  }
+
+  const fallback = deterministicFallbackAnalysis(inputText, mode, explanationLanguage);
+  const strArr = (val: unknown, fb: string[]) =>
+    Array.isArray(val) && val.length > 0 ? val.map(String).filter(Boolean) : fb;
+  const glossaryArr = (
+    val: unknown,
+    fb: Array<{ term: string; explanation: string }>,
+  ): Array<{ term: string; explanation: string }> => {
+    if (!Array.isArray(val) || val.length === 0) return fb;
+    const clean = val
+      .map((item: any) => ({
+        term: typeof item?.term === "string" ? item.term.trim() : "",
+        explanation: typeof item?.explanation === "string" ? item.explanation.trim() : "",
+      }))
+      .filter((g) => g.term && g.explanation);
+    return clean.length > 0 ? clean : fb;
+  };
+
+  const summary =
+    typeof parsed?.summary === "string" && parsed.summary.trim()
+      ? parsed.summary.trim()
+      : fallback.summary;
+  const summaryHi =
+    typeof parsed?.summaryHi === "string" && parsed.summaryHi.trim()
+      ? parsed.summaryHi.trim()
+      : fallback.summaryHi;
+  const importantPoints = strArr(parsed?.importantPoints, fallback.importantPoints);
+  const keyClauses = strArr(parsed?.keyClauses, fallback.keyClauses);
+  const legalProvisions = strArr(parsed?.legalProvisions, fallback.legalProvisions);
+  const factsAndArguments = strArr(parsed?.factsAndArguments, fallback.factsAndArguments);
+  const extractedDates = strArr(parsed?.extractedDates, fallback.extractedDates);
+  const extractedParties = strArr(parsed?.extractedParties, fallback.extractedParties);
+  const financialAmounts = strArr(parsed?.financialAmounts, fallback.financialAmounts);
+  const rightsAndProtections = strArr(parsed?.rightsAndProtections, fallback.rightsAndProtections);
+  const obligationsAndResponsibilities = strArr(
+    parsed?.obligationsAndResponsibilities,
+    fallback.obligationsAndResponsibilities,
+  );
+  const risksAndConditions = strArr(parsed?.risksAndConditions, fallback.risksAndConditions);
+  const requiredActions = strArr(parsed?.requiredActions, fallback.requiredActions);
+  const legalGlossary = glossaryArr(parsed?.legalGlossary, fallback.legalGlossary);
+  const unclearOrMissingNotes = strArr(parsed?.unclearOrMissingNotes, fallback.unclearOrMissingNotes);
+
+  const deadlinesAndObligations =
+    typeof parsed?.deadlinesAndObligations === "string" && parsed.deadlinesAndObligations.trim()
+      ? parsed.deadlinesAndObligations.trim()
+      : fallback.deadlinesAndObligations;
+  const documentType =
+    typeof parsed?.documentType === "string" && parsed.documentType.trim()
+      ? parsed.documentType.trim()
+      : fallback.documentType;
+  const purpose =
+    typeof parsed?.purpose === "string" && parsed.purpose.trim()
+      ? parsed.purpose.trim()
+      : fallback.purpose;
+  const riskLevel =
+    typeof parsed?.riskLevel === "string" && parsed.riskLevel.trim()
+      ? parsed.riskLevel.trim()
+      : fallback.riskLevel;
+
+  const sideBySideSummary =
+    explanationLanguage === "BOTH"
+      ? {
+          en: summary,
+          hi: summaryHi,
+        }
+      : undefined;
+
+  return {
+    documentType,
+    sourceLanguage: fallback.sourceLanguage,
+    purpose,
+    extractedDates,
+    extractedParties,
+    financialAmounts,
+    summary,
+    importantPoints,
+    rightsAndProtections,
+    obligationsAndResponsibilities,
+    keyClauses,
+    legalProvisions,
+    factsAndArguments,
+    risksAndConditions,
+    requiredActions,
+    legalGlossary,
+    sideBySideSummary,
+    unclearOrMissingNotes,
+    deadlinesAndObligations,
+    riskLevel,
+    shortSummary: summary.split(/(?<=[.!?।])\s+/).slice(0, 2).join(" ") || summary,
+    detailedSummary: [summary, ...importantPoints.slice(0, 3)].join("\n\n"),
+    modelUsed: `${res.provider}:${res.model}`,
+  };
+}
 
 export const analyzeDocument = action({
   args: {
@@ -346,32 +765,20 @@ export const analyzeDocument = action({
     text: v.optional(v.string()),
     mode: v.optional(v.union(v.literal("citizen"), v.literal("advocate"))),
     language: v.optional(v.union(v.literal("EN"), v.literal("HI"))),
+    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    explanationLevel: v.optional(
+      v.union(
+        v.literal("very_simple"),
+        v.literal("simple"),
+        v.literal("detailed"),
+        v.literal("professional"),
+      ),
+    ),
   },
   handler: async (
     ctx,
     args,
-  ): Promise<{
-    analysisId: Id<"documentAnalyses"> | null;
-    mode: "citizen" | "advocate";
-    documentType: string;
-    extractedDates: string[];
-    extractedParties: string[];
-    summary: string;
-    importantPoints: string[];
-    keyClauses: string[];
-    legalProvisions: string[];
-    factsAndArguments: string[];
-    deadlinesAndObligations: string;
-    riskLevel: string;
-    shortSummary: string;
-    detailedSummary: string;
-    sectionWiseSummary: { section: string; summary: string; paraRef?: string }[];
-    nerEntities: any;
-    contractIntelligence: any;
-    timelineEvents: { date: string; stage: string; event: string; paraRef: string }[];
-    missingDateWarnings: string[];
-    modelUsed: string;
-  }> => {
+  ): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("Please sign up or sign in to summarize legal documents.");
@@ -398,7 +805,6 @@ export const analyzeDocument = action({
       metric: "docAnalyses",
     });
 
-    // Store full extracted text safely in Convex Storage (supports 1000-page docs without hitting 1 MiB DB cap)
     let storedTextId = args.extractedTextStorageId;
     if (!storedTextId) {
       try {
@@ -413,100 +819,30 @@ export const analyzeDocument = action({
     const inputText =
       effectiveMode === "citizen" ? redactPii(rawFullText).text : rawFullText;
 
-    const language = args.language ?? "EN";
-    const langInstruction =
-      language === "HI"
-        ? "\n\nIMPORTANT: Write all JSON string values in clear, simple Hindi (Devanagari script), keeping book/case titles and Act/Section numbers clear."
-        : "";
+    const explanationLanguage: ExplanationLanguage =
+      args.explanationLanguage ?? (args.language === "HI" ? "HI" : "EN");
+    const explanationLevel: ExplanationLevel =
+      args.explanationLevel ?? (effectiveMode === "advocate" ? "professional" : "simple");
 
-    const sysPrompt = (effectiveMode === "advocate" ? ADVOCATE_SYS : CITIZEN_SYS) + langInstruction;
-    const sensitivity = effectiveMode === "advocate" ? "privileged" : "general";
+    const core = await runCoreSummarySynthesis({
+      title: args.title,
+      inputText,
+      pageCount: args.pageCount,
+      mode: effectiveMode,
+      explanationLanguage,
+      explanationLevel,
+    });
 
-    // Build a single rate-limit-safe digest covering full document (TOC/headings + 6 substantive excerpts)
-    const digest = buildSmartDocumentDigest(inputText, 13500);
-    const totalWords = inputText.trim().split(/\s+/).length;
-    const docHeader =
-      `DOCUMENT TITLE: ${args.title}\n` +
-      `TOTAL LENGTH: ${args.pageCount ? `${args.pageCount} pages, ` : ""}${totalWords.toLocaleString()} words\n\n`;
-
-    let res = await complete(
-      sensitivity,
-      sysPrompt,
-      `${docHeader}DOCUMENT DIGEST (Headings & Representative Content Across Full Document):\n${digest}`,
-      { maxTokens: 2800 },
-    );
-
-    let parsed = parseSummaryJson(res.text);
-
-    // If first LLM attempt returned non-JSON (e.g. reasoning cut off or minor formatting glitch), retry once compactly
-    if (!parsed && res.provider !== "echo") {
-      const compactDigest = buildSmartDocumentDigest(inputText, 7500);
-      res = await complete(
-        sensitivity,
-        sysPrompt,
-        `${docHeader}DOCUMENT EXCERPTS:\n${compactDigest}`,
-        { maxTokens: 2800 },
-      );
-      parsed = parseSummaryJson(res.text);
-    }
-
-    const fallback = deterministicFallbackAnalysis(inputText, effectiveMode);
-
-    const summary: string =
-      typeof parsed?.summary === "string" && parsed.summary.trim()
-        ? parsed.summary.trim()
-        : fallback.summary;
-    const importantPoints: string[] =
-      Array.isArray(parsed?.importantPoints) && parsed.importantPoints.length > 0
-        ? parsed.importantPoints.map(String)
-        : fallback.importantPoints;
-    const keyClauses: string[] =
-      Array.isArray(parsed?.keyClauses) && parsed.keyClauses.length > 0
-        ? parsed.keyClauses.map(String)
-        : fallback.keyClauses;
-    const legalProvisions: string[] =
-      Array.isArray(parsed?.legalProvisions) && parsed.legalProvisions.length > 0
-        ? parsed.legalProvisions.map(String)
-        : fallback.legalProvisions;
-    const factsAndArguments: string[] =
-      Array.isArray(parsed?.factsAndArguments) && parsed.factsAndArguments.length > 0
-        ? parsed.factsAndArguments.map(String)
-        : fallback.factsAndArguments;
-    const deadlinesAndObligations: string =
-      typeof parsed?.deadlinesAndObligations === "string" &&
-      parsed.deadlinesAndObligations.trim()
-        ? parsed.deadlinesAndObligations.trim()
-        : fallback.deadlinesAndObligations;
-    const documentType: string =
-      typeof parsed?.documentType === "string" && parsed.documentType.trim()
-        ? parsed.documentType.trim()
-        : fallback.documentType;
-    const extractedDates: string[] =
-      Array.isArray(parsed?.extractedDates) && parsed.extractedDates.length > 0
-        ? parsed.extractedDates.map(String)
-        : fallback.extractedDates;
-    const extractedParties: string[] =
-      Array.isArray(parsed?.extractedParties) && parsed.extractedParties.length > 0
-        ? parsed.extractedParties.map(String)
-        : fallback.extractedParties;
-    const riskLevel: string =
-      typeof parsed?.riskLevel === "string" && parsed.riskLevel.trim()
-        ? parsed.riskLevel.trim()
-        : fallback.riskLevel;
-
-    // Phase 6: Enrich every analyzed document with Legal NER, Chronological Timeline, Section-wise Refs & Contract Risk
     const nerEntities = extractLegalNer(inputText);
     const timeline = extractTimelineIntelligence(inputText);
     const isContract = /agreement|contract|lease|tenancy|nda|vendor|employment/i.test(
-      `${documentType} ${inputText.slice(0, 8000)}`,
+      `${core.documentType} ${inputText.slice(0, 8000)}`,
     );
     const contractIntelligence = isContract ? analyzeContractDeterministic(inputText) : undefined;
     const paras = splitIntoNumberedParagraphs(inputText);
-    const shortSummary = summary.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ") || summary;
-    const detailedSummary = [summary, ...importantPoints.slice(0, 3)].join("\n\n");
-    const sectionWiseSummary = paras.slice(0, 5).map((p, idx) => ({
+    const sectionWiseSummary = paras.slice(0, 8).map((p, idx) => ({
       section: `Section / Paragraph ${idx + 1}`,
-      summary: p.text.slice(0, 220) + (p.text.length > 220 ? "..." : ""),
+      summary: p.text.slice(0, 240) + (p.text.length > 240 ? "..." : ""),
       paraRef: `Para ${p.paraNo}`,
     }));
     const timelineEvents = timeline.events.map((e) => ({
@@ -516,63 +852,268 @@ export const analyzeDocument = action({
       paraRef: e.paraRef,
     }));
 
+    const finalDates = core.extractedDates.length ? core.extractedDates : nerEntities.datesAndDeadlines.slice(0, 8);
+    const finalParties = core.extractedParties.length
+      ? core.extractedParties
+      : [...nerEntities.persons, ...nerEntities.partyRelationships].slice(0, 8);
+
     const analysisId = await ctx.runMutation(internal.summarizer.saveAnalysis, {
       userId,
       role: effectiveMode,
       caseId: args.caseId,
       title: args.title.trim() || args.fileName || "Legal Document Summary",
       fileName: args.fileName,
-      documentType,
+      documentType: core.documentType,
       storageId: args.storageId,
       extractedTextStorageId: storedTextId,
       pageCount: args.pageCount,
       extractedText: inputText.slice(0, 12000),
-      summary,
-      importantPoints,
-      keyClauses,
-      legalProvisions,
-      extractedDates: extractedDates.length ? extractedDates : nerEntities.datesAndDeadlines.slice(0, 8),
-      extractedParties:
-        extractedParties.length
-          ? extractedParties
-          : [...nerEntities.persons, ...nerEntities.partyRelationships].slice(0, 8),
-      factsAndArguments,
-      deadlinesAndObligations,
-      riskLevel,
-      shortSummary,
-      detailedSummary,
+      summary: core.summary,
+      importantPoints: core.importantPoints,
+      keyClauses: core.keyClauses,
+      legalProvisions: core.legalProvisions,
+      extractedDates: finalDates,
+      extractedParties: finalParties,
+      factsAndArguments: core.factsAndArguments,
+      deadlinesAndObligations: core.deadlinesAndObligations,
+      riskLevel: core.riskLevel,
+      shortSummary: core.shortSummary,
+      detailedSummary: core.detailedSummary,
       sectionWiseSummary,
       nerEntities,
       contractIntelligence,
       timelineEvents,
       missingDateWarnings: timeline.missingDateWarnings,
+      explanationLanguage,
+      sourceLanguage: core.sourceLanguage,
+      explanationLevel,
+      purpose: core.purpose,
+      rightsAndProtections: core.rightsAndProtections,
+      obligationsAndResponsibilities: core.obligationsAndResponsibilities,
+      financialAmounts: core.financialAmounts,
+      risksAndConditions: core.risksAndConditions,
+      requiredActions: core.requiredActions,
+      legalGlossary: core.legalGlossary,
+      sideBySideSummary: core.sideBySideSummary,
+      unclearOrMissingNotes: core.unclearOrMissingNotes,
     });
 
     return {
       analysisId,
       mode: effectiveMode,
-      documentType,
-      extractedDates: extractedDates.length ? extractedDates : nerEntities.datesAndDeadlines.slice(0, 8),
-      extractedParties:
-        extractedParties.length
-          ? extractedParties
-          : [...nerEntities.persons, ...nerEntities.partyRelationships].slice(0, 8),
-      summary,
-      importantPoints,
-      keyClauses,
-      legalProvisions,
-      factsAndArguments,
-      deadlinesAndObligations,
-      riskLevel,
-      shortSummary,
-      detailedSummary,
+      explanationLanguage,
+      explanationLevel,
+      ...core,
+      extractedDates: finalDates,
+      extractedParties: finalParties,
       sectionWiseSummary,
       nerEntities,
       contractIntelligence,
       timelineEvents,
       missingDateWarnings: timeline.missingDateWarnings,
-      modelUsed: `${res.provider}:${res.model}`,
     };
+  },
+});
+
+/**
+ * Allows switching explanation language (EN / HI / BOTH) or explanation simplicity
+ * on an already uploaded document without requiring re-upload.
+ */
+export const reexplainSavedAnalysis = action({
+  args: {
+    analysisId: v.id("documentAnalyses"),
+    explanationLanguage: v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH")),
+    explanationLevel: v.union(
+      v.literal("very_simple"),
+      v.literal("simple"),
+      v.literal("detailed"),
+      v.literal("professional"),
+    ),
+  },
+  handler: async (ctx, args): Promise<any> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Please sign in to customize this document explanation.");
+
+    const existing = await ctx.runQuery(internal.summarizer.getOwnedAnalysisInternal, {
+      userId,
+      analysisId: args.analysisId,
+    });
+    if (!existing) throw new Error("Saved document summary not found.");
+
+    let inputText = (existing.extractedText || "").trim();
+    if (existing.extractedTextStorageId) {
+      const blob = await ctx.storage.get(existing.extractedTextStorageId);
+      if (blob) {
+        const storedText = (await blob.text()).trim();
+        if (storedText) inputText = storedText;
+      }
+    }
+    if (existing.role === "citizen") {
+      inputText = redactPii(inputText).text;
+    }
+
+    const core = await runCoreSummarySynthesis({
+      title: existing.title,
+      inputText,
+      pageCount: existing.pageCount,
+      mode: existing.role,
+      explanationLanguage: args.explanationLanguage,
+      explanationLevel: args.explanationLevel,
+    });
+
+    const updated = await ctx.runMutation(internal.summarizer.patchReexplainedAnalysis, {
+      analysisId: args.analysisId,
+      userId,
+      explanationLanguage: args.explanationLanguage,
+      sourceLanguage: core.sourceLanguage,
+      explanationLevel: args.explanationLevel,
+      purpose: core.purpose,
+      summary: core.summary,
+      importantPoints: core.importantPoints,
+      rightsAndProtections: core.rightsAndProtections,
+      obligationsAndResponsibilities: core.obligationsAndResponsibilities,
+      financialAmounts: core.financialAmounts,
+      keyClauses: core.keyClauses,
+      legalProvisions: core.legalProvisions,
+      risksAndConditions: core.risksAndConditions,
+      requiredActions: core.requiredActions,
+      legalGlossary: core.legalGlossary,
+      sideBySideSummary: core.sideBySideSummary,
+      unclearOrMissingNotes: core.unclearOrMissingNotes,
+      deadlinesAndObligations: core.deadlinesAndObligations,
+      riskLevel: core.riskLevel,
+      shortSummary: core.shortSummary,
+      detailedSummary: core.detailedSummary,
+    });
+
+    return {
+      ...updated,
+      analysisId: updated._id,
+      modelUsed: core.modelUsed,
+    };
+  },
+});
+
+/**
+ * Safely returns numbered source paragraphs [Para X] on demand for side-by-side comparison,
+ * without exposing full raw extracted text inside `listMyAnalyses`.
+ */
+export const getOriginalDocumentExcerpts = action({
+  args: {
+    analysisId: v.id("documentAnalyses"),
+    limit: v.optional(v.number()),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ paragraphs: Array<{ paraNo: number; text: string }>; totalParagraphs: number }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Please sign in to inspect original document excerpts.");
+
+    const existing = await ctx.runQuery(internal.summarizer.getOwnedAnalysisInternal, {
+      userId,
+      analysisId: args.analysisId,
+    });
+    if (!existing) throw new Error("Saved document not found.");
+
+    let fullText = (existing.extractedText || "").trim();
+    if (existing.extractedTextStorageId) {
+      const blob = await ctx.storage.get(existing.extractedTextStorageId);
+      if (blob) {
+        const storedText = (await blob.text()).trim();
+        if (storedText) fullText = storedText;
+      }
+    }
+
+    const paras = splitIntoNumberedParagraphs(fullText);
+    const cap = Math.max(1, Math.min(25, args.limit ?? 12));
+    return {
+      paragraphs: paras.slice(0, cap).map((p) => ({ paraNo: p.paraNo, text: p.text })),
+      totalParagraphs: paras.length,
+    };
+  },
+});
+
+/**
+ * Document-grounded follow-up Q&A over an already summarized document.
+ */
+export const askDocumentFollowUp = action({
+  args: {
+    analysisId: v.id("documentAnalyses"),
+    question: v.string(),
+    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    explanationLevel: v.optional(
+      v.union(
+        v.literal("very_simple"),
+        v.literal("simple"),
+        v.literal("detailed"),
+        v.literal("professional"),
+      ),
+    ),
+  },
+  handler: async (ctx, args): Promise<{ answer: string; modelUsed: string }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Please sign in to ask questions about this document.");
+
+    const q = args.question.trim();
+    if (!q) throw new Error("Please enter a question.");
+
+    const existing = await ctx.runQuery(internal.summarizer.getOwnedAnalysisInternal, {
+      userId,
+      analysisId: args.analysisId,
+    });
+    if (!existing) throw new Error("Saved document not found.");
+
+    let fullText = (existing.extractedText || "").trim();
+    if (existing.extractedTextStorageId) {
+      const blob = await ctx.storage.get(existing.extractedTextStorageId);
+      if (blob) {
+        const storedText = (await blob.text()).trim();
+        if (storedText) fullText = storedText;
+      }
+    }
+    if (existing.role === "citizen") {
+      fullText = redactPii(fullText).text;
+    }
+
+    const paras = splitIntoNumberedParagraphs(fullText);
+    const qWords = q
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+    const scored = paras
+      .map((p) => ({
+        p,
+        score: qWords.reduce((acc, w) => acc + (p.text.toLowerCase().includes(w) ? 1 : 0), 0),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8);
+    const contextSnippets = (scored.length > 0 ? scored.map((s) => s.p) : paras.slice(0, 6))
+      .map((p) => `[Para ${p.paraNo}] ${p.text}`)
+      .join("\n\n");
+
+    const expLang = args.explanationLanguage ?? existing.explanationLanguage ?? "EN";
+    const expLevel = args.explanationLevel ?? existing.explanationLevel ?? "simple";
+    const sensitivity = existing.role === "advocate" ? "privileged" : "general";
+
+    const res = await complete(
+      sensitivity,
+      `You answer user questions strictly from the provided legal document paragraphs. Never invent dates, names, amounts, or provisions absent from the text. Cite paragraph numbers like [Para X]. ${buildLevelInstruction(
+        expLevel,
+        existing.role,
+      )} ${buildExplanationLangInstruction(expLang)} Always note clearly that this is informational, not legal advice.`,
+      `DOCUMENT: "${existing.title}"\nSUMMARY: ${existing.summary}\n\nRELEVANT PARAGRAPHS:\n${contextSnippets.slice(0, 11000)}\n\nUSER QUESTION: ${q}`,
+      { maxTokens: 1200 },
+    );
+
+    const answer =
+      res.provider === "echo"
+        ? expLang === "HI"
+          ? `दस्तावेज़ "${existing.title}" के प्रासंगिक अंशों के आधार पर: ${scored[0]?.p?.text.slice(0, 320) || existing.summary} [Para ${scored[0]?.p?.paraNo ?? 1}] (सूचनात्मक सहायता — कानूनी सलाह नहीं)`
+          : `Based on "${existing.title}" [Para ${scored[0]?.p?.paraNo ?? 1}]: ${scored[0]?.p?.text.slice(0, 320) || existing.summary} (Informational explanation — not formal legal advice.)`
+        : res.text;
+
+    return { answer, modelUsed: `${res.provider}:${res.model}` };
   },
 });
 

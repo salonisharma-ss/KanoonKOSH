@@ -588,6 +588,7 @@ export default defineSchema({
     notes: v.optional(v.string()),
     status: v.union(v.literal("upcoming"), v.literal("completed"), v.literal("adjourned")),
     reminderEnabled: v.boolean(),
+    reminderNotifiedAt: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_case", ["caseId"])
@@ -687,6 +688,7 @@ export default defineSchema({
     nextAction: v.optional(v.string()),
     outcome: v.optional(v.string()),
     status: v.union(v.literal("upcoming"), v.literal("completed"), v.literal("adjourned")),
+    reminderNotifiedAt: v.optional(v.number()),
     createdBy: v.id("users"),
     createdAt: v.number(),
   })
@@ -875,6 +877,37 @@ export default defineSchema({
       ),
     ),
     missingDateWarnings: v.optional(v.array(v.string())),
+    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    sourceLanguage: v.optional(v.string()),
+    explanationLevel: v.optional(
+      v.union(
+        v.literal("very_simple"),
+        v.literal("simple"),
+        v.literal("detailed"),
+        v.literal("professional"),
+      ),
+    ),
+    purpose: v.optional(v.string()),
+    rightsAndProtections: v.optional(v.array(v.string())),
+    obligationsAndResponsibilities: v.optional(v.array(v.string())),
+    financialAmounts: v.optional(v.array(v.string())),
+    risksAndConditions: v.optional(v.array(v.string())),
+    requiredActions: v.optional(v.array(v.string())),
+    legalGlossary: v.optional(
+      v.array(
+        v.object({
+          term: v.string(),
+          explanation: v.string(),
+        }),
+      ),
+    ),
+    sideBySideSummary: v.optional(
+      v.object({
+        en: v.string(),
+        hi: v.string(),
+      }),
+    ),
+    unclearOrMissingNotes: v.optional(v.array(v.string())),
     advocateAnnotation: v.optional(v.string()),
     createdAt: v.number(),
   })

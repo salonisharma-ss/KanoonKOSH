@@ -190,24 +190,24 @@ export default function WorkspaceShell({
         <div className="border-t border-white/10 p-3 space-y-1">
           <Link
             href="/marketplace"
-            title={collapsed ? "Lawyer Chamber" : undefined}
+            title={collapsed ? t.nav.findLawyer : undefined}
             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition"
           >
             <Users size={15} className="text-slate-400 shrink-0" />
-            {!collapsed && <span className="truncate">Lawyer Chamber</span>}
+            {!collapsed && <span className="truncate">{t.nav.findLawyer}</span>}
           </Link>
           <Link
             href="/updates"
-            title={collapsed ? "Legal Updates" : undefined}
+            title={collapsed ? (lang === "HI" ? "कानूनी अपडेट" : "Legal Updates") : undefined}
             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition"
           >
             <BookOpen size={15} className="text-slate-400 shrink-0" />
-            {!collapsed && <span className="truncate">Legal Updates</span>}
+            {!collapsed && <span className="truncate">{lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}</span>}
           </Link>
           {me?.accountType === "advocate" && me?.role === "firm_admin" && (
             <Link
               href="/firm-admin"
-              title={collapsed ? "Law Firm Admin" : undefined}
+              title={collapsed ? (lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin") : undefined}
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 pathname === "/firm-admin"
                   ? "bg-amber-400/20 text-amber-300"
@@ -215,7 +215,7 @@ export default function WorkspaceShell({
               }`}
             >
               <Building2 size={15} className="shrink-0" />
-              {!collapsed && <span className="truncate">Law Firm Admin</span>}
+              {!collapsed && <span className="truncate">{lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin"}</span>}
             </Link>
           )}
         </div>
@@ -298,14 +298,14 @@ export default function WorkspaceShell({
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
               >
-                <Users size={14} /> Lawyer Chamber
+                <Users size={14} /> {t.nav.findLawyer}
               </Link>
               <Link
                 href="/updates"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
               >
-                <BookOpen size={14} /> Legal Updates
+                <BookOpen size={14} /> {lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}
               </Link>
               <Link
                 href="/profile"
@@ -347,7 +347,7 @@ export default function WorkspaceShell({
                 </h1>
                 {me?.accountType === "advocate" && me?.lawyerProfile?.verified && (
                   <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                    <ShieldCheck size={11} /> Verified Advocate
+                    <ShieldCheck size={11} /> {t.dashboards.verifiedBadge}
                   </span>
                 )}
               </div>
@@ -365,8 +365,9 @@ export default function WorkspaceShell({
             <button
               type="button"
               onClick={() => setLang(lang === "EN" ? "HI" : "EN")}
+              aria-label={lang === "HI" ? "भाषा बदलें (अंग्रेजी या हिंदी)" : "Switch Language (English / Hindi)"}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-[#081a33] hover:bg-slate-100 transition"
-              title="Switch Language (English / Hindi)"
+              title={lang === "HI" ? "भाषा बदलें (English / हिन्दी)" : "Switch Language (English / Hindi)"}
             >
               <Globe size={13} className="text-[#3157d5]" />
               <span>{lang}</span>
@@ -376,8 +377,9 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => onSelect("notifications")}
+                aria-label={t.dashboards.userTabs.notifications}
                 className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
-                title="Notifications"
+                title={t.dashboards.userTabs.notifications}
               >
                 <Bell size={16} />
                 {unreadNotifs > 0 && (

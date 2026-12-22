@@ -16,6 +16,7 @@ import Script from "next/script";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { exportGstInvoicePdf } from "@/lib/invoicePdf";
 
 declare global {
@@ -162,7 +163,7 @@ export default function BillingWorkspacePanel({
     } catch (err: any) {
       setStatusMessage({
         type: "error",
-        text: err?.message || "Could not save billing details.",
+        text: toUserFriendlyError(err, "Could not save billing details."),
       });
     } finally {
       setSavingCustomer(false);
@@ -216,9 +217,10 @@ export default function BillingWorkspacePanel({
           } catch (vErr: any) {
             setStatusMessage({
               type: "error",
-              text:
-                vErr?.message ||
+              text: toUserFriendlyError(
+                vErr,
                 "Payment verification pending. Use Reconcile Pending Payments if amount was debited.",
+              ),
             });
           } finally {
             setBusyPlan(null);
@@ -238,7 +240,7 @@ export default function BillingWorkspacePanel({
     } catch (err: any) {
       setStatusMessage({
         type: "error",
-        text: err?.message || "Unable to initiate Razorpay checkout.",
+        text: toUserFriendlyError(err, "Unable to start checkout right now. Please try again later."),
       });
       setBusyPlan(null);
     }
@@ -256,7 +258,7 @@ export default function BillingWorkspacePanel({
     } catch (err: any) {
       setStatusMessage({
         type: "error",
-        text: err?.message || "Could not update subscription.",
+        text: toUserFriendlyError(err, "Could not update subscription."),
       });
     } finally {
       setBusyPlan(null);
@@ -275,7 +277,7 @@ export default function BillingWorkspacePanel({
     } catch (err: any) {
       setStatusMessage({
         type: "error",
-        text: err?.message || "Could not schedule cancellation.",
+        text: toUserFriendlyError(err, "Could not schedule cancellation."),
       });
     } finally {
       setBusyPlan(null);
@@ -294,7 +296,7 @@ export default function BillingWorkspacePanel({
     } catch (err: any) {
       setStatusMessage({
         type: "error",
-        text: err?.message || "Could not reconcile pending orders.",
+        text: toUserFriendlyError(err, "Could not reconcile pending orders."),
       });
     } finally {
       setReconciling(false);

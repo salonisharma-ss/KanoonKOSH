@@ -19,6 +19,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { prepareDocumentForBackend } from "@/lib/uploadForSummary";
 
 interface UnifiedEvent {
@@ -468,6 +469,7 @@ export function FirmDocumentManagementPanel({
   const [uploadType, setUploadType] = useState("pleading");
   const [sharingPerm, setSharingPerm] = useState<"firm_only" | "shared_client">("firm_only");
   const [busy, setBusy] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [aiResult, setAiResult] = useState<{ docId: string; summary: string; riskLevel: string } | null>(null);
@@ -475,8 +477,9 @@ export function FirmDocumentManagementPanel({
 
   async function handleFileUpload(file: File, parentDocId?: string, overrideMatterId?: string, overrideTitle?: string) {
     const targetMatter = overrideMatterId || uploadMatterId || matters[0]?._id;
+    setDocError(null);
     if (!targetMatter) {
-      alert("Create or select a Matter first to store case documents.");
+      setDocError("Create or select a Matter first to store case documents.");
       return;
     }
     setBusy(true);
@@ -497,6 +500,8 @@ export function FirmDocumentManagementPanel({
         parentDocId: parentDocId as any,
       });
       setUploadTitle("");
+    } catch (err) {
+      setDocError(toUserFriendlyError(err, "Could not upload document. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -594,6 +599,11 @@ export function FirmDocumentManagementPanel({
             </div>
           </div>
         </div>
+        {docError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+            {docError}
+          </div>
+        )}
       </div>
 
       {/* Document List */}

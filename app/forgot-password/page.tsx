@@ -3,20 +3,22 @@
 import Link from "next/link";
 import { useAction } from "convex/react";
 import { useState } from "react";
-import { Mail, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, KeyRound, ShieldCheck } from "lucide-react";
+import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import FriendlyErrorBanner from "@/components/FriendlyErrorBanner";
 import { useLanguage } from "@/components/LanguageProvider";
-import { toUserFriendlyError } from "@/lib/errorMessage";
+import { FriendlyErrorInfo, toStructuredFriendlyError } from "@/lib/errorMessage";
 
 export default function ForgotPasswordPage() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const hi = lang === "HI";
   const requestReset = useAction(api.accounts.requestPasswordReset);
 
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FriendlyErrorInfo | null>(null);
   const [result, setResult] = useState<{
     message: string;
     resetToken?: string;
@@ -24,18 +26,29 @@ export default function ForgotPasswordPage() {
     expiresInMinutes: number;
   } | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitRequest() {
     setBusy(true);
     setError(null);
     try {
       const res = await requestReset({ email: email.trim().toLowerCase() });
       setResult(res);
     } catch (err) {
-      setError(toUserFriendlyError(err, "Could not initiate password reset. Please try again."));
+      setError(
+        toStructuredFriendlyError(err, {
+          lang,
+          fallback: hi
+            ? "पासवर्ड रीसेट लिंक अभी तैयार नहीं किया जा सका। कृपया थोड़ी देर बाद फिर प्रयास करें।"
+            : "We could not start password recovery right now. Please try again in a moment.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await submitRequest();
   }
 
   return (
@@ -58,7 +71,7 @@ export default function ForgotPasswordPage() {
                 <KeyRound size={24} />
               </div>
               <span className="badge text-[11px] font-bold">
-                <ShieldCheck size={12} className="mr-1" /> Secure Recovery
+                <ShieldCheck size={12} className="mr-1" /> {hi ? "सुरक्षित रिकवरी" : "Secure Recovery"}
               </span>
             </div>
 
@@ -70,7 +83,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="label" htmlFor="reset-email">
-                  Registered Email Address *
+                  {hi ? "पंजीकृत ईमेल पता *" : "Registered Email Address *"}
                 </label>
                 <div className="relative">
                   <Mail
@@ -90,10 +103,12 @@ export default function ForgotPasswordPage() {
               </div>
 
               {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                  <span>{error}</span>
-                </div>
+                <FriendlyErrorBanner
+                  error={error}
+                  lang={lang}
+                  onRetry={() => void submitRequest()}
+                  onDismiss={() => setError(null)}
+                />
               )}
 
               <button
@@ -101,7 +116,9 @@ export default function ForgotPasswordPage() {
                 disabled={busy}
                 className="btn-primary w-full py-3 text-sm font-bold"
               >
-                {busy ? "Generating Reset Token..." : "Request Password Reset"}
+                {busy
+                  ? hi ? "रीसेट लिंक तैयार हो रहा है..." : "Generating Reset Link..."
+                  : hi ? "पासवर्ड रीसेट अनुरोध भेजें" : "Request Password Reset"}
               </button>
             </form>
 
@@ -115,7 +132,7 @@ export default function ForgotPasswordPage() {
                 {result.resetToken && (
                   <div className="rounded-xl border border-emerald-200 bg-white p-3 space-y-2 text-slate-700">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Reset Link Ready (Valid {result.expiresInMinutes} mins)
+                      {hi ? `रीसेट लिंक तैयार (वैधता ${result.expiresInMinutes} मिनट)` : `Reset Link Ready (Valid ${result.expiresInMinutes} mins)`}
                     </p>
                     <Link
                       href={`/reset-password?email=${encodeURIComponent(
@@ -123,7 +140,7 @@ export default function ForgotPasswordPage() {
                       )}&token=${encodeURIComponent(result.resetToken)}`}
                       className="btn-primary w-full py-2 text-xs font-bold mt-2"
                     >
-                      <span>Proceed to Reset Password</span>
+                      <span>{hi ? "पासवर्ड रीसेट करने के लिए आगे बढ़ें" : "Proceed to Reset Password"}</span>
                       <ArrowRight size={14} />
                     </Link>
                   </div>

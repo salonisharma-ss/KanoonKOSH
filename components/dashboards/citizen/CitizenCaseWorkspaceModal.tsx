@@ -23,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { prepareDocumentForBackend } from "@/lib/uploadForSummary";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
@@ -132,7 +133,7 @@ export default function CitizenCaseWorkspaceModal({
     try {
       await explainCase({ caseId: caseItem._id });
     } catch (e: any) {
-      setAiError(e?.message || "Failed to generate case explanation.");
+      setAiError(toUserFriendlyError(e, "Could not generate case explanation right now."));
     } finally {
       setAiBusy(false);
     }
@@ -173,7 +174,7 @@ export default function CitizenCaseWorkspaceModal({
     } catch (err: any) {
       setChatMessages((prev) => [
         ...prev,
-        { role: "assistant", text: err?.message || "Could not analyze your question." },
+        { role: "assistant", text: toUserFriendlyError(err, "Could not analyze your question right now.") },
       ]);
     } finally {
       setChatBusy(false);

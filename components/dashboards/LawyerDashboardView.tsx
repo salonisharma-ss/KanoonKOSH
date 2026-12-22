@@ -56,6 +56,7 @@ import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
 import PracticeOperationsPanel from "@/components/dashboards/practice/PracticeOperationsPanel";
 import LegalIntelWorkspace from "@/components/dashboards/LegalIntelWorkspace";
 import { useLanguage } from "@/components/LanguageProvider";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
@@ -743,9 +744,11 @@ function LawyerAssistantPanel() {
       setAttachedDoc({ name: file.name, text: extracted });
     } catch (err) {
       setDocError(
-        err instanceof Error
-          ? err.message
-          : `Failed to read ${file.name}. Please try another file.`,
+        toUserFriendlyError(
+          err,
+          `Could not read ${file.name}. Try a clearer PDF, DOCX, TXT, or image.`,
+          lang,
+        ),
       );
     } finally {
       setExtractingDoc(false);
@@ -800,7 +803,7 @@ function LawyerAssistantPanel() {
         ...prev,
         {
           role: "assistant",
-          content: err instanceof Error ? err.message : "Assistant request failed.",
+          content: toUserFriendlyError(err, "Could not complete assistant request right now.", lang),
         },
       ]);
     } finally {
@@ -1139,9 +1142,11 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
       setPreparedDoc(null);
       setExtractNotice(null);
       setError(
-        err instanceof Error
-          ? err.message
-          : `Could not read ${file.name}. Try a clearer PDF (up to 1,000 pages) or paste text manually.`,
+        toUserFriendlyError(
+          err,
+          `Could not read ${file.name}. Try a clearer PDF (up to 1,000 pages) or paste text manually.`,
+          lang,
+        ),
       );
     } finally {
       setExtracting(false);
@@ -1171,7 +1176,7 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
       });
       setResult({ ...res, _id: res.analysisId, title: resolvedTitle });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to summarize case document.");
+      setError(toUserFriendlyError(err, "Could not summarize case document right now.", lang));
     } finally {
       setBusy(false);
     }
@@ -1744,7 +1749,7 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
       setFacts("");
       setMsg(mode === "ai" ? "AI draft prepared in your Drafting Studio." : "Blank template created.");
     } catch (e: any) {
-      setMsg(e?.message || "Failed to generate draft.");
+      setMsg(toUserFriendlyError(e, "Could not generate draft right now.", lang));
     } finally {
       setBusy(false);
     }
@@ -1763,7 +1768,7 @@ function LawyerDraftingPanel({ firmId }: { firmId: string }) {
       });
       setMsg("Draft changes saved.");
     } catch (e: any) {
-      setMsg(e?.message || "Failed to save draft.");
+      setMsg(toUserFriendlyError(e, "Could not save draft right now.", lang));
     } finally {
       setSaving(false);
     }

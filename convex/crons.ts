@@ -14,4 +14,7 @@ crons.interval("continuous advocate verification sweep", { hours: 24 }, internal
 // Daily approved public advocate discovery refresh & outdated-record detection.
 crons.interval("refresh public advocate discovery", { hours: 24 }, internal.publicDiscovery.runScheduledPublicCollection, {});
 
+// Daily upcoming court hearing reminder notifications for citizens and advocates.
+crons.interval("upcoming hearing reminders", { hours: 24 }, internal.notifications.syncUpcomingHearingReminders, {});
+
 export default crons;

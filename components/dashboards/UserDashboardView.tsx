@@ -57,6 +57,7 @@ import {
   SupportAndPrivacyPanel,
 } from "@/components/dashboards/citizen/CitizenVaultAndCalendarPanels";
 import { useLanguage } from "@/components/LanguageProvider";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
@@ -1073,7 +1074,7 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
     } catch (err) {
       setPreparedDoc(null);
       setStatusMsg(null);
-      setErrorMsg(err instanceof Error ? err.message : "Could not read file.");
+      setErrorMsg(toUserFriendlyError(err, "Could not read uploaded file.", lang));
     } finally {
       setExtracting(false);
       e.target.value = "";
@@ -1103,7 +1104,7 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
       });
       setResult({ ...res, title: resolvedTitle });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to summarize document.");
+      setErrorMsg(toUserFriendlyError(err, "Could not summarize document right now.", lang));
     } finally {
       setBusy(false);
     }
@@ -1373,7 +1374,7 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
                   });
                   setCompareResult(cmp);
                 } catch (err) {
-                  setErrorMsg(err instanceof Error ? err.message : "Could not compare documents.");
+                  setErrorMsg(toUserFriendlyError(err, "Could not compare documents right now.", lang));
                 } finally {
                   setCompareBusy(false);
                 }
@@ -1472,7 +1473,7 @@ function FindLawyerPanel({
       setSubject("");
       setMessage("");
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Could not submit request.");
+      setFeedback(toUserFriendlyError(err, "Could not submit consultation request right now."));
     } finally {
       setBusy(false);
     }

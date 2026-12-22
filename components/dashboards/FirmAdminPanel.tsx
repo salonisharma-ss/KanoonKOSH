@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
+import { toUserFriendlyError } from "@/lib/errorMessage";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
 
@@ -95,7 +96,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
       setInviteEmail("");
       setInviteSpecialty("");
     } catch (err: any) {
-      setInviteError(err?.message || "Could not add advocate.");
+      setInviteError(toUserFriendlyError(err, "Could not add advocate right now."));
     }
   }
 
@@ -313,7 +314,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
                       setInviteEmail("");
                       setInviteSpecialty("");
                     } catch (err: any) {
-                      setInviteError(err?.message || "Could not send invitation.");
+                      setInviteError(toUserFriendlyError(err, "Could not send invitation right now."));
                     }
                   }}
                   className="btn-outline text-xs"
@@ -434,7 +435,7 @@ export default function FirmAdminPanel({ firmId }: { firmId: string }) {
                             await removeMember({ firmId: firmId as any, membershipId: m._id });
                             setConfirmRemoveId(null);
                           } catch (err: any) {
-                            setInviteError(err?.message || "Could not remove member.");
+                            setInviteError(toUserFriendlyError(err, "Could not remove member right now."));
                             setConfirmRemoveId(null);
                           }
                         }}
