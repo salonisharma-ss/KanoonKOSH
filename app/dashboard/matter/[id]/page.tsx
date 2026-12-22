@@ -29,13 +29,18 @@ import {
 } from "lucide-react";
 
 export default function MatterPage() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const hi = lang === "HI";
   return (
     <RoleGuard requiredRole="advocate">
       <WorkspaceShell
-        roleLabel="Advocate Chambers"
-        workspaceTitle="Matter Research & Case File"
-        workspaceSubtitle="Verified precedent research, citation verification, and pleading preparation"
+        roleLabel={hi ? "वकील चैंबर्स" : "Advocate Chambers"}
+        workspaceTitle={hi ? "मामला शोध एवं केस फ़ाइल" : "Matter Research & Case File"}
+        workspaceSubtitle={
+          hi
+            ? "सत्यापित निर्णय शोध, उद्धरण जांच और याचिका ड्राफ्टिंग"
+            : "Verified precedent research, citation verification, and pleading preparation"
+        }
         navItems={getAdvocateWorkspaceNav(t)}
         activeId="practice"
       >
@@ -46,6 +51,8 @@ export default function MatterPage() {
 }
 
 function MatterDetailContent() {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const params = useParams();
   const matterId = params.id as string;
   const data = useQuery(api.crm.getMatter, { matterId: matterId as any });
@@ -65,8 +72,8 @@ function MatterDetailContent() {
                 href="/dashboard"
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3157d5] hover:underline"
               >
-                <ArrowLeft size={14} />
-                <span>Back to Chambers Workspace</span>
+                <ArrowLeft size={14} aria-hidden="true" />
+                <span>{hi ? "चैंबर्स वर्कस्पेस पर वापस जाएं" : "Back to Chambers Workspace"}</span>
               </Link>
 
               <div className="card mt-3 border-slate-200/90 shadow-md">
@@ -77,7 +84,7 @@ function MatterDetailContent() {
                         {data.matter.category} / {data.matter.subcategory}
                       </span>
                       <span className="badge text-[10px] font-bold uppercase">
-                        Status: {data.matter.status}
+                        {hi ? "स्थिति:" : "Status:"} {data.matter.status}
                       </span>
                     </div>
 
@@ -86,15 +93,18 @@ function MatterDetailContent() {
                     </h1>
 
                     <p className="mt-1 text-xs sm:text-sm text-slate-500 flex items-center gap-2">
-                      <User size={13} className="text-[#3157d5]" />
-                      <span>Client: <strong>{data.client?.name}</strong></span>
+                      <User size={13} className="text-[#3157d5]" aria-hidden="true" />
+                      <span>
+                        {hi ? "क्लाइंट:" : "Client:"} <strong>{data.client?.name}</strong>
+                      </span>
                       {data.client?.phone && <span>({data.client.phone})</span>}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
-                      <ShieldCheck size={14} /> Grounded AI Verification
+                      <ShieldCheck size={14} aria-hidden="true" />{" "}
+                      {hi ? "सत्यापित AI उद्धरण जांच" : "Grounded AI Verification"}
                     </span>
                   </div>
                 </div>
@@ -103,7 +113,7 @@ function MatterDetailContent() {
                 {data.matter.summaryText && (
                   <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Case Facts & Summary
+                      {hi ? "केस तथ्य और सारांश" : "Case Facts & Summary"}
                     </p>
                     <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-700">
                       {data.matter.summaryText}
@@ -137,12 +147,18 @@ function MatterDetailContent() {
               <section className="card space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <h2 className="text-xl font-black text-[#081a33]">Matter Drafts Repository</h2>
+                    <h2 className="text-xl font-black text-[#081a33]">
+                      {hi ? "मामला ड्राफ्ट संग्रह" : "Matter Drafts Repository"}
+                    </h2>
                     <p className="text-xs text-slate-500">
-                      {data.drafts.length} generated legal document{data.drafts.length === 1 ? "" : "s"}
+                      {hi
+                        ? `${data.drafts.length} तैयार कानूनी दस्तावेज़`
+                        : `${data.drafts.length} generated legal document${data.drafts.length === 1 ? "" : "s"}`}
                     </p>
                   </div>
-                  <span className="badge-gold font-bold">Court Ready</span>
+                  <span className="badge-gold font-bold">
+                    {hi ? "कोर्ट-रेडी" : "Court Ready"}
+                  </span>
                 </div>
 
                 <div className="space-y-4">
@@ -159,6 +175,8 @@ function MatterDetailContent() {
 }
 
 function DraftViewCard({ draft }: { draft: any }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const [copied, setCopied] = useState(false);
 
   function copyContent() {
@@ -171,7 +189,7 @@ function DraftViewCard({ draft }: { draft: any }) {
     <details className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" open>
       <summary className="flex cursor-pointer items-center justify-between list-none">
         <div className="flex items-center gap-2">
-          <FileText size={18} className="text-[#3157d5]" />
+          <FileText size={18} className="text-[#3157d5]" aria-hidden="true" />
           <span className="font-bold text-sm text-[#081a33] capitalize">
             {draft.docType.replace("_", " ")}
           </span>
@@ -188,13 +206,13 @@ function DraftViewCard({ draft }: { draft: any }) {
         >
           {copied ? (
             <>
-              <Check size={13} className="text-emerald-600" />
-              <span className="text-emerald-600">Copied</span>
+              <Check size={13} className="text-emerald-600" aria-hidden="true" />
+              <span className="text-emerald-600">{hi ? "कॉपी हुआ" : "Copied"}</span>
             </>
           ) : (
             <>
-              <Copy size={13} />
-              <span>Copy Text</span>
+              <Copy size={13} aria-hidden="true" />
+              <span>{hi ? "पाठ कॉपी करें" : "Copy Text"}</span>
             </>
           )}
         </button>
@@ -208,31 +226,41 @@ function DraftViewCard({ draft }: { draft: any }) {
 }
 
 function RightSummaryPanel({ data }: { data: any }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   return (
     <aside className="space-y-5">
       {/* Matter Status Snapshot */}
       <div className="card space-y-4">
         <div className="flex items-center gap-2">
-          <Briefcase size={16} className="text-[#3157d5]" />
-          <h3 className="text-sm font-bold text-[#081a33]">Matter Snapshot</h3>
+          <Briefcase size={16} className="text-[#3157d5]" aria-hidden="true" />
+          <h3 className="text-sm font-bold text-[#081a33]">
+            {hi ? "मामला सारांश" : "Matter Snapshot"}
+          </h3>
         </div>
 
         <div className="space-y-2.5 text-xs">
           <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
-            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Client</p>
+            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
+              {hi ? "क्लाइंट" : "Client"}
+            </p>
             <p className="mt-0.5 font-bold text-slate-800">{data.client?.name}</p>
             {data.client?.phone && <p className="text-slate-500 mt-0.5">{data.client.phone}</p>}
           </div>
 
           <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
-            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Category</p>
+            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
+              {hi ? "श्रेणी" : "Category"}
+            </p>
             <p className="mt-0.5 font-bold text-slate-800">
               {data.matter.category} · {data.matter.subcategory}
             </p>
           </div>
 
           <div className="rounded-xl bg-slate-50 p-3 border border-slate-100">
-            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Current Status</p>
+            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
+              {hi ? "वर्तमान स्थिति" : "Current Status"}
+            </p>
             <p className="mt-0.5 font-bold text-emerald-700 capitalize">{data.matter.status}</p>
           </div>
         </div>
@@ -241,28 +269,35 @@ function RightSummaryPanel({ data }: { data: any }) {
       {/* AI Intelligence Metrics */}
       <div className="card space-y-4">
         <div className="flex items-center gap-2">
-          <Sparkles size={16} className="text-amber-500" />
-          <h3 className="text-sm font-bold text-[#081a33]">Intelligence Assets</h3>
+          <Sparkles size={16} className="text-amber-500" aria-hidden="true" />
+          <h3 className="text-sm font-bold text-[#081a33]">
+            {hi ? "AI शोध संपत्तियां" : "Intelligence Assets"}
+          </h3>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-center">
           <div className="rounded-xl bg-blue-50/70 p-3 border border-blue-100">
             <p className="text-2xl font-black text-[#3157d5]">{data.briefs?.length || 0}</p>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-1">
-              Verified Briefs
+              {hi ? "सत्यापित ब्रीफ़" : "Verified Briefs"}
             </p>
           </div>
 
           <div className="rounded-xl bg-emerald-50/70 p-3 border border-emerald-100">
             <p className="text-2xl font-black text-emerald-700">{data.drafts?.length || 0}</p>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-1">
-              Legal Drafts
+              {hi ? "कानूनी ड्राफ्ट" : "Legal Drafts"}
             </p>
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-[11px] text-slate-500 leading-relaxed">
-          <strong className="text-slate-700">Verification Guarantee:</strong> All citations match verified entries from Indian Kanoon or the eCourts corpus. Zero fabricated citations.
+          <strong className="text-slate-700">
+            {hi ? "सत्यापन गारंटी:" : "Verification Guarantee:"}
+          </strong>{" "}
+          {hi
+            ? "सभी उद्धरण Indian Kanoon और eCourts डेटाबेस की सत्यापित प्रविष्टियों से जांचे जाते हैं।"
+            : "All citations match verified entries from Indian Kanoon or the eCourts corpus. Zero fabricated citations."}
         </div>
       </div>
     </aside>
@@ -270,6 +305,8 @@ function RightSummaryPanel({ data }: { data: any }) {
 }
 
 function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQuery: string }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const runResearch = useAction(api.research.runResearch);
   const [query, setQuery] = useState(defaultQuery);
   const [busy, setBusy] = useState(false);
@@ -279,25 +316,33 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
     <section className="card space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="section-label">INDIAN PRECEDENTS</p>
+          <p className="section-label">{hi ? "भारतीय न्यायिक दृष्टांत" : "INDIAN PRECEDENTS"}</p>
           <h2 className="mt-1 text-xl font-black text-[#081a33]">
-            Grounded Legal Research Engine
+            {hi ? "सत्यापित कानूनी शोध इंजन" : "Grounded Legal Research Engine"}
           </h2>
           <p className="text-xs text-slate-500">
-            Query the Indian judgment corpus for relevant authorities, ratio, and statutory provisions.
+            {hi
+              ? "प्रासंगिक निर्णयों, रेशियो और वैधानिक प्रावधानों के लिए भारतीय निर्णय कोष में खोजें।"
+              : "Query the Indian judgment corpus for relevant authorities, ratio, and statutory provisions."}
           </p>
         </div>
 
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5]">
-          <Search size={20} />
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5] shrink-0">
+          <Search size={20} aria-hidden="true" />
         </div>
       </div>
 
       <div>
-        <label className="label text-xs">Research Query or Case Facts</label>
+        <label className="label text-xs">
+          {hi ? "शोध प्रश्न या मामले के तथ्य" : "Research Query or Case Facts"}
+        </label>
         <textarea
           className="input min-h-[90px] text-xs leading-relaxed"
-          placeholder="e.g. Compensation for loss of future prospects in motor accident case under Section 166"
+          placeholder={
+            hi
+              ? "जैसे: मोटर दुर्घटना मामले में धारा 166 के अंतर्गत भविष्य की आय के नुकसान का मुआवज़ा"
+              : "e.g. Compensation for loss of future prospects in motor accident case under Section 166"
+          }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -313,14 +358,27 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
             const res = await runResearch({ matterId: matterId as any, query });
             setResult(res);
           } catch {
-            setResult({ authorities: [], error: "Failed to connect to research service." });
+            setResult({
+              authorities: [],
+              error: hi
+                ? "शोध सेवा से संपर्क नहीं हो सका। कृपया पुनः प्रयास करें।"
+                : "Failed to connect to research service.",
+            });
           } finally {
             setBusy(false);
           }
         }}
       >
-        <Sparkles size={14} className="text-amber-300" />
-        <span>{busy ? "Retrieving & Grounding Precedents..." : "Run Grounded Precedent Search"}</span>
+        <Sparkles size={14} className="text-amber-300" aria-hidden="true" />
+        <span>
+          {busy
+            ? hi
+              ? "दृष्टांत खोजे जा रहे हैं..."
+              : "Retrieving & Grounding Precedents..."
+            : hi
+              ? "सत्यापित निर्णय शोध चलाएं"
+              : "Run Grounded Precedent Search"}
+        </span>
       </button>
 
       {/* Research Results */}
@@ -330,19 +388,29 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
             {result.modelUsed && <span className="badge">Model: {result.modelUsed}</span>}
             {result.fabricationRate !== undefined && (
               <span className="badge-success">
-                Fabrication Rate: {(result.fabricationRate * 100).toFixed(0)}% (Verified Grounded)
+                {hi ? "गलत उद्धरण दर:" : "Fabrication Rate:"} {(result.fabricationRate * 100).toFixed(0)}% (
+                {hi ? "सत्यापित" : "Verified Grounded"})
               </span>
             )}
             {result.droppedCount !== undefined && (
-              <span className="badge">Unverified Dropped: {result.droppedCount}</span>
+              <span className="badge">
+                {hi ? "असत्यापित हटाए गए:" : "Unverified Dropped:"} {result.droppedCount}
+              </span>
             )}
           </div>
 
           {result.authorities?.length === 0 && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
-              <p className="font-bold">No authorities found for this query.</p>
+              <p className="font-bold">
+                {result.error ||
+                  (hi
+                    ? "इस खोज के लिए कोई निर्णय नहीं मिला।"
+                    : "No authorities found for this query.")}
+              </p>
               <p className="mt-1">
-                Tip: Click &ldquo;Seed Legal Precedents&rdquo; on the Chambers Workspace home to populate sample Supreme Court & High Court judgments.
+                {hi
+                  ? "सुझाव: नमूना सुप्रीम कोर्ट और हाई कोर्ट निर्णय जोड़ने के लिए चैंबर्स होम पर 'Seed Legal Precedents' क्लिक करें।"
+                  : 'Tip: Click "Seed Legal Precedents" on the Chambers Workspace home to populate sample Supreme Court & High Court judgments.'}
               </p>
             </div>
           )}
@@ -350,13 +418,9 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
           {result.authorities?.map((a: any, i: number) => (
             <div key={i} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-black text-[#081a33]">
-                  {a.caseName}
-                </h4>
+                <h4 className="text-sm font-black text-[#081a33]">{a.caseName}</h4>
                 {a.citationString && (
-                  <span className="badge-gold text-[10px] font-bold">
-                    {a.citationString}
-                  </span>
+                  <span className="badge-gold text-[10px] font-bold">{a.citationString}</span>
                 )}
               </div>
 
@@ -364,7 +428,8 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
 
               <div className="flex flex-wrap items-center gap-3 pt-2 text-[11px] text-slate-500 border-t border-slate-200/60">
                 <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                  <CheckCircle2 size={12} /> Verified via {a.matchMethod || "Direct Citation Match"}
+                  <CheckCircle2 size={12} aria-hidden="true" />{" "}
+                  {hi ? "सत्यापन विधि:" : "Verified via"} {a.matchMethod || "Direct Citation Match"}
                 </span>
                 {a.sourceUrl && (
                   <a
@@ -373,8 +438,8 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
                     rel="noreferrer"
                     className="flex items-center gap-1 font-bold text-[#3157d5] hover:underline"
                   >
-                    <span>View Judgment Source</span>
-                    <ExternalLink size={11} />
+                    <span>{hi ? "निर्णय स्रोत देखें" : "View Judgment Source"}</span>
+                    <ExternalLink size={11} aria-hidden="true" />
                   </a>
                 )}
               </div>
@@ -387,6 +452,8 @@ function ResearchPanel({ matterId, defaultQuery }: { matterId: string; defaultQu
 }
 
 function DraftPanel({ briefId, briefs }: { briefId: string; briefs: any[] }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const generate = useAction(api.drafting.generateDraft);
   const [docType, setDocType] = useState("legal_notice");
   const [facts, setFacts] = useState("");
@@ -406,23 +473,27 @@ function DraftPanel({ briefId, briefs }: { briefId: string; briefs: any[] }) {
     <section className="card space-y-5">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <p className="section-label">ASSISTED DRAFTING STUDIO</p>
+          <p className="section-label">{hi ? "सहायक ड्राफ्टिंग स्टूडियो" : "ASSISTED DRAFTING STUDIO"}</p>
           <h2 className="mt-1 text-xl font-black text-[#081a33]">
-            Generate Court-Ready Legal Draft
+            {hi ? "कोर्ट-रेडी कानूनी ड्राफ्ट तैयार करें" : "Generate Court-Ready Legal Draft"}
           </h2>
           <p className="text-xs text-slate-500">
-            Combine verified precedent research with case facts to generate notices and petitions
+            {hi
+              ? "नोटिस और याचिकाएं तैयार करने के लिए सत्यापित शोध को केस तथ्यों के साथ जोड़ें"
+              : "Combine verified precedent research with case facts to generate notices and petitions"}
           </p>
         </div>
 
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
-          <FileText size={20} />
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 shrink-0">
+          <FileText size={20} aria-hidden="true" />
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="label text-xs">Select Grounded Research Brief</label>
+          <label className="label text-xs">
+            {hi ? "सत्यापित शोध ब्रीफ़ चुनें" : "Select Grounded Research Brief"}
+          </label>
           <select
             className="input text-xs"
             value={selected}
@@ -430,38 +501,44 @@ function DraftPanel({ briefId, briefs }: { briefId: string; briefs: any[] }) {
           >
             {briefs.map((b) => (
               <option key={b._id} value={b._id}>
-                Brief ({new Date(b._creationTime).toLocaleDateString("en-IN")})
+                {hi ? "ब्रीफ़" : "Brief"} ({new Date(b._creationTime).toLocaleDateString("en-IN")})
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <label className="label text-xs">Document Type</label>
+          <label className="label text-xs">{hi ? "दस्तावेज़ का प्रकार" : "Document Type"}</label>
           <select
             className="input text-xs"
             value={docType}
             onChange={(e) => setDocType(e.target.value)}
           >
-            <option value="legal_notice">Formal Legal Notice</option>
-            <option value="claim_petition">Claim Petition (MACT / MV Act)</option>
-            <option value="demand_letter">Pre-litigation Demand Letter</option>
-            <option value="written_statement">Written Statement (CPC)</option>
+            <option value="legal_notice">{hi ? "औपचारिक कानूनी नोटिस" : "Formal Legal Notice"}</option>
+            <option value="claim_petition">{hi ? "दावा याचिका (MACT / MV Act)" : "Claim Petition (MACT / MV Act)"}</option>
+            <option value="demand_letter">{hi ? "मुकदमा-पूर्व मांग पत्र" : "Pre-litigation Demand Letter"}</option>
+            <option value="written_statement">{hi ? "लिखित कथन (CPC)" : "Written Statement (CPC)"}</option>
           </select>
         </div>
       </div>
 
       <div>
-        <label className="label text-xs">Key Facts & Specific Clauses for Draft</label>
+        <label className="label text-xs">
+          {hi ? "ड्राफ्ट के लिए मुख्य तथ्य और शर्तें" : "Key Facts & Specific Clauses for Draft"}
+        </label>
         <textarea
           className="input min-h-[100px] text-xs leading-relaxed"
-          placeholder="Specify amounts claimed, dates of default, address of recipient, statutory limitation notice, etc."
+          placeholder={
+            hi
+              ? "दावा राशि, चूक की तिथि, प्राप्तकर्ता का पता, वैधानिक समय-सीमा आदि लिखें..."
+              : "Specify amounts claimed, dates of default, address of recipient, statutory limitation notice, etc."
+          }
           value={facts}
           onChange={(e) => setFacts(e.target.value)}
         />
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className="btn text-xs py-2.5"
@@ -472,14 +549,26 @@ function DraftPanel({ briefId, briefs }: { briefId: string; briefs: any[] }) {
               const r = await generate({ briefId: selected as any, docType, facts });
               setContent(r.content);
             } catch {
-              setContent("Error generating draft. Please ensure the backend is connected.");
+              setContent(
+                hi
+                  ? "ड्राफ्ट तैयार करने में त्रुटि हुई। कृपया पुनः प्रयास करें।"
+                  : "Error generating draft. Please ensure the service is available.",
+              );
             } finally {
               setBusy(false);
             }
           }}
         >
-          <Sparkles size={14} className="mr-1.5 text-amber-300" />
-          <span>{busy ? "Drafting Document..." : "Generate Assisted Draft"}</span>
+          <Sparkles size={14} className="mr-1.5 text-amber-300" aria-hidden="true" />
+          <span>
+            {busy
+              ? hi
+                ? "दस्तावेज़ ड्राफ्ट हो रहा है..."
+                : "Drafting Document..."
+              : hi
+                ? "सहायक ड्राफ्ट तैयार करें"
+                : "Generate Assisted Draft"}
+          </span>
         </button>
 
         {content && (
@@ -490,13 +579,15 @@ function DraftPanel({ briefId, briefs }: { briefId: string; briefs: any[] }) {
           >
             {copied ? (
               <>
-                <Check size={14} className="text-emerald-600" />
-                <span className="text-emerald-600">Copied to Clipboard</span>
+                <Check size={14} className="text-emerald-600" aria-hidden="true" />
+                <span className="text-emerald-600">
+                  {hi ? "क्लिपबोर्ड पर कॉपी हुआ" : "Copied to Clipboard"}
+                </span>
               </>
             ) : (
               <>
-                <Copy size={14} />
-                <span>Copy Draft</span>
+                <Copy size={14} aria-hidden="true" />
+                <span>{hi ? "ड्राफ्ट कॉपी करें" : "Copy Draft"}</span>
               </>
             )}
           </button>
@@ -507,10 +598,10 @@ function DraftPanel({ briefId, briefs }: { briefId: string; briefs: any[] }) {
         <div className="mt-4 animate-in fade-in">
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100 px-4 py-2 rounded-t-2xl">
             <span className="text-[11px] font-bold text-slate-700 uppercase">
-              Generated Draft Preview
+              {hi ? "तैयार ड्राफ्ट पूर्वावलोकन" : "Generated Draft Preview"}
             </span>
             <span className="text-[11px] text-slate-500 font-mono">
-              {content.split(/\s+/).length} words
+              {content.split(/\s+/).length} {hi ? "शब्द" : "words"}
             </span>
           </div>
           <pre className="whitespace-pre-wrap rounded-b-2xl bg-white p-5 font-mono text-xs leading-relaxed text-slate-800 border border-slate-200 border-t-0 shadow-inner max-h-[500px] overflow-y-auto">

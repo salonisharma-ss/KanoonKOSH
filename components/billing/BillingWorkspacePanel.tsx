@@ -18,6 +18,8 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { toUserFriendlyError } from "@/lib/errorMessage";
 import { exportGstInvoicePdf } from "@/lib/invoicePdf";
+import { useLanguage } from "@/components/LanguageProvider";
+import FriendlyErrorBanner from "@/components/FriendlyErrorBanner";
 
 declare global {
   interface Window {
@@ -85,6 +87,8 @@ export default function BillingWorkspacePanel({
   firmId?: Id<"firms">;
   compact?: boolean;
 }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const workspace = useQuery(api.billing.getMyBillingWorkspace, firmId ? { firmId } : {});
   const upsertCustomer = useMutation(api.billing.upsertBillingCustomerDetails);
   const activateFree = useMutation(api.billing.activateFreePlanDirect);
@@ -158,12 +162,17 @@ export default function BillingWorkspacePanel({
       });
       setStatusMessage({
         type: "success",
-        text: "Billing & GST invoice details saved successfully.",
+        text: hi
+          ? "बिलिंग और GST चालान विवरण सफलतापूर्वक सहेजे गए।"
+          : "Billing & GST invoice details saved successfully.",
       });
     } catch (err: any) {
       setStatusMessage({
         type: "error",
-        text: toUserFriendlyError(err, "Could not save billing details."),
+        text: toUserFriendlyError(
+          err,
+          hi ? "बिलिंग विवरण सहेजे नहीं जा सके।" : "Could not save billing details.",
+        ),
       });
     } finally {
       setSavingCustomer(false);
@@ -309,7 +318,9 @@ export default function BillingWorkspacePanel({
         month: "short",
         year: "numeric",
       })
-    : "No expiry (Free tier)";
+    : hi
+      ? "कोई समाप्ति नहीं (मुफ़्त स्तर)"
+      : "No expiry (Free tier)";
 
   const planById = Object.fromEntries(plans.map((p: any) => [p.id, p]));
   const planCards: Array<"free" | "professional" | "enterprise"> = [
@@ -332,8 +343,14 @@ export default function BillingWorkspacePanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-100 dark:bg-navy-900/60 px-3 py-1 text-xs font-semibold text-navy-800 dark:text-saffron-300">
-                <CreditCard className="h-3.5 w-3.5" />
-                {ownerType === "firm" ? "Law Firm Subscription" : "Individual Workspace Plan"}
+                <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                {ownerType === "firm"
+                  ? hi
+                    ? "लॉ फर्म सब्सक्रिप्शन"
+                    : "Law Firm Subscription"
+                  : hi
+                    ? "व्यक्तिगत कार्यक्षेत्र प्लान"
+                    : "Individual Workspace Plan"}
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
@@ -348,12 +365,12 @@ export default function BillingWorkspacePanel({
               </span>
               {!taxSettings.ownerApprovedPricing && (
                 <span className="inline-flex items-center rounded-full border border-amber-300/80 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                  Configurable Draft Tariff
+                  {hi ? "समायोज्य ड्राफ्ट टैरिफ़" : "Configurable Draft Tariff"}
                 </span>
               )}
               {!razorpayConfigured && (
                 <span className="inline-flex items-center rounded-full border border-ink-300 dark:border-ink-700 bg-ink-50 dark:bg-ink-800 px-2.5 py-0.5 text-[11px] font-medium text-ink-700 dark:text-ink-300">
-                  Gateway Keys Pending
+                  {hi ? "पेमेंट गेटवे कुंजी लंबित" : "Gateway Keys Pending"}
                 </span>
               )}
             </div>
@@ -361,9 +378,14 @@ export default function BillingWorkspacePanel({
               {activePlan.name}
             </h3>
             <p className="text-xs sm:text-sm text-ink-600 dark:text-ink-300">
-              Period: {usageSummary.periodKey} · Next Renewal / End Date:{" "}
+              {hi ? "अवधि:" : "Period:"} {usageSummary.periodKey} ·{" "}
+              {hi ? "अगला नवीनीकरण / समाप्ति:" : "Next Renewal / End Date:"}{" "}
               <span className="font-semibold text-ink-900 dark:text-cream-100">{renewalDate}</span>
-              {subscription?.cancelAtPeriodEnd ? " (Cancellation scheduled at period end)" : ""}
+              {subscription?.cancelAtPeriodEnd
+                ? hi
+                  ? " (अवधि के अंत में रद्दीकरण निर्धारित)"
+                  : " (Cancellation scheduled at period end)"
+                : ""}
             </p>
           </div>
 
@@ -375,8 +397,8 @@ export default function BillingWorkspacePanel({
                 disabled={reconciling}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-800 px-3 py-2 text-xs font-semibold text-ink-700 dark:text-cream-100 hover:bg-cream-50 dark:hover:bg-ink-700 transition-colors disabled:opacity-50"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${reconciling ? "animate-spin" : ""}`} />
-                Reconcile Pending
+                <RefreshCw className={`h-3.5 w-3.5 ${reconciling ? "animate-spin" : ""}`} aria-hidden="true" />
+                {hi ? "लंबित ऑर्डर जांचें" : "Reconcile Pending"}
               </button>
             )}
             {isBillingAdmin &&
@@ -389,7 +411,7 @@ export default function BillingWorkspacePanel({
                   disabled={busyPlan === "cancel"}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100/70 transition-colors"
                 >
-                  Cancel at Period End
+                  {hi ? "अवधि अंत पर रद्द करें" : "Cancel at Period End"}
                 </button>
               )}
           </div>
@@ -397,54 +419,61 @@ export default function BillingWorkspacePanel({
 
         {!isBillingAdmin && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            Viewing Law Firm billing summary in read-only mode. Only a Firm Admin can manage upgrades, GSTIN details, or payments.
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {hi
+              ? "आप लॉ फर्म बिलिंग केवल पठन मोड में देख रहे हैं। केवल फर्म एडमिन अपग्रेड या GSTIN प्रबंधित कर सकते हैं।"
+              : "Viewing Law Firm billing summary in read-only mode. Only a Firm Admin can manage upgrades, GSTIN details, or payments."}
           </div>
         )}
 
         {statusMessage && (
-          <div
-            className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm ${
-              statusMessage.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
-                : statusMessage.type === "error"
-                  ? "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300"
+          statusMessage.type === "error" ? (
+            <div className="mt-4">
+              <FriendlyErrorBanner
+                error={statusMessage.text}
+                lang={lang}
+                onDismiss={() => setStatusMessage(null)}
+              />
+            </div>
+          ) : (
+            <div
+              role="status"
+              className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm ${
+                statusMessage.type === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
                   : "border-navy-200 bg-navy-50 text-navy-800 dark:border-navy-800 dark:bg-navy-950/30 dark:text-navy-200"
-            }`}
-          >
-            {statusMessage.type === "error" ? (
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-            )}
-            <span>{statusMessage.text}</span>
-          </div>
+              }`}
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{statusMessage.text}</span>
+            </div>
+          )
         )}
 
         {/* Usage Quota Meters */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-4 border-t border-ink-200/70 dark:border-ink-800">
           <QuotaBar
-            label="AI Queries"
+            label={hi ? "AI प्रश्न" : "AI Queries"}
             used={usageSummary.aiQueries.used}
             limit={usageSummary.aiQueries.limit}
           />
           <QuotaBar
-            label="Doc Summaries"
+            label={hi ? "दस्तावेज़ सारांश" : "Doc Summaries"}
             used={usageSummary.docAnalyses.used}
             limit={usageSummary.docAnalyses.limit}
           />
           <QuotaBar
-            label="Precedent Research"
+            label={hi ? "निर्णय शोध" : "Precedent Research"}
             used={usageSummary.researchOps.used}
             limit={usageSummary.researchOps.limit}
           />
           <QuotaBar
-            label="Multi-Doc / Compare"
+            label={hi ? "बहु-दस्तावेज़ तुलना" : "Multi-Doc / Compare"}
             used={usageSummary.multiDocOps.used}
             limit={usageSummary.multiDocOps.limit}
           />
           <QuotaBar
-            label="OCR Pages"
+            label={hi ? "OCR पृष्ठ" : "OCR Pages"}
             used={usageSummary.ocrPages.used}
             limit={usageSummary.ocrPages.limit}
           />
@@ -457,10 +486,12 @@ export default function BillingWorkspacePanel({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h4 className="text-base font-bold text-ink-900 dark:text-cream-50">
-                Available SaaS Plans
+                {hi ? "उपलब्ध SaaS प्लान्स" : "Available SaaS Plans"}
               </h4>
               <p className="text-xs text-ink-600 dark:text-ink-300">
-                Prices exclude GST ({taxSettings.gstEnabled ? `${taxSettings.gstRatePercent}%` : "configurable"}) unless finalized by organization settings.
+                {hi
+                  ? `कीमतों में GST (${taxSettings.gstEnabled ? `${taxSettings.gstRatePercent}%` : "समायोज्य"}) अलग से लागू होगा।`
+                  : `Prices exclude GST (${taxSettings.gstEnabled ? `${taxSettings.gstRatePercent}%` : "configurable"}) unless finalized by organization settings.`}
                 {razorpayReady ? "" : ""}
               </p>
             </div>
@@ -474,7 +505,7 @@ export default function BillingWorkspacePanel({
                     : "text-ink-600 dark:text-ink-300"
                 }`}
               >
-                Monthly
+                {hi ? "मासिक" : "Monthly"}
               </button>
               <button
                 type="button"
@@ -485,7 +516,7 @@ export default function BillingWorkspacePanel({
                     : "text-ink-600 dark:text-ink-300"
                 }`}
               >
-                Annual
+                {hi ? "वार्षिक" : "Annual"}
               </button>
             </div>
           </div>
@@ -518,21 +549,37 @@ export default function BillingWorkspacePanel({
                     <div className="text-2xl font-extrabold text-ink-900 dark:text-cream-50 tabular-nums">
                       {pricePaise === 0 ? "₹0" : formatInr(pricePaise)}
                       <span className="text-xs font-medium text-ink-500 dark:text-ink-400">
-                        {pricePaise === 0 ? " / forever" : interval === "annual" ? " / year" : " / month"}
+                        {pricePaise === 0
+                          ? hi
+                            ? " / आजीवन मुफ़्त"
+                            : " / forever"
+                          : interval === "annual"
+                            ? hi
+                              ? " / वर्ष"
+                              : " / year"
+                            : hi
+                              ? " / माह"
+                              : " / month"}
                       </span>
                     </div>
                     <p className="text-xs text-ink-600 dark:text-ink-300">{p.tagline}</p>
                     <ul className="space-y-1.5 text-xs text-ink-700 dark:text-ink-300 pt-1">
-                      <li>• {p.quotas.aiQueriesPerMonth} AI queries / mo</li>
-                      <li>• {p.quotas.docAnalysesPerMonth} doc analyses / mo · {p.quotas.ocrPagesPerMonth} OCR pages</li>
-                      <li>• Up to {p.quotas.seatLimit} firm seat(s) · {p.quotas.storageMb} MB vault</li>
+                      <li>• {p.quotas.aiQueriesPerMonth} {hi ? "AI प्रश्न / माह" : "AI queries / mo"}</li>
+                      <li>
+                        • {p.quotas.docAnalysesPerMonth} {hi ? "दस्तावेज़ सारांश" : "doc analyses / mo"} ·{" "}
+                        {p.quotas.ocrPagesPerMonth} {hi ? "OCR पृष्ठ" : "OCR pages"}
+                      </li>
+                      <li>
+                        • {hi ? "अधिकतम" : "Up to"} {p.quotas.seatLimit} {hi ? "फर्म सीटें" : "firm seat(s)"} ·{" "}
+                        {p.quotas.storageMb} MB {hi ? "वॉल्ट" : "vault"}
+                      </li>
                     </ul>
                   </div>
 
                   <div className="mt-5">
                     {isCurrent ? (
                       <div className="w-full rounded-xl bg-navy-100 dark:bg-navy-900/50 py-2 text-center text-xs font-semibold text-navy-800 dark:text-saffron-300">
-                        Current Active Plan
+                        {hi ? "वर्तमान सक्रिय प्लान" : "Current Active Plan"}
                       </div>
                     ) : pid === "free" ? (
                       <button
@@ -541,7 +588,13 @@ export default function BillingWorkspacePanel({
                         disabled={busyPlan === "free"}
                         className="w-full rounded-xl border border-ink-300 dark:border-ink-700 py-2 text-xs font-semibold text-ink-800 dark:text-cream-100 hover:bg-cream-50 dark:hover:bg-ink-800 transition-colors disabled:opacity-50"
                       >
-                        {busyPlan === "free" ? "Updating..." : "Switch to Starter / Free"}
+                        {busyPlan === "free"
+                          ? hi
+                            ? "अपडेट हो रहा है..."
+                            : "Updating..."
+                          : hi
+                            ? "स्टार्टर / मुफ़्त पर स्विच करें"
+                            : "Switch to Starter / Free"}
                       </button>
                     ) : (
                       <button
@@ -550,8 +603,14 @@ export default function BillingWorkspacePanel({
                         disabled={busyPlan === pid}
                         className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-800 dark:bg-saffron-500 py-2.5 text-xs font-semibold text-white dark:text-ink-950 hover:bg-navy-900 dark:hover:bg-saffron-400 transition-colors disabled:opacity-50"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {busyPlan === pid ? "Opening Razorpay..." : `Upgrade via Razorpay`}
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {busyPlan === pid
+                          ? hi
+                            ? "Razorpay खुल रहा है..."
+                            : "Opening Razorpay..."
+                          : hi
+                            ? "Razorpay से अपग्रेड करें"
+                            : "Upgrade via Razorpay"}
                       </button>
                     )}
                   </div>
@@ -571,24 +630,28 @@ export default function BillingWorkspacePanel({
               className="rounded-2xl border border-ink-200/80 dark:border-ink-800 bg-white dark:bg-ink-900 p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-navy-700 dark:text-saffron-400" />
+                <Receipt className="h-4 w-4 text-navy-700 dark:text-saffron-400" aria-hidden="true" />
                 <h4 className="font-bold text-sm text-ink-900 dark:text-cream-50">
-                  Billing Profile & GSTIN Details
+                  {hi ? "बिलिंग प्रोफ़ाइल व GSTIN विवरण" : "Billing Profile & GSTIN Details"}
                 </h4>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="text-ink-600 dark:text-ink-300 font-medium">Billing Name / Firm *</span>
+                  <span className="text-ink-600 dark:text-ink-300 font-medium">
+                    {hi ? "बिलिंग नाम / फर्म *" : "Billing Name / Firm *"}
+                  </span>
                   <input
                     required
                     value={billingName}
                     onChange={(e) => setBillingName(e.target.value)}
                     className="w-full rounded-xl border border-ink-200 dark:border-ink-700 bg-cream-50/40 dark:bg-ink-800 px-3 py-2 text-ink-900 dark:text-cream-50"
-                    placeholder="Chambers / Client Legal Name"
+                    placeholder={hi ? "चैंबर / क्लाइंट का कानूनी नाम" : "Chambers / Client Legal Name"}
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-ink-600 dark:text-ink-300 font-medium">Invoice Email *</span>
+                  <span className="text-ink-600 dark:text-ink-300 font-medium">
+                    {hi ? "चालान ईमेल *" : "Invoice Email *"}
+                  </span>
                   <input
                     required
                     type="email"
@@ -599,7 +662,9 @@ export default function BillingWorkspacePanel({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-ink-600 dark:text-ink-300 font-medium">Phone</span>
+                  <span className="text-ink-600 dark:text-ink-300 font-medium">
+                    {hi ? "फ़ोन नंबर" : "Phone"}
+                  </span>
                   <input
                     value={billingPhone}
                     onChange={(e) => setBillingPhone(e.target.value)}
@@ -608,7 +673,9 @@ export default function BillingWorkspacePanel({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-ink-600 dark:text-ink-300 font-medium">Customer GSTIN (optional)</span>
+                  <span className="text-ink-600 dark:text-ink-300 font-medium">
+                    {hi ? "ग्राहक GSTIN (वैकल्पिक)" : "Customer GSTIN (optional)"}
+                  </span>
                   <input
                     value={gstin}
                     onChange={(e) => setGstin(e.target.value.toUpperCase())}
@@ -618,12 +685,14 @@ export default function BillingWorkspacePanel({
                 </label>
               </div>
               <label className="block space-y-1 text-xs">
-                <span className="text-ink-600 dark:text-ink-300 font-medium">Registered Billing Address</span>
+                <span className="text-ink-600 dark:text-ink-300 font-medium">
+                  {hi ? "पंजीकृत बिलिंग पता" : "Registered Billing Address"}
+                </span>
                 <input
                   value={billingAddress}
                   onChange={(e) => setBillingAddress(e.target.value)}
                   className="w-full rounded-xl border border-ink-200 dark:border-ink-700 bg-cream-50/40 dark:bg-ink-800 px-3 py-2 text-ink-900 dark:text-cream-50"
-                  placeholder="Office No., City, State, PIN"
+                  placeholder={hi ? "कार्यालय संख्या, शहर, राज्य, पिन" : "Office No., City, State, PIN"}
                 />
               </label>
               <button
@@ -631,7 +700,13 @@ export default function BillingWorkspacePanel({
                 disabled={savingCustomer}
                 className="rounded-xl bg-navy-800 dark:bg-saffron-500 px-4 py-2 text-xs font-semibold text-white dark:text-ink-950 hover:bg-navy-900 transition-colors disabled:opacity-50"
               >
-                {savingCustomer ? "Saving..." : "Save Billing Details"}
+                {savingCustomer
+                  ? hi
+                    ? "सहेजा जा रहा है..."
+                    : "Saving..."
+                  : hi
+                    ? "बिलिंग विवरण सहेजें"
+                    : "Save Billing Details"}
               </button>
             </form>
           )}
@@ -640,17 +715,21 @@ export default function BillingWorkspacePanel({
           <div className="rounded-2xl border border-ink-200/80 dark:border-ink-800 bg-white dark:bg-ink-900 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-navy-700 dark:text-saffron-400" />
+                <FileText className="h-4 w-4 text-navy-700 dark:text-saffron-400" aria-hidden="true" />
                 <h4 className="font-bold text-sm text-ink-900 dark:text-cream-50">
-                  GST Tax Invoices & Receipts
+                  {hi ? "GST कर चालान और रसीदें" : "GST Tax Invoices & Receipts"}
                 </h4>
               </div>
-              <span className="text-[11px] text-ink-500">{invoices.length} invoice(s)</span>
+              <span className="text-[11px] text-ink-500">
+                {invoices.length} {hi ? "चालान" : "invoice(s)"}
+              </span>
             </div>
 
             {invoices.length === 0 ? (
               <p className="text-xs text-ink-500 dark:text-ink-400 py-4 text-center">
-                No paid subscription invoices generated yet. Verified Razorpay payments automatically issue downloadable GST invoices here.
+                {hi
+                  ? "अभी कोई सशुल्क सब्सक्रिप्शन चालान तैयार नहीं हुआ है। सफल Razorpay भुगतान के बाद डाउनलोड योग्य GST चालान यहाँ दिखाई देंगे।"
+                  : "No paid subscription invoices generated yet. Verified Razorpay payments automatically issue downloadable GST invoices here."}
               </p>
             ) : (
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
@@ -672,7 +751,7 @@ export default function BillingWorkspacePanel({
                       onClick={() => exportGstInvoicePdf(inv)}
                       className="inline-flex items-center gap-1 rounded-lg border border-ink-200 dark:border-ink-700 px-2.5 py-1.5 text-[11px] font-semibold text-navy-700 dark:text-saffron-300 hover:bg-cream-50 dark:hover:bg-ink-800"
                     >
-                      <Download className="h-3 w-3" />
+                      <Download className="h-3 w-3" aria-hidden="true" />
                       GST PDF
                     </button>
                   </div>
@@ -683,7 +762,7 @@ export default function BillingWorkspacePanel({
             {(payments.length > 0 || events.length > 0) && (
               <div className="pt-3 border-t border-ink-100 dark:border-ink-800 space-y-1.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">
-                  Recent Billing Events
+                  {hi ? "हाल की बिलिंग घटनाएं" : "Recent Billing Events"}
                 </div>
                 {events.slice(0, 4).map((ev: any) => (
                   <div

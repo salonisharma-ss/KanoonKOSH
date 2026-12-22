@@ -94,12 +94,14 @@ function RoleCheck({
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
             <ShieldAlert size={28} />
           </div>
-          <h1 className="mt-4 text-xl font-black text-[#081a33]">Account Setup Incomplete</h1>
+          <h1 className="mt-4 text-xl font-black text-[#081a33]">
+            {t.common.setupIncompleteTitle}
+          </h1>
           <p className="mt-2 text-xs sm:text-sm text-slate-500">
-            Your login session is active, but your role profile has not been completed yet.
+            {t.common.setupIncompleteDesc}
           </p>
           <Link href={`/onboarding?role=${requiredRole}`} className="btn-primary mt-6 text-xs px-5 py-2.5">
-            Complete Registration
+            {t.common.completeRegistration}
           </Link>
         </div>
       </div>

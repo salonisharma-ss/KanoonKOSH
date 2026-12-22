@@ -84,7 +84,8 @@ const LAWYER_TABS: { id: LawyerTab; label: string; icon: any }[] = [
 ];
 
 export default function LawyerDashboardView() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const hi = lang === "HI";
   const searchParams = useSearchParams();
   const me = useQuery(api.firms.me);
   const bookings = useQuery(api.marketplace.myBookingsAsLawyer);
@@ -157,8 +158,16 @@ export default function LawyerDashboardView() {
 
   return (
     <WorkspaceShell
-      roleLabel={me.role === "firm_admin" ? "Chambers · Firm Admin" : "Advocate Chambers"}
-      workspaceTitle={activeMeta?.label || me.firmName || "Advocate Chambers"}
+      roleLabel={
+        me.role === "firm_admin"
+          ? hi
+            ? "चैंबर्स · फर्म एडमिन"
+            : "Chambers · Firm Admin"
+          : hi
+            ? "अधिवक्ता चैंबर्स"
+            : "Advocate Chambers"
+      }
+      workspaceTitle={activeMeta?.label || me.firmName || (hi ? "अधिवक्ता चैंबर्स" : "Advocate Chambers")}
       workspaceSubtitle={`${me.firmName} · ${me.name || me.email}${lawyerProfile?.bciEnrolmentNo ? ` · BCI: ${lawyerProfile.bciEnrolmentNo}` : ""}`}
       navItems={shellNavItems}
       activeId={activeTab}
@@ -170,8 +179,8 @@ export default function LawyerDashboardView() {
               href="/firm-admin"
               className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
             >
-              <Building2 size={13} />
-              <span>Law Firm Admin</span>
+              <Building2 size={13} aria-hidden="true" />
+              <span>{hi ? "लॉ फर्म एडमिन" : "Law Firm Admin"}</span>
             </Link>
           )}
           <Link
@@ -230,8 +239,8 @@ export default function LawyerDashboardView() {
                     href="/firm-admin"
                     className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/30"
                   >
-                    <Building2 size={14} />
-                    <span>Law Firm Admin</span>
+                    <Building2 size={14} aria-hidden="true" />
+                    <span>{hi ? "लॉ फर्म एडमिन" : "Law Firm Admin"}</span>
                   </Link>
                 )}
                 <DemoCorpusButton />

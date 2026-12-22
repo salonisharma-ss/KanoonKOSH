@@ -33,7 +33,11 @@ export default function VoiceMicButton({
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setNotice("Voice input requires Chrome, Edge, or Safari.");
+      setNotice(
+        lang === "HI"
+          ? "वॉइस इनपुट के लिए Chrome, Edge या Safari ब्राउज़र आवश्यक है।"
+          : "Voice input requires Chrome, Edge, or Safari.",
+      );
       setTimeout(() => setNotice(null), 3500);
       return;
     }
@@ -47,7 +51,11 @@ export default function VoiceMicButton({
     recognition.onend = () => setListening(false);
     recognition.onerror = () => {
       setListening(false);
-      setNotice("Microphone permission denied or unavailable.");
+      setNotice(
+        lang === "HI"
+          ? "माइक्रोफ़ोन अनुमति नहीं मिली या उपलब्ध नहीं है।"
+          : "Microphone permission denied or unavailable.",
+      );
       setTimeout(() => setNotice(null), 3000);
     };
     recognition.onresult = (event: any) => {
@@ -69,16 +77,20 @@ export default function VoiceMicButton({
         disabled={disabled}
         aria-label={
           listening
-            ? "Stop Voice Input"
+            ? lang === "HI"
+              ? "वॉइस इनपुट रोकें"
+              : "Stop Voice Input"
             : lang === "HI"
-              ? "Speak in Hindi"
+              ? "हिंदी में बोलें"
               : "Speak in English"
         }
         title={
           listening
-            ? "Stop Voice Input"
+            ? lang === "HI"
+              ? "वॉइस इनपुट रोकें"
+              : "Stop Voice Input"
             : lang === "HI"
-              ? "Speak in Hindi (hi-IN)"
+              ? "हिंदी में बोलें (hi-IN)"
               : "Speak in English (en-IN)"
         }
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${

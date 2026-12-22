@@ -13,7 +13,6 @@ import {
   UserCheck,
   Scale,
   Briefcase,
-  AlertCircle,
   Check,
   ArrowRight,
   User,
@@ -29,6 +28,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
+import FriendlyErrorBanner from "@/components/FriendlyErrorBanner";
 import { getOAuthErrorMessage, toUserFriendlyError } from "@/lib/errorMessage";
 import { prepareAndUploadKycFile } from "@/lib/kycDocumentHelper";
 
@@ -167,7 +167,8 @@ export default function AuthForm({
   const verifyPortalLogin = useMutation(api.accounts.verifyPortalLogin);
   const checkLoginThrottle = useMutation(api.security.checkLoginThrottleAndRecordFailure);
   const recordSignInActivity = useMutation(api.security.recordSignInActivity);
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const hi = lang === "HI";
 
   const [flow, setFlow] = useState<"signIn" | "signUp">(defaultFlow);
   const [roleSelection, setRoleSelection] = useState<"citizen" | "advocate">(defaultRole);
@@ -224,12 +225,12 @@ export default function AuthForm({
     searchParams.get("oauth") === "callback" && !oauthErrorParam;
 
   useEffect(() => {
-    const msg = getOAuthErrorMessage(oauthErrorParam);
+    const msg = getOAuthErrorMessage(oauthErrorParam, lang);
     if (msg) {
       setError(msg);
       setOauthBusy(false);
     }
-  }, [oauthErrorParam]);
+  }, [oauthErrorParam, lang]);
 
   // Pre-fill name and persisted role when a first-time Google user enters onboarding
   useEffect(() => {
@@ -765,12 +766,20 @@ export default function AuthForm({
             {oauthBusy ? (
               <>
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
-                <span>Connecting to Google…</span>
+                <span>{hi ? "Google से जुड़ रहा है…" : "Connecting to Google…"}</span>
               </>
             ) : (
               <>
                 <GoogleGlyph />
-                <span>{isSignUp ? "Sign up with Google" : "Continue with Google"}</span>
+                <span>
+                  {isSignUp
+                    ? hi
+                      ? "Google से साइन अप करें"
+                      : "Sign up with Google"
+                    : hi
+                      ? "Google से जारी रखें"
+                      : "Continue with Google"}
+                </span>
               </>
             )}
           </button>
@@ -778,7 +787,7 @@ export default function AuthForm({
           <div className="relative flex items-center py-0.5">
             <div className="flex-grow border-t border-slate-200" />
             <span className="mx-3 shrink text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              or continue with email
+              {hi ? "या ईमेल से जारी रखें" : "or continue with email"}
             </span>
             <div className="flex-grow border-t border-slate-200" />
           </div>
@@ -1323,18 +1332,16 @@ export default function AuthForm({
         )}
 
         {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs sm:text-sm text-red-700"
-          >
-            <AlertCircle size={17} className="mt-0.5 shrink-0 text-red-500" />
-            <div>{error}</div>
-          </div>
+          <FriendlyErrorBanner
+            error={error}
+            lang={lang}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {success && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-800">
-            <Check size={17} className="mt-0.5 shrink-0 text-emerald-600" />
+          <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-800">
+            <Check size={17} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
             <div>{success}</div>
           </div>
         )}

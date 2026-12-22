@@ -38,6 +38,21 @@ For UI, routing, header, or extraction API modifications, run the browser E2E su
 npm run test:e2e
 ```
 
+### Isolated Staging Authenticated E2E (`e2e/authenticated.spec.ts`)
+
+Authenticated Playwright specs (`e2e/authenticated.spec.ts`) run cleanly only against an isolated **dev/staging** Convex deployment and skip automatically when credentials are absent:
+
+1. Copy staging environment keys into a gitignored `.env.e2e` file (`E2E_CITIZEN_EMAIL`, `E2E_CITIZEN_PASSWORD`, `E2E_ADVOCATE_EMAIL`, `E2E_ADVOCATE_PASSWORD`, optional `E2E_ADMIN_KEY`, `NEXT_PUBLIC_CONVEX_URL`, and `NEXT_PUBLIC_CONVEX_SITE_URL`).
+2. Provision or inspect isolated staging accounts (restricted strictly to `.test` / `@example.com` emails and blocked against `prod:` deployments):
+
+```bash
+node scripts/e2e_staging_fixtures.mjs status
+node scripts/e2e_staging_fixtures.mjs seed
+```
+
+3. Run `npm run test:e2e` — `e2e/run_e2e.mjs` automatically loads `.env.e2e` without storing credentials in tracked repository files.
+
+
 To execute the 50-judgment Supreme Court & High Court NLP evaluation benchmark (`benchmarks/data/indian_legal_eval_50.json`):
 
 ```bash

@@ -7,8 +7,11 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import AuthForm from "@/components/AuthForm";
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
+import { useLanguage } from "@/components/LanguageProvider";
 
 function OnboardingBody() {
+  const { lang, t } = useLanguage();
+  const hi = lang === "HI";
   const params = useSearchParams();
   const roleParam = params.get("role");
   const defaultRole = roleParam === "advocate" ? "advocate" : "citizen";
@@ -18,15 +21,16 @@ function OnboardingBody() {
       <Nav />
       <main className="flex-1 py-10 flex items-center justify-center">
         <div className="mx-auto w-full max-w-2xl px-4 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline"
             >
-              <ArrowLeft size={14} /> Back to Home
+              <ArrowLeft size={14} aria-hidden="true" /> {t.auth.backToHome}
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              <ShieldCheck size={14} /> Account Setup &amp; Role Onboarding
+              <ShieldCheck size={14} aria-hidden="true" />{" "}
+              {hi ? "खाता सेटअप व भूमिका ऑनबोर्डिंग" : "Account Setup & Role Onboarding"}
             </span>
           </div>
 

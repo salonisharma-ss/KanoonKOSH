@@ -91,7 +91,8 @@ const TABS: { id: UserTab; label: string; icon: any }[] = [
 ];
 
 export default function UserDashboardView() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const hi = lang === "HI";
   const searchParams = useSearchParams();
   const me = useQuery(api.accounts.me);
   const myCases = useQuery(api.citizenCases.listMyCases);
@@ -132,17 +133,17 @@ export default function UserDashboardView() {
   const userTabs: { id: UserTab; label: string; icon: any; badge?: number }[] = [
     { id: "overview", label: t.dashboards.userTabs.overview, icon: LayoutDashboard },
     { id: "cases", label: t.dashboards.userTabs.cases, icon: Briefcase, badge: myCases?.filter((c: any) => c.status !== "closed").length },
-    { id: "hearings", label: "Hearing Calendar", icon: Calendar },
-    { id: "vault", label: "Document Vault", icon: FolderOpen },
+    { id: "hearings", label: t.dashboards.userTabs.hearings, icon: Calendar },
+    { id: "vault", label: t.dashboards.userTabs.vault, icon: FolderOpen },
     { id: "assistant", label: t.dashboards.userTabs.assistant, icon: MessageSquare },
     { id: "summarizer", label: t.dashboards.userTabs.summarizer, icon: FileSearch },
     { id: "lawyers", label: t.dashboards.userTabs.lawyers, icon: Search },
     { id: "saved", label: t.dashboards.userTabs.saved, icon: Bookmark },
-    { id: "appointments", label: "Consultation History", icon: Clock },
+    { id: "appointments", label: t.dashboards.userTabs.appointments, icon: Clock },
     { id: "documents", label: t.dashboards.userTabs.documents, icon: FileText },
     { id: "notifications", label: t.dashboards.userTabs.notifications, icon: Bell, badge: unreadCount },
-    { id: "awareness", label: "Legal Awareness Centre", icon: BookOpen },
-    { id: "support", label: "Support & Privacy", icon: HelpCircle },
+    { id: "awareness", label: t.dashboards.userTabs.awareness, icon: BookOpen },
+    { id: "support", label: t.dashboards.userTabs.support, icon: HelpCircle },
     { id: "settings", label: t.dashboards.userTabs.settings, icon: Settings },
   ];
 
@@ -236,16 +237,16 @@ export default function UserDashboardView() {
                   onClick={() => setActiveTab("cases")}
                   className="btn-primary text-xs px-4 py-2"
                 >
-                  <Briefcase size={14} />
-                  <span>Open Case Intelligence</span>
+                  <Briefcase size={14} aria-hidden="true" />
+                  <span>{hi ? "केस इंटेलिजेंस खोलें" : "Open Case Intelligence"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("vault")}
                   className="btn-outline-dark text-xs px-4 py-2"
                 >
-                  <FolderOpen size={14} />
-                  <span>Document Vault</span>
+                  <FolderOpen size={14} aria-hidden="true" />
+                  <span>{t.dashboards.userTabs.vault}</span>
                 </button>
               </div>
             </div>

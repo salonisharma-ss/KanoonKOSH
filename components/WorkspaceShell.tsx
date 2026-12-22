@@ -64,6 +64,15 @@ export default function WorkspaceShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    if (!mobileOpen) return;
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [mobileOpen]);
+
+  useEffect(() => {
     if (!me?.userId || typeof window === "undefined") return;
     const key = `kanoonkosh_session_logged_${me.userId}`;
     if (!window.sessionStorage.getItem(key)) {
@@ -103,7 +112,7 @@ export default function WorkspaceShell({
               isActive ? "text-amber-300" : "text-slate-400 group-hover:text-amber-300"
             }`}
           />
-          {!compact && <span className="truncate">{item.label}</span>}
+          {!compact && <span className="truncate leading-snug">{item.label}</span>}
         </span>
         {!compact && item.badge !== undefined && Number(item.badge) > 0 && (
           <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#081a33]">
@@ -118,7 +127,7 @@ export default function WorkspaceShell({
         <button
           key={item.id}
           type="button"
-          title={compact ? item.label : undefined}
+          title={item.label}
           aria-current={isActive ? "page" : undefined}
           onClick={() => {
             onSelect(item.id);
@@ -135,7 +144,7 @@ export default function WorkspaceShell({
       <Link
         key={item.id}
         href={item.href || "#"}
-        title={compact ? item.label : undefined}
+        title={item.label}
         aria-current={isActive ? "page" : undefined}
         onClick={() => setMobileOpen(false)}
         className={baseClasses}
@@ -174,8 +183,8 @@ export default function WorkspaceShell({
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-label={collapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
+            title={collapsed ? t.common.expandNav : t.common.collapseNav}
+            aria-label={collapsed ? t.common.expandNav : t.common.collapseNav}
           >
             {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
@@ -238,7 +247,7 @@ export default function WorkspaceShell({
               {!collapsed && (
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white truncate">
-                    {me?.name || "KanoonKOSH User"}
+                    {me?.name || t.common.defaultUser}
                   </p>
                   <p className="text-[10px] text-slate-400 truncate">
                     {t.nav.profileSettings}
@@ -262,7 +271,12 @@ export default function WorkspaceShell({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.common.openNav}
+        >
           <div
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
@@ -281,7 +295,8 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                aria-label="Close mobile navigation menu"
+                aria-label={t.common.closeNav}
+                title={t.common.closeNav}
                 className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10"
               >
                 <X size={18} />
@@ -335,7 +350,8 @@ export default function WorkspaceShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#081a33] lg:hidden"
-              aria-label="Open workspace navigation"
+              aria-label={t.common.openNav}
+              title={t.common.openNav}
             >
               <Menu size={18} />
             </button>

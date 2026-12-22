@@ -234,4 +234,57 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     await annualBtn.click();
     await expect(page.getByText(/\/ year \+ GST/i).first()).toBeVisible();
   });
+
+  test("Responsive layouts across mobile (390px) & desktop (1440px), keyboard focus, and bilingual FriendlyErrorBanner recovery", async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ];
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const route of ["/", "/pricing", "/marketplace", "/login"]) {
+        await page.goto(route, { waitUntil: "domcontentloaded" });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth + 2,
+        );
+        expect(overflow, `${route} at ${vp.width}px should not overflow horizontally`).toBe(false);
+      }
+    }
+
+    // Verify FriendlyErrorBanner renders bilingual error & dismisses cleanly
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/login?oauthError=cancelled", { waitUntil: "domcontentloaded" });
+    const alertBox = page.locator('[role="alert"]:not(#__next-route-announcer__)').first();
+    await expect(alertBox).toBeVisible();
+    await expect(alertBox).toContainText(/Google sign-in was cancelled/i);
+    const dismissBtn = alertBox.getByRole("button", { name: /Dismiss|बंद करें/i });
+    await expect(dismissBtn).toBeVisible();
+    await dismissBtn.click();
+    await expect(alertBox).toBeHidden();
+
+    // Switch language to HI before OAuth error recovery and verify Hindi structured error appears
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const langBtn = page.getByRole("button", { name: /EN|HI|हिन्दी|Switch Language/i }).first();
+    if (await langBtn.isVisible()) {
+      await langBtn.click();
+      const hiChoice = page.getByRole("button", { name: /हिन्दी/i }).first();
+      if (await hiChoice.isVisible()) {
+        await hiChoice.click();
+      }
+    }
+    await page.goto("/login?oauthError=account_exists", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
+      /पहले से एक खाता मौजूद है/,
+    );
+
+    // Keyboard Tab focus check stays reachable on form inputs
+    await page.keyboard.press("Tab");
+    const hasFocusedElement = await page.evaluate(
+      () => Boolean(document.activeElement && document.activeElement !== document.body),
+    );
+    expect(hasFocusedElement).toBe(true);
+  });
 });
