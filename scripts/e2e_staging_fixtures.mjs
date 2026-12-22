@@ -3,40 +3,83 @@
  * Isolated Staging / Test Account Helper for KanoonKOSH Authenticated E2E.
  *
  * Safety Guarantees:
- * 1. Refuses to run against any `prod:` deployment unless `--allow-staging` is passed with a non-production URL.
- * 2. Refuses any email not ending in `.test`, `@example.com`, or containing `e2e` / `+test`.
- * 3. Uses official Convex Password signup/login (`auth:signIn`) and profile registration (`accounts:completeRegistration`) —
- *    never bypasses authentication or weakens role guards.
- * 4. Cleans up `[E2E_TEST]` citizen cases created by the test account.
+ * 1. Validates deployment identity via `lib/stagingIsolation.mjs` before any
+ *    network request, seed, or cleanup (refuses `confident-tiger-448`, any
+ *    `prod:` target, missing `E2E_CONVEX_URL`, or mismatched `.next` builds).
+ * 2. Never falls back to `.env.local` to target Convex for seeding.
+ * 3. Refuses any email not ending in `.test`, `@example.com`, or containing
+ *    `e2e` / `+test`.
+ * 4. Uses official Convex Password signup/login (`auth:signIn`) and profile
+ *    registration (`accounts:completeRegistration`) — never weakens auth.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
+import {
+  extractConvexSlug,
+  extractConvexUrlsFromBundleText,
+  parseEnvFileContent,
+  validateStagingTarget,
+} from "../lib/stagingIsolation.mjs";
 
-function loadEnvFile(filePath) {
-  if (!fs.existsSync(filePath)) return;
-  const raw = fs.readFileSync(filePath, "utf8");
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim().replace(/^['"]|['"]$/g, "");
-    if (!(key in process.env)) process.env[key] = val;
+const envE2ePath = path.resolve(process.cwd(), ".env.e2e");
+const envLocalPath = path.resolve(process.cwd(), ".env.local");
+
+const e2eFileExists = fs.existsSync(envE2ePath);
+const e2eEnv = e2eFileExists ? parseEnvFileContent(fs.readFileSync(envE2ePath, "utf8")) : {};
+const localEnv = fs.existsSync(envLocalPath)
+  ? parseEnvFileContent(fs.readFileSync(envLocalPath, "utf8"))
+  : {};
+
+function getEnv(key) {
+  if (process.env[key] !== undefined && String(process.env[key]).trim() !== "") {
+    return String(process.env[key]).trim();
   }
+  if (e2eEnv[key] !== undefined && String(e2eEnv[key]).trim() !== "") {
+    return String(e2eEnv[key]).trim();
+  }
+  return "";
 }
 
-loadEnvFile(path.resolve(process.cwd(), ".env.e2e"));
-loadEnvFile(path.resolve(process.cwd(), ".env.local"));
+function scanBuiltNextBundleUrls() {
+  const layoutChunksDir = path.resolve(process.cwd(), ".next/static/chunks/app");
+  if (!fs.existsSync(layoutChunksDir)) return [];
+  const files = fs.readdirSync(layoutChunksDir).filter((f) => /^layout-.*\.js$/.test(f));
+  const urls = new Set();
+  for (const file of files) {
+    const raw = fs.readFileSync(path.join(layoutChunksDir, file), "utf8");
+    for (const u of extractConvexUrlsFromBundleText(raw)) urls.add(u);
+  }
+  return Array.from(urls);
+}
 
-const mode = process.argv[2] || "status";
-const convexUrl = process.env.E2E_CONVEX_URL || process.env.NEXT_PUBLIC_CONVEX_URL || "";
-const deployment = process.env.CONVEX_DEPLOYMENT || "";
+const e2eConvexUrl = getEnv("E2E_CONVEX_URL");
+const e2eDeployment = getEnv("E2E_CONVEX_DEPLOYMENT");
+const citizenEmail = getEnv("E2E_CITIZEN_EMAIL");
+const citizenPassword = getEnv("E2E_CITIZEN_PASSWORD");
+const advocateEmail = getEnv("E2E_ADVOCATE_EMAIL");
+const advocatePassword = getEnv("E2E_ADVOCATE_PASSWORD");
+const adminKey = getEnv("E2E_ADMIN_KEY");
+const allowAdminTest = getEnv("E2E_ALLOW_ADMIN_TEST") === "1";
+
+const builtBundleUrls = scanBuiltNextBundleUrls();
+
+const isolationCheck = validateStagingTarget({
+  e2eConvexUrl,
+  e2eDeployment,
+  nextPublicConvexUrl: e2eEnv.NEXT_PUBLIC_CONVEX_URL || localEnv.NEXT_PUBLIC_CONVEX_URL || "",
+  nextPublicConvexSiteUrl:
+    e2eEnv.NEXT_PUBLIC_CONVEX_SITE_URL || localEnv.NEXT_PUBLIC_CONVEX_SITE_URL || "",
+  localDeployment: e2eEnv.CONVEX_DEPLOYMENT || localEnv.CONVEX_DEPLOYMENT || "",
+  builtBundleUrls,
+  e2eBaseUrl: getEnv("E2E_BASE_URL"),
+  protectedProductionUrls: [getEnv("PRODUCTION_CONVEX_URL")],
+  protectedProductionDeployments: [getEnv("PRODUCTION_CONVEX_DEPLOYMENT")],
+});
 
 function assertSafeTestEmail(email, label) {
-  if (!email) throw new Error(`Missing ${label} in environment.`);
+  if (!email) throw new Error(`Missing ${label} in environment / .env.e2e.`);
   const lower = email.toLowerCase();
   const safe =
     lower.endsWith(".test") ||
@@ -50,14 +93,33 @@ function assertSafeTestEmail(email, label) {
   }
 }
 
+const mode = process.argv[2] || "status";
+
 if (mode === "status") {
+  const localSlug =
+    extractConvexSlug(localEnv.CONVEX_DEPLOYMENT || "") ||
+    extractConvexSlug(localEnv.NEXT_PUBLIC_CONVEX_URL || "");
   console.log(
     JSON.stringify(
       {
-        convexConfigured: Boolean(convexUrl),
-        deploymentTarget: deployment ? (deployment.startsWith("prod:") ? "production" : "dev/staging") : "unknown",
-        citizenConfigured: Boolean(process.env.E2E_CITIZEN_EMAIL && process.env.E2E_CITIZEN_PASSWORD),
-        advocateConfigured: Boolean(process.env.E2E_ADVOCATE_EMAIL && process.env.E2E_ADVOCATE_PASSWORD),
+        e2eEnvFilePresent: e2eFileExists,
+        convexConfigured: Boolean(e2eConvexUrl),
+        stagingSlug: isolationCheck.stagingSlug,
+        localEnvSlug: localSlug,
+        deploymentTarget: e2eDeployment
+          ? e2eDeployment.startsWith("prod:")
+            ? "production"
+            : "dev/staging"
+          : e2eConvexUrl
+            ? "custom-staging-url"
+            : "unconfigured",
+        isolatedFromProduction: isolationCheck.ok,
+        isolationCode: isolationCheck.code,
+        isolationReason: isolationCheck.reason,
+        builtBundleSlugs: builtBundleUrls.map((u) => extractConvexSlug(u)).filter(Boolean),
+        citizenConfigured: Boolean(citizenEmail && citizenPassword),
+        advocateConfigured: Boolean(advocateEmail && advocatePassword),
+        adminTestConfigured: Boolean(adminKey && allowAdminTest),
       },
       null,
       2,
@@ -66,28 +128,22 @@ if (mode === "status") {
   process.exit(0);
 }
 
-if (!convexUrl) {
-  console.error("NEXT_PUBLIC_CONVEX_URL / E2E_CONVEX_URL is not configured.");
-  process.exit(1);
-}
-
-if (deployment.startsWith("prod:") && process.env.E2E_ALLOW_STAGING_ON_PROD !== "1") {
-  console.error(
-    "Safety block: CONVEX_DEPLOYMENT points to production (`prod:`). Point E2E_CONVEX_URL to a dedicated staging/dev Convex deployment or set E2E_ALLOW_STAGING_ON_PROD=1 explicitly.",
-  );
+// Strict pre-flight block before ANY seed or cleanup operation
+if (!isolationCheck.ok) {
+  console.error(`SAFETY BLOCK (${isolationCheck.code}): ${isolationCheck.reason}`);
   process.exit(1);
 }
 
 async function ensureRoleAccount(role) {
   const isAdvocate = role === "advocate";
-  const email = isAdvocate ? process.env.E2E_ADVOCATE_EMAIL : process.env.E2E_CITIZEN_EMAIL;
-  const password = isAdvocate ? process.env.E2E_ADVOCATE_PASSWORD : process.env.E2E_CITIZEN_PASSWORD;
+  const email = isAdvocate ? advocateEmail : citizenEmail;
+  const password = isAdvocate ? advocatePassword : citizenPassword;
   assertSafeTestEmail(email, isAdvocate ? "E2E_ADVOCATE_EMAIL" : "E2E_CITIZEN_EMAIL");
   if (!password || password.length < 8) {
     throw new Error(`Password for ${role} test account must be at least 8 characters.`);
   }
 
-  const client = new ConvexHttpClient(convexUrl);
+  const client = new ConvexHttpClient(e2eConvexUrl);
   let signInResult;
   try {
     signInResult = await client.action(api.auth.signIn, {
@@ -139,10 +195,12 @@ async function ensureRoleAccount(role) {
 
 if (mode === "seed") {
   await ensureRoleAccount("citizen");
-  if (process.env.E2E_ADVOCATE_EMAIL && process.env.E2E_ADVOCATE_PASSWORD) {
+  if (advocateEmail && advocatePassword) {
     await ensureRoleAccount("advocate");
   }
-  console.log("Isolated staging E2E accounts verified successfully.");
+  console.log(
+    `Isolated staging E2E accounts verified successfully on "${isolationCheck.stagingSlug}".`,
+  );
 } else if (mode === "cleanup") {
   const client = await ensureRoleAccount("citizen");
   const analyses = await client.query(api.summarizer.listMyAnalyses, {});
@@ -151,7 +209,7 @@ if (mode === "seed") {
       await client.mutation(api.summarizer.deleteAnalysis, { id: item._id });
     }
   }
-  console.log("Cleaned up [E2E] test summaries cleanly.");
+  console.log(`Cleaned up [E2E] test summaries cleanly on "${isolationCheck.stagingSlug}".`);
 } else {
   console.error(`Unknown mode: ${mode}. Use status | seed | cleanup.`);
   process.exit(1);
