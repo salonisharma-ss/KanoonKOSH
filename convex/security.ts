@@ -3,7 +3,6 @@ import {
   getAuthUserId,
   invalidateSessions,
   modifyAccountCredentials,
-  retrieveAccount,
 } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -11,6 +10,7 @@ import { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { normalizeEmailAddress, validatePasswordStrength } from "./lib/authPolicy";
 import { dispatchOtpMessage, generateSixDigitCode, normalizeAndValidatePhone, sha256Hex } from "./lib/otp";
+import { verifyPasswordAccountInAction } from "./lib/passwordActionVerify";
 import { consumeRateLimitBucket } from "./rateLimits";
 import {
   audit,
@@ -718,10 +718,11 @@ export const prepareGoogleAccountLink = action({
     // Verify account ownership when password exists before linking Google
     if (info.hasPassword && args.currentPassword) {
       try {
-        const retrieved = await retrieveAccount(ctx, {
-          provider: "password",
-          account: { id: info.email, secret: args.currentPassword },
-        });
+        const retrieved = await verifyPasswordAccountInAction(
+          ctx as any,
+          info.email,
+          args.currentPassword,
+        );
         if (!retrieved || retrieved.user._id !== userId) {
           throw new Error("Incorrect password.");
         }
@@ -839,10 +840,11 @@ export const changeMyPassword = action({
     }
 
     try {
-      const verified = await retrieveAccount(ctx, {
-        provider: "password",
-        account: { id: info.email, secret: args.currentPassword },
-      });
+      const verified = await verifyPasswordAccountInAction(
+        ctx as any,
+        info.email,
+        args.currentPassword,
+      );
       if (!verified || verified.user._id !== userId) {
         throw new Error("Current password is incorrect.");
       }

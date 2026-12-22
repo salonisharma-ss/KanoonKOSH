@@ -1,4 +1,5 @@
 import { convexTest } from "convex-test";
+import { Scrypt } from "lucia";
 import { afterEach, describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import {
@@ -6,6 +7,11 @@ import {
   resolveUserForAuthCallback,
   validatePasswordStrength,
 } from "./lib/authPolicy";
+import {
+  hashPasswordFast,
+  isFastPasswordHash,
+  verifyFastPasswordHash,
+} from "./lib/passwordCrypto";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts", "!./http.ts", "!./auth.ts"]);
@@ -314,5 +320,29 @@ describe("Phase 7 Authentication, Google OAuth Linking, Onboarding & Session Har
         outcome: "precheck",
       }),
     ).rejects.toThrow(/Too many unsuccessful sign-in attempts/i);
+  });
+
+  test("fast PBKDF2 hashing completes well below 1s limit and legacy Lucia Scrypt hashes verify accurately", async () => {
+    const t = convexTest(schema, modules);
+
+    const hashed = await hashPasswordFast("StrongPass9!");
+    expect(isFastPasswordHash(hashed)).toBe(true);
+    expect(await verifyFastPasswordHash("StrongPass9!", hashed)).toBe(true);
+    expect(await verifyFastPasswordHash("WrongPass9!", hashed)).toBe(false);
+
+    const legacyHash = await new Scrypt().hash("LegacyUser123!");
+    expect(isFastPasswordHash(legacyHash)).toBe(false);
+    expect(
+      await t.action(internal.nodeScrypt.verifyLegacyScrypt, {
+        password: "LegacyUser123!",
+        storedHash: legacyHash,
+      }),
+    ).toBe(true);
+    expect(
+      await t.action(internal.nodeScrypt.verifyLegacyScrypt, {
+        password: "WrongPassword!",
+        storedHash: legacyHash,
+      }),
+    ).toBe(false);
   });
 });

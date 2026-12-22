@@ -1,6 +1,6 @@
 import Google from "@auth/core/providers/google";
-import { Password } from "@convex-dev/auth/providers/Password";
-import { convexAuth } from "@convex-dev/auth/server";
+import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials";
+import { convexAuth, createAccount, retrieveAccount } from "@convex-dev/auth/server";
 import { DataModel, Id } from "./_generated/dataModel";
 import { GenericMutationCtx } from "convex/server";
 import {
@@ -8,24 +8,77 @@ import {
   resolveAllowedOAuthRedirect,
   resolveUserForAuthCallback,
 } from "./lib/authPolicy";
+import { verifyPasswordAccountInAction } from "./lib/passwordActionVerify";
+import { hashPasswordFast, verifyFastPasswordHash } from "./lib/passwordCrypto";
 
 const SESSION_TOTAL_DURATION_MS = 14 * 24 * 60 * 60 * 1000; // 14 days maximum session lifetime
 const SESSION_INACTIVE_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days inactivity window
 
-// Hybrid Password (Scrypt) + Google OIDC (Authorization Code + PKCE + State + Nonce).
-// Automatic email merging across providers is disabled; explicit ownership verification is required.
+// Hybrid Password (fast Web Crypto PBKDF2-SHA256 + transparent legacy Scrypt upgrade) + Google OIDC.
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
-    Password({
-      profile(params) {
+    ConvexCredentials<DataModel>({
+      id: "password",
+      crypto: {
+        hashSecret: hashPasswordFast,
+        verifySecret: verifyFastPasswordHash,
+      },
+      authorize: async (params, ctx) => {
+        const flow = params.flow;
         const email = normalizeEmailAddress(params.email);
-        const name = typeof params.name === "string" ? params.name.trim() : undefined;
-        const phone = typeof params.phone === "string" ? params.phone.trim() : undefined;
-        return {
-          email,
-          ...(name ? { name } : {}),
-          ...(phone ? { phone } : {}),
-        };
+        if (!email) {
+          throw new Error("Please enter a valid email address.");
+        }
+        const secret = typeof params.password === "string" ? params.password : undefined;
+
+        if (flow === "signUp") {
+          if (!secret || secret.length < 8) {
+            throw new Error("Invalid password");
+          }
+          const existing = await retrieveAccount(ctx, {
+            provider: "password",
+            account: { id: email },
+          }).catch(() => null);
+
+          if (existing) {
+            try {
+              const matched = await verifyPasswordAccountInAction(ctx, email, secret);
+              return { userId: matched.user._id };
+            } catch {
+              throw new Error(`Account ${email} already exists`);
+            }
+          }
+
+          const name =
+            typeof params.name === "string" && params.name.trim() ? params.name.trim() : undefined;
+          const phone =
+            typeof params.phone === "string" && params.phone.trim()
+              ? params.phone.trim()
+              : undefined;
+
+          const created = await createAccount(ctx, {
+            provider: "password",
+            account: { id: email, secret },
+            profile: {
+              email,
+              ...(name ? { name } : {}),
+              ...(phone ? { phone } : {}),
+            },
+            shouldLinkViaEmail: false,
+            shouldLinkViaPhone: false,
+          });
+          return { userId: created.user._id };
+        }
+
+        if (flow === "signIn") {
+          if (!secret) {
+            throw new Error("Missing `password` param for `signIn` flow");
+          }
+          const verified = await verifyPasswordAccountInAction(ctx, email, secret);
+          return { userId: verified.user._id };
+        }
+
+        throw new Error(`Unsupported flow "${String(flow ?? "")}" for password authentication.`);
       },
     }),
     Google({
