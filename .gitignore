@@ -48,3 +48,8 @@ playwright-report/
 
 # Phase 6 local database backup artifacts
 /backups/
+
+# Internal planning, academic & showcase documentation (kept local only)
+/docs/
+/NYAYASETU_PROJECT_BLUEPRINT.md
+/PRD.md
