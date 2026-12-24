@@ -183,7 +183,7 @@ KanoonKOSH/
 
 ## 📊 10. Current Project Status & Known Limitations
 
-- ✅ **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript, ESLint, Vitest (`31` suites / `113` tests), production `next build`, and Playwright (`7` platform specs passing; `4` credential-gated authenticated specs ready via staging `.env.e2e`).
+- ✅ **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript, ESLint, Vitest (`32` suites / `116` tests), production `next build`, and Playwright (`11/11` E2E specs: `7` public/platform + `4` isolated authenticated staging specs).
 - ⚠️ **Known Limitations & External Dependencies:**
   - 🔑 **External Service Credentials:** Live Razorpay payments, high-quota Groq/Gemini inference, Sentry error forwarding, and external Resend/Twilio notifications require operator-provided API keys in Convex/Vercel environment settings. When LLM keys are absent, AI features gracefully use deterministic offline extraction/fallback logic.
   - 🏛️ **Bar Council Verification Scope:** Automated checks cross-reference the application's seeded `barCouncilRolls` registry and uploaded KYC evidence; direct automated querying of external State Bar Council websites is not active where official public APIs are unavailable.

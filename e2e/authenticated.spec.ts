@@ -138,7 +138,10 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     });
 
     // Navigate into Practice & Matters tab and inspect nested sub-tabs
-    await page.getByRole("button", { name: /Practice & Matters|क्लाइंट और केस प्रबंधन/i }).first().click();
+    await page
+      .getByRole("button", { name: /Clients & Case Management|Practice & Matters|क्लाइंट और केस प्रबंधन/i })
+      .first()
+      .click();
     const tablist = page.getByRole("tablist").first();
     await expect(tablist).toBeVisible({ timeout: 15_000 });
 
@@ -155,6 +158,7 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
 
     // Switch back to EN & verify RoleGuard blocks Citizen-only dashboard
     await page.getByRole("button", { name: /Switch Language|भाषा बदलें/i }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.goto("/user-dashboard", { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/Client-Only Dashboard|Lawyer-Only Dashboard/i)).toBeVisible({
       timeout: 15_000,
