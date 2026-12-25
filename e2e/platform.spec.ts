@@ -310,4 +310,71 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     );
     expect(hasFocusedElement).toBe(true);
   });
+
+  test("Subtle 3D & scroll-reveal animations remain visible, preserve 3D classes, and respect reduced-motion across Home, About & Services", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // 1. Existing 3D effects + new subtle motion classes are all present
+    await expect(page.locator(".animate-hero-glide").first()).toBeVisible();
+    await expect(page.locator(".perspective-stage").first()).toBeVisible();
+    await expect(page.locator(".card-3d-tilt").first()).toBeVisible();
+    await expect(page.locator(".glass-panel-dark").first()).toBeVisible();
+    await expect(page.locator(".hero-reveal-up").first()).toBeVisible();
+    await expect(page.locator(".animate-gentle-float").first()).toBeVisible();
+    expect(await page.locator(".reveal-on-scroll").count()).toBeGreaterThan(5);
+
+    // 2. Scroll to features, pipeline & auth to trigger scroll reveals cleanly
+    for (const selector of ["#features", "#auth"]) {
+      const targetReveal = page.locator(`${selector} .reveal-on-scroll`).first();
+      await targetReveal.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(750);
+      const sectionOpacity = await targetReveal.evaluate(
+        (el) => window.getComputedStyle(el).opacity,
+      );
+      expect(sectionOpacity).toBe("1");
+    }
+
+    // Switching service filter tabs keeps filtered capability cards immediately visible
+    const filterTab = page.getByRole("tab", { name: /For Citizens/i });
+    await filterTab.scrollIntoViewIfNeeded();
+    await filterTab.click();
+    await page.waitForTimeout(300);
+    const firstFilteredCard = page.locator("#features .reveal-on-scroll").last();
+    await firstFilteredCard.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const filteredOpacity = await firstFilteredCard.evaluate(
+      (el) => window.getComputedStyle(el).opacity,
+    );
+    expect(filteredOpacity).toBe("1");
+
+    // 3. Secondary pages (/about and /services) render scroll reveals & zero overflow
+    for (const route of ["/about", "/services"]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
+      await page.waitForTimeout(700);
+      const visibleCount = await page.locator(".reveal-on-scroll").count();
+      expect(visibleCount).toBeGreaterThan(2);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    // 4. Reduced-motion compatibility keeps all reveal elements fully visible with animations disabled
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const reducedStyles = await page.evaluate(() => {
+      const hero = document.querySelector(".hero-reveal-up");
+      const reveal = document.querySelector(".reveal-on-scroll");
+      return {
+        heroAnim: hero ? window.getComputedStyle(hero).animationName : "",
+        revealOpacity: reveal ? window.getComputedStyle(reveal).opacity : "",
+      };
+    });
+    expect(reducedStyles.heroAnim).toBe("none");
+    expect(reducedStyles.revealOpacity).toBe("1");
+  });
 });

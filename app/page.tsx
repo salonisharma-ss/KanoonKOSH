@@ -34,6 +34,7 @@ import {
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import AuthForm from "@/components/AuthForm";
+import { RevealOnScroll, ScrollParallax } from "@/components/MotionPrimitives";
 import { useLanguage } from "@/components/LanguageProvider";
 import { HOME_CONTENT } from "@/lib/homeContent";
 
@@ -410,13 +411,19 @@ export default function Home() {
 
           <div className="relative z-10 mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
             {/* Top Badge */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-[#0e1d33]/90 backdrop-blur-md px-4 py-1.5 text-xs font-semibold text-blue-200 shadow-lg">
+            <div
+              className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-[#0e1d33]/90 backdrop-blur-md px-4 py-1.5 text-xs font-semibold text-blue-200 shadow-lg"
+              style={{ animationDelay: "40ms" }}
+            >
               <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
               <span>{t.home.heroBadge}</span>
             </div>
 
             {/* Main Title (Fully Visible with 3D Depth Shadow) */}
-            <h1 className="mt-6 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)] sm:text-5xl lg:text-6xl leading-[1.18]">
+            <h1
+              className="hero-reveal-up mt-6 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)] sm:text-5xl lg:text-6xl leading-[1.18]"
+              style={{ animationDelay: "110ms" }}
+            >
               {t.home.heroTitle1}{" "}
               <span className="text-amber-300 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                 {t.home.heroTitle2}
@@ -424,12 +431,15 @@ export default function Home() {
             </h1>
 
             {/* Subtitle */}
-            <p className="mx-auto mt-6 max-w-3xl text-base leading-relaxed text-slate-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] sm:text-lg font-medium">
+            <p
+              className="hero-reveal-up mx-auto mt-6 max-w-3xl text-base leading-relaxed text-slate-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] sm:text-lg font-medium"
+              style={{ animationDelay: "180ms" }}
+            >
               {t.home.heroSubtitle}
             </p>
 
             {/* Interactive Search Box (Spacious & Clean Placeholder) */}
-            <div className="mx-auto mt-9 max-w-3xl">
+            <div className="hero-reveal-up mx-auto mt-9 max-w-3xl" style={{ animationDelay: "240ms" }}>
               <form
                 onSubmit={handleSearchSubmit}
                 className="relative flex items-center rounded-2xl border border-white/20 bg-slate-900/70 p-2 sm:p-2.5 shadow-2xl backdrop-blur-xl focus-within:border-blue-400 focus-within:bg-slate-900/90 focus-within:ring-4 focus-within:ring-blue-500/20 transition-all"
@@ -470,7 +480,7 @@ export default function Home() {
             </div>
 
             {/* Clear Citizen vs Advocate Portals */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="hero-reveal-up mt-8 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "300ms" }}>
               <Link
                 href={gatePortalHref("/citizen")}
                 className="btn-primary text-sm px-6 py-3 font-bold"
@@ -501,7 +511,7 @@ export default function Home() {
             </p>
 
             {/* 3D Visual Hero Showcase with Real Project Assets */}
-            <div className="perspective-stage relative mx-auto mt-12 max-w-4xl">
+            <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative mx-auto mt-12 max-w-4xl">
               {/* Outer Glow / Halo */}
               <div className="pointer-events-none absolute -inset-1 rounded-3xl bg-gradient-to-r from-blue-500/20 via-sky-400/20 to-amber-500/20 blur-xl" />
 
@@ -512,18 +522,18 @@ export default function Home() {
                     alt="KanoonKOSH Indian Legal AI Intelligence Platform"
                     fill
                     priority
-                    className="object-cover opacity-60"
+                    className="object-cover opacity-60 transition-transform duration-700 ease-out hover:scale-[1.02]"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-transparent to-[#0b1728]/40" />
 
                   {/* Floating Glass Badge (Top Left) */}
-                  <div className="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-xl border border-white/20 bg-[#06101e]/85 px-3 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+                  <div className="animate-gentle-float absolute top-4 left-4 z-10 flex items-center gap-2 rounded-xl border border-white/20 bg-[#06101e]/85 px-3 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
                     <Scale size={15} className="text-amber-400 shrink-0" />
                     <span>Indian Legal AI</span>
                   </div>
 
                   {/* Floating Glass Badge (Top Right) */}
-                  <div className="absolute top-4 right-4 z-10 hidden sm:flex items-center gap-2 rounded-xl border border-white/20 bg-[#06101e]/85 px-3 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+                  <div className="animate-gentle-float-slow absolute top-4 right-4 z-10 hidden sm:flex items-center gap-2 rounded-xl border border-white/20 bg-[#06101e]/85 px-3 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
                     <ShieldCheck size={15} className="text-emerald-400 shrink-0" />
                     <span>Privacy Protected</span>
                   </div>
@@ -552,13 +562,13 @@ export default function Home() {
                   </div>
                 </div>
               </div>
-            </div>
+            </ScrollParallax>
           </div>
         </section>
 
         {/* 9-BOX BENTO GRID: "EXPLORE THE NYAYASETU PLATFORM" */}
         <section className="page-container py-16 sm:py-20" id="features">
-          <div className="mx-auto max-w-3xl text-center">
+          <RevealOnScroll className="mx-auto max-w-3xl text-center">
             <p className="section-label">{t.home.suiteLabel}</p>
             <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
               {t.home.suiteTitle}
@@ -566,9 +576,10 @@ export default function Home() {
             <p className="mt-3 text-sm text-slate-600">
               {t.home.suiteSubtitle}
             </p>
-          </div>
+          </RevealOnScroll>
 
           {/* Judicial-Style Service Category Filter */}
+          <RevealOnScroll delayMs={70}>
           <div
             role="tablist"
             aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
@@ -598,15 +609,21 @@ export default function Home() {
               </button>
             ))}
           </div>
+          </RevealOnScroll>
 
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visiblePillars.map((pillar) => {
+            {visiblePillars.map((pillar, idx) => {
               const Icon = pillar.icon;
               return (
-                <Link
+                <RevealOnScroll
                   key={pillar.title}
+                  delayMs={(idx % 3) * 75}
+                  resetKey={pillarCategory}
+                  className="h-full"
+                >
+                <Link
                   href={gatePortalHref(pillar.link)}
-                  className="kanoon-card card-3d-tilt group flex flex-col justify-between !p-0 overflow-hidden border border-slate-200/90 bg-white transition-all duration-300 hover:border-blue-400"
+                  className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between !p-0 overflow-hidden border border-slate-200/90 bg-white transition-all duration-300 hover:border-blue-400"
                 >
                   <div>
                     {/* Visual Card Image Banner */}
@@ -654,6 +671,7 @@ export default function Home() {
                     </div>
                   </div>
                 </Link>
+                </RevealOnScroll>
               );
             })}
           </div>
@@ -662,7 +680,7 @@ export default function Home() {
         {/* "LEGAL AI, BUILT FOR THE WAY YOU WORK" (PERSONA TABS) */}
         <section className="border-y border-slate-200/80 bg-white py-16 sm:py-20">
           <div className="page-container">
-            <div className="mx-auto max-w-3xl text-center">
+            <RevealOnScroll className="mx-auto max-w-3xl text-center">
               <p className="section-label">{t.home.workflowLabel}</p>
               <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
                 {t.home.workflowTitle}
@@ -670,7 +688,7 @@ export default function Home() {
               <p className="mt-3 text-sm text-slate-600">
                 {t.home.workflowSubtitle}
               </p>
-            </div>
+            </RevealOnScroll>
 
             {/* Persona Switcher Tabs */}
             <div className="mt-10 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-4">
@@ -730,6 +748,7 @@ export default function Home() {
                 </div>
 
                 <div className="lg:col-span-5 perspective-stage">
+                  <ScrollParallax maxShift={8}>
                   <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200/90 shadow-2xl bg-[#0b1728] aspect-[4/3] flex flex-col justify-between p-6 text-white group">
                     <Image
                       src={localizedPersonas[activePersona].image}
@@ -741,7 +760,7 @@ export default function Home() {
 
                     {/* Top Simple Tag */}
                     <div className="relative z-10 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
+                      <span className="animate-gentle-float inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
                         <Sparkles size={13} className="text-amber-400" />
                         {localizedPersonas[activePersona].label}
                       </span>
@@ -757,6 +776,7 @@ export default function Home() {
                       </p>
                     </div>
                   </div>
+                  </ScrollParallax>
                 </div>
               </div>
             </div>
@@ -765,7 +785,7 @@ export default function Home() {
 
         {/* "MAJOR AREAS OF INDIAN LAW COVERED" (10 Real Legal Domains) */}
         <section className="page-container py-16 sm:py-20">
-          <div className="mx-auto max-w-3xl text-center">
+          <RevealOnScroll className="mx-auto max-w-3xl text-center">
             <p className="section-label">{t.home.statutesLabel}</p>
             <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
               {t.home.statutesTitle}
@@ -773,14 +793,14 @@ export default function Home() {
             <p className="mt-3 text-sm text-slate-600">
               {t.home.statutesSubtitle}
             </p>
-          </div>
+          </RevealOnScroll>
 
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {localizedLawAreas.map((area) => (
+            {localizedLawAreas.map((area, idx) => (
+              <RevealOnScroll key={area.name} delayMs={(idx % 3) * 65} className="h-full">
               <div
-                key={area.name}
                 onClick={() => handlePillClick(area.query)}
-                className="kanoon-card cursor-pointer group hover:border-blue-400"
+                className="kanoon-card h-full cursor-pointer group hover:border-blue-400"
               >
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-base font-bold text-[#0b1728] group-hover:text-blue-700 transition">
@@ -799,6 +819,7 @@ export default function Home() {
                   {area.desc}
                 </p>
               </div>
+              </RevealOnScroll>
             ))}
           </div>
         </section>
@@ -810,7 +831,7 @@ export default function Home() {
           <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-amber-500/15 blur-[120px] animate-pulse" />
 
           <div className="relative z-10 page-container">
-            <div className="mx-auto max-w-3xl text-center">
+            <RevealOnScroll className="mx-auto max-w-3xl text-center">
               <p className="section-label text-amber-300">{t.home.archLabel}</p>
               <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
                 {t.home.archTitle}
@@ -818,13 +839,13 @@ export default function Home() {
               <p className="mt-3 text-sm text-slate-300">
                 {t.home.archSubtitle}
               </p>
-            </div>
+            </RevealOnScroll>
 
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {localizedSteps.map((step) => (
+              {localizedSteps.map((step, idx) => (
+                <RevealOnScroll key={step.num} delayMs={idx * 85} className="h-full">
                 <div
-                  key={step.num}
-                  className="kanoon-card-dark card-3d-tilt group transition-all duration-300 hover:border-blue-400/60 hover:shadow-2xl hover:shadow-blue-500/10"
+                  className="kanoon-card-dark card-3d-tilt h-full group transition-all duration-300 hover:border-blue-400/60 hover:shadow-2xl hover:shadow-blue-500/10"
                 >
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/20 text-xs font-black text-cyan-200 border border-blue-400/30 transition group-hover:scale-110 group-hover:bg-amber-400 group-hover:text-[#0b1728]">
                     {step.num}
@@ -834,6 +855,7 @@ export default function Home() {
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-300">{step.desc}</p>
                 </div>
+                </RevealOnScroll>
               ))}
             </div>
           </div>
@@ -841,7 +863,7 @@ export default function Home() {
 
         {/* FREQUENTLY ASKED QUESTIONS (Accordion like Kanoon-AI) */}
         <section className="page-container py-16 sm:py-20">
-          <div className="mx-auto max-w-3xl text-center">
+          <RevealOnScroll className="mx-auto max-w-3xl text-center">
             <p className="section-label">{t.home.faqLabel}</p>
             <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
               {t.home.faqTitle}
@@ -849,9 +871,9 @@ export default function Home() {
             <p className="mt-3 text-sm text-slate-600">
               {t.home.faqSubtitle}
             </p>
-          </div>
+          </RevealOnScroll>
 
-          <div className="mx-auto mt-10 max-w-3xl space-y-3">
+          <RevealOnScroll delayMs={80} className="mx-auto mt-10 max-w-3xl space-y-3">
             {localizedFaqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -878,14 +900,14 @@ export default function Home() {
                 </div>
               );
             })}
-          </div>
+          </RevealOnScroll>
         </section>
 
         {/* EMBEDDED ACCOUNT REGISTRATION & SIGN-IN (#auth) */}
         <section id="auth" className="border-t border-slate-200/80 bg-white py-16 sm:py-20">
           <div className="page-container">
             <div className="grid items-center gap-12 lg:grid-cols-12">
-              <div className="lg:col-span-7">
+              <RevealOnScroll className="lg:col-span-7">
                 <span className="rounded-md bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
                   {t.home.startFreeBadge}
                 </span>
@@ -904,12 +926,12 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </RevealOnScroll>
 
               {/* Secure Auth Form */}
-              <div className="flex justify-center lg:col-span-5">
+              <RevealOnScroll delayMs={100} className="flex justify-center lg:col-span-5">
                 <AuthForm />
-              </div>
+              </RevealOnScroll>
             </div>
           </div>
         </section>

@@ -18,6 +18,7 @@ import {
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
+import { RevealOnScroll } from "@/components/MotionPrimitives";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const CLIENT_SERVICES = [
@@ -98,19 +99,19 @@ export default function ServicesPage() {
             <div className="mb-4 flex justify-center">
               <PageBreadcrumb dark items={[{ label: "Services" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-200">
+            <div className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-200">
               <Scale size={14} className="text-amber-400" />
               <span>AI-Powered Legal Technology Services</span>
             </div>
 
-            <h1 className="mt-5 text-3xl font-black tracking-tight sm:text-5xl">
+            <h1 className="hero-reveal-up mt-5 text-3xl font-black tracking-tight sm:text-5xl" style={{ animationDelay: "90ms" }}>
               {t.pages.servicesHeroTitle}
             </h1>
-            <p className="mx-auto mt-4 max-w-2xl text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="hero-reveal-up mx-auto mt-4 max-w-2xl text-sm sm:text-base text-slate-300 leading-relaxed" style={{ animationDelay: "160ms" }}>
               Dedicated AI legal assistance, document summarization, lawyer discovery, and chambers management built separately for General Users and Legal Professionals.
             </p>
 
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <div className="hero-reveal-up mt-8 flex flex-wrap justify-center gap-3" style={{ animationDelay: "230ms" }}>
               <Link href="/signup?role=citizen" className="btn-primary px-6 py-3 text-xs sm:text-sm font-bold">
                 <span>Join as Client / User</span>
                 <ArrowRight size={15} />
@@ -124,7 +125,7 @@ export default function ServicesPage() {
 
         {/* Client Services */}
         <section className="page-container py-14 sm:py-16">
-          <div className="max-w-2xl">
+          <RevealOnScroll className="max-w-2xl">
             <p className="section-label">FOR GENERAL USERS & CLIENTS</p>
             <h2 className="mt-2 text-2xl sm:text-3xl font-black text-[#0b1728]">
               Accessible Legal Assistance & Lawyer Hiring
@@ -132,16 +133,16 @@ export default function ServicesPage() {
             <p className="mt-2 text-xs sm:text-sm text-slate-600">
               Understand your rights, summarize complex legal notices, and connect with Bar Council verified advocates.
             </p>
-          </div>
+          </RevealOnScroll>
 
           <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            {CLIENT_SERVICES.map((svc) => {
+            {CLIENT_SERVICES.map((svc, idx) => {
               const Icon = svc.icon;
               return (
+                <RevealOnScroll key={svc.title} delayMs={(idx % 2) * 85} className="h-full">
                 <Link
-                  key={svc.title}
                   href={svc.href}
-                  className="kanoon-card card-3d-tilt group flex flex-col justify-between"
+                  className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -162,6 +163,7 @@ export default function ServicesPage() {
                     <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                   </div>
                 </Link>
+                </RevealOnScroll>
               );
             })}
           </div>
@@ -170,7 +172,7 @@ export default function ServicesPage() {
         {/* Lawyer Services */}
         <section className="border-t border-slate-200/80 bg-white py-14 sm:py-16">
           <div className="page-container">
-            <div className="max-w-2xl">
+            <RevealOnScroll className="max-w-2xl">
               <p className="section-label">FOR LAWYERS & CHAMBERS</p>
               <h2 className="mt-2 text-2xl sm:text-3xl font-black text-[#0b1728]">
                 Legal Practice Management & Grounded AI Research
@@ -178,16 +180,16 @@ export default function ServicesPage() {
               <p className="mt-2 text-xs sm:text-sm text-slate-600">
                 Purpose-built tools for advocates to manage clients, review appointments, research precedents, and draft filings.
               </p>
-            </div>
+            </RevealOnScroll>
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2">
-              {LAWYER_SERVICES.map((svc) => {
+              {LAWYER_SERVICES.map((svc, idx) => {
                 const Icon = svc.icon;
                 return (
+                  <RevealOnScroll key={svc.title} delayMs={(idx % 2) * 85} className="h-full">
                   <Link
-                    key={svc.title}
                     href={svc.href}
-                    className="kanoon-card card-3d-tilt group flex flex-col justify-between bg-[#f8fafc]"
+                    className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between bg-[#f8fafc]"
                   >
                     <div>
                       <div className="flex items-center justify-between">
@@ -208,6 +210,7 @@ export default function ServicesPage() {
                       <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                     </div>
                   </Link>
+                  </RevealOnScroll>
                 );
               })}
             </div>
@@ -216,7 +219,7 @@ export default function ServicesPage() {
 
         {/* Privacy & Compliance Strip */}
         <section className="border-t border-slate-200 bg-[#06101e] py-12 text-white">
-          <div className="page-container flex flex-col md:flex-row items-center justify-between gap-6">
+          <RevealOnScroll className="page-container flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-start gap-4 max-w-2xl">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400">
                 <ShieldCheck size={24} />
@@ -231,7 +234,7 @@ export default function ServicesPage() {
             <Link href="/privacy" className="btn-outline-dark text-xs px-5 py-2.5 shrink-0">
               Read Compliance Policy
             </Link>
-          </div>
+          </RevealOnScroll>
         </section>
       </main>
 
