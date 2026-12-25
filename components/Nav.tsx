@@ -18,7 +18,16 @@ import {
   ChevronDown,
   Globe,
   LayoutDashboard,
+  BrainCircuit,
+  FileSearch,
+  BookOpen,
+  ShieldCheck,
+  Users,
+  Phone,
+  Info,
 } from "lucide-react";
+
+type OpenMenu = "services" | "resources" | "lang" | null;
 
 export default function Nav() {
   const { signOut } = useAuthActions();
@@ -29,7 +38,7 @@ export default function Nav() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const { lang, setLang, t } = useLanguage();
 
   const assistantHref = !isAuthenticated
@@ -39,15 +48,73 @@ export default function Nav() {
       : "/citizen";
   const summarizerHref = !isAuthenticated ? "/signup" : "/summarizer";
 
-  const navItems = [
-    { label: t.nav.home, href: "/", key: "home" },
-    { label: t.nav.about, href: "/about", key: "about" },
-    { label: t.nav.services, href: "/services", key: "services" },
-    { label: t.nav.assistant, href: assistantHref, key: "assistant" },
-    { label: t.nav.summarizer, href: summarizerHref, key: "summarizer" },
-    { label: t.nav.findLawyer, href: "/marketplace", key: "marketplace" },
-    { label: lang === "HI" ? "मूल्य निर्धारण" : "Pricing", href: "/pricing", key: "pricing" },
-    { label: t.nav.contact, href: "/contact", key: "contact" },
+  const servicesMenu = [
+    {
+      key: "services-overview",
+      label: t.nav.servicesOverview,
+      desc: t.nav.servicesOverviewDesc,
+      href: "/services",
+      icon: Scale,
+    },
+    {
+      key: "assistant",
+      label: t.nav.assistant,
+      desc: t.nav.assistantDesc,
+      href: assistantHref,
+      icon: BrainCircuit,
+    },
+    {
+      key: "summarizer",
+      label: t.nav.summarizer,
+      desc: t.nav.summarizerDesc,
+      href: summarizerHref,
+      icon: FileSearch,
+    },
+    {
+      key: "citizen-portal",
+      label: t.nav.citizenPortal,
+      desc: t.nav.citizenPortalDesc,
+      href: isAuthenticated && me?.accountType === "citizen" ? "/user-dashboard" : "/signup?role=citizen",
+      icon: Users,
+    },
+    {
+      key: "advocate-portal",
+      label: t.nav.advocatePortal,
+      desc: t.nav.advocatePortalDesc,
+      href: isAuthenticated && me?.accountType === "advocate" ? "/dashboard" : "/signup?role=advocate",
+      icon: Briefcase,
+    },
+  ];
+
+  const resourcesMenu = [
+    {
+      key: "updates",
+      label: t.nav.updates,
+      desc: t.nav.updatesDesc,
+      href: "/updates",
+      icon: BookOpen,
+    },
+    {
+      key: "privacy",
+      label: t.nav.privacy,
+      desc: t.nav.privacyDesc,
+      href: "/privacy",
+      icon: ShieldCheck,
+    },
+    {
+      key: "about",
+      label: t.nav.about,
+      desc: t.nav.aboutDesc,
+      href: "/about",
+      icon: Info,
+    },
+    {
+      key: "contact",
+      label: t.nav.contact,
+      desc: t.nav.contactDesc,
+      href: "/contact",
+      icon: Phone,
+    },
   ];
 
   const navRef = useRef<HTMLDivElement>(null);
@@ -55,26 +122,46 @@ export default function Nav() {
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
-        setLangOpen(false);
+        setOpenMenu(null);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
     setMobileOpen(false);
-    setLangOpen(false);
+    setOpenMenu(null);
   }, [pathname]);
 
   const dashboardHref = me?.accountType === "advocate" ? "/dashboard" : "/user-dashboard";
   const dashboardLabel = me?.accountType === "advocate" ? t.nav.lawyerDashboard : t.nav.userDashboard;
+
+  const isServicesActive =
+    pathname === "/services" ||
+    pathname.startsWith("/services/") ||
+    pathname === "/citizen" ||
+    pathname === "/summarizer";
+
+  const isResourcesActive = ["/updates", "/privacy", "/about", "/contact"].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
 
   async function handleSignOut() {
     await signOut();
@@ -94,36 +181,156 @@ export default function Nav() {
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2.5 transition shrink-0">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md">
-            <Scale size={20} className="text-white" />
+            <Scale size={20} className="text-white" aria-hidden="true" />
           </div>
           <span className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
             Kanoon<span className="text-blue-400">KOSH</span>
           </span>
         </Link>
 
-        {/* Primary Desktop Navigation */}
-        <nav className="hidden items-center gap-1 lg:flex">
-          {navItems.map((item) => {
-            const baseHref = item.href.split("?")[0];
-            const isActive =
-              item.key === "home"
-                ? pathname === "/"
-                : item.href !== "/signup" &&
-                  (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
-            return (
-              <Link
-                key={item.key}
-                href={item.href}
-                className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
-                  isActive
-                    ? "text-white bg-white/15"
-                    : "text-slate-300 hover:text-white hover:bg-white/5"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+        {/* Judicial-Portal Inspired Primary Navigation (5 Clear Categories) */}
+        <nav
+          aria-label={lang === "HI" ? "मुख्य नेविगेशन" : "Primary Navigation"}
+          className="hidden items-center gap-1 lg:flex"
+        >
+          <Link
+            href="/"
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+              pathname === "/"
+                ? "text-white bg-white/15"
+                : "text-slate-300 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            {t.nav.home}
+          </Link>
+
+          {/* Services Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={openMenu === "services"}
+              aria-haspopup="true"
+              onClick={() => setOpenMenu((m) => (m === "services" ? null : "services"))}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                isServicesActive || openMenu === "services"
+                  ? "text-white bg-white/15"
+                  : "text-slate-300 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              <span>{t.nav.services}</span>
+              <ChevronDown
+                size={12}
+                className={`transition-transform ${openMenu === "services" ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {openMenu === "services" && (
+              <div className="absolute left-0 top-full mt-2 w-80 rounded-2xl border border-slate-700/90 bg-[#071325] p-2 shadow-2xl z-50">
+                <div className="px-2.5 py-1.5 border-b border-white/10 mb-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    {t.nav.services}
+                  </p>
+                </div>
+                <div className="space-y-0.5">
+                  {servicesMenu.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        onClick={() => setOpenMenu(null)}
+                        className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition hover:bg-white/10 group"
+                      >
+                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-300 group-hover:bg-blue-600 group-hover:text-white transition">
+                          <Icon size={14} aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white leading-tight">{item.label}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">{item.desc}</p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Link
+            href="/marketplace"
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+              pathname === "/marketplace" || pathname.startsWith("/marketplace/")
+                ? "text-white bg-white/15"
+                : "text-slate-300 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            {t.nav.findLawyer}
+          </Link>
+
+          {/* Legal Resources Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={openMenu === "resources"}
+              aria-haspopup="true"
+              onClick={() => setOpenMenu((m) => (m === "resources" ? null : "resources"))}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                isResourcesActive || openMenu === "resources"
+                  ? "text-white bg-white/15"
+                  : "text-slate-300 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              <span>{t.nav.resources}</span>
+              <ChevronDown
+                size={12}
+                className={`transition-transform ${openMenu === "resources" ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {openMenu === "resources" && (
+              <div className="absolute left-0 top-full mt-2 w-80 rounded-2xl border border-slate-700/90 bg-[#071325] p-2 shadow-2xl z-50">
+                <div className="px-2.5 py-1.5 border-b border-white/10 mb-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    {t.nav.resources}
+                  </p>
+                </div>
+                <div className="space-y-0.5">
+                  {resourcesMenu.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        onClick={() => setOpenMenu(null)}
+                        className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition hover:bg-white/10 group"
+                      >
+                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400/15 text-amber-300 group-hover:bg-amber-400 group-hover:text-[#081a33] transition">
+                          <Icon size={14} aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white leading-tight">{item.label}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">{item.desc}</p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Link
+            href="/pricing"
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+              pathname === "/pricing" || pathname.startsWith("/pricing/")
+                ? "text-white bg-white/15"
+                : "text-slate-300 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            {t.nav.pricing}
+          </Link>
         </nav>
 
         {/* Right Actions */}
@@ -132,21 +339,23 @@ export default function Nav() {
           <div className="relative">
             <button
               type="button"
-              onClick={() => setLangOpen(!langOpen)}
+              aria-expanded={openMenu === "lang"}
+              aria-haspopup="true"
+              onClick={() => setOpenMenu((m) => (m === "lang" ? null : "lang"))}
               className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 transition"
             >
-              <Globe size={13} className="text-amber-400" />
+              <Globe size={13} className="text-amber-400" aria-hidden="true" />
               <span>{lang}</span>
-              <ChevronDown size={11} className="text-slate-400" />
+              <ChevronDown size={11} className="text-slate-400" aria-hidden="true" />
             </button>
 
-            {langOpen && (
-              <div className="absolute right-0 top-full mt-2 w-32 rounded-xl border border-slate-700 bg-[#071325] p-1.5 shadow-xl z-50">
+            {openMenu === "lang" && (
+              <div className="absolute right-0 top-full mt-2 w-36 rounded-xl border border-slate-700 bg-[#071325] p-1.5 shadow-xl z-50">
                 <button
                   type="button"
                   onClick={() => {
                     setLang("EN");
-                    setLangOpen(false);
+                    setOpenMenu(null);
                   }}
                   className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                     lang === "EN" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10"
@@ -158,7 +367,7 @@ export default function Nav() {
                   type="button"
                   onClick={() => {
                     setLang("HI");
-                    setLangOpen(false);
+                    setOpenMenu(null);
                   }}
                   className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                     lang === "HI" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10"
@@ -184,6 +393,7 @@ export default function Nav() {
               href="/profile"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 transition overflow-hidden"
               title={t.nav.profileSettings}
+              aria-label={t.nav.profileSettings}
             >
               {me?.photoUrl ? (
                 <img
@@ -201,6 +411,7 @@ export default function Nav() {
               onClick={() => void handleSignOut()}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-slate-300 hover:bg-red-500/20 hover:text-red-400 transition"
               title={t.nav.signOut}
+              aria-label={t.nav.signOut}
             >
               <LogOut size={15} />
             </button>
@@ -225,45 +436,96 @@ export default function Nav() {
           </Unauthenticated>
         </div>
 
-        {/* Mobile menu trigger */}
-        <button
-          type="button"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white lg:hidden"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label="Toggle navigation"
-        >
-          {mobileOpen ? <X size={18} /> : <Menu size={18} />}
-        </button>
+        {/* Mobile actions + menu trigger */}
+        <div className="flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setLang(lang === "EN" ? "HI" : "EN")}
+            aria-label={lang === "HI" ? "भाषा बदलें (EN / HI)" : "Switch Language (EN / HI)"}
+            className="flex md:hidden items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-200"
+          >
+            <Globe size={13} className="text-amber-400" aria-hidden="true" />
+            <span>{lang}</span>
+          </button>
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Toggle navigation"
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Organized Category Mobile Drawer */}
       {mobileOpen && (
         <div className="border-t border-white/10 bg-[#06101e] px-4 py-5 lg:hidden max-h-[85vh] overflow-y-auto shadow-2xl">
-          <nav className="flex flex-col gap-1.5 text-sm text-slate-200">
-            {navItems.map((item) => {
-              const baseHref = item.href.split("?")[0];
-              const isActive =
-                item.key === "home"
-                  ? pathname === "/"
-                  : item.href !== "/signup" &&
-                    (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
-              return (
+          <nav className="flex flex-col gap-4 text-sm text-slate-200">
+            <div className="space-y-1">
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className={`block rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  pathname === "/" ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10"
+                }`}
+              >
+                {t.nav.home}
+              </Link>
+              <Link
+                href="/marketplace"
+                onClick={() => setMobileOpen(false)}
+                className={`block rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  pathname === "/marketplace" ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10"
+                }`}
+              >
+                {t.nav.findLawyer}
+              </Link>
+              <Link
+                href="/pricing"
+                onClick={() => setMobileOpen(false)}
+                className={`block rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  pathname === "/pricing" ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10"
+                }`}
+              >
+                {t.nav.pricing}
+              </Link>
+            </div>
+
+            <div className="space-y-1 border-t border-white/10 pt-3">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                {t.nav.services}
+              </p>
+              {servicesMenu.map((item) => (
                 <Link
                   key={item.key}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                    isActive
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-200 hover:bg-white/10"
-                  }`}
+                  className="block rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition"
                 >
                   {item.label}
                 </Link>
-              );
-            })}
+              ))}
+            </div>
 
-            <div className="mt-4 pt-4 border-t border-white/10">
+            <div className="space-y-1 border-t border-white/10 pt-3">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                {t.nav.resources}
+              </p>
+              {resourcesMenu.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="block rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-white/10">
               <Authenticated>
                 <div className="flex flex-col gap-2">
                   <Link

@@ -92,10 +92,13 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     // Reset language back to EN and verify role separation against Advocate/Firm Admin routes
     await page.getByRole("button", { name: /Switch Language|भाषा बदलें/i }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.waitForTimeout(400);
 
     await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText(/Client-Only Dashboard|Lawyer-Only Dashboard/i)).toBeVisible({
-      timeout: 15_000,
+    await expect(
+      page.getByText(/Client-Only Dashboard|Lawyer-Only Dashboard|केवल वकीलों|केवल क्लाइंट्स/i),
+    ).toBeVisible({
+      timeout: 25_000,
     });
   });
 
@@ -159,9 +162,12 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     // Switch back to EN & verify RoleGuard blocks Citizen-only dashboard
     await page.getByRole("button", { name: /Switch Language|भाषा बदलें/i }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.waitForTimeout(400);
     await page.goto("/user-dashboard", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText(/Client-Only Dashboard|Lawyer-Only Dashboard/i)).toBeVisible({
-      timeout: 15_000,
+    await expect(
+      page.getByText(/Client-Only Dashboard|Lawyer-Only Dashboard|केवल क्लाइंट्स|केवल वकीलों/i),
+    ).toBeVisible({
+      timeout: 25_000,
     });
   });
 

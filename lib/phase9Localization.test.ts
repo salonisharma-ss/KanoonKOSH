@@ -45,18 +45,21 @@ describe("Phase 9 Complete Bilingual Localization, Navigation & Friendly Error R
     expect(citizenEn).toHaveLength(14);
     expect(citizenHi).toHaveLength(14);
     expect(citizenHi.every((item) => /[\u0900-\u097F]/.test(item.label))).toBe(true);
+    expect(citizenHi.every((item) => Boolean(item.group && /[\u0900-\u097F]/.test(item.group)))).toBe(true);
 
     const advocateEn = getAdvocateWorkspaceNav(TRANSLATIONS.EN, { pendingRequests: 1 });
     const advocateHi = getAdvocateWorkspaceNav(TRANSLATIONS.HI, { pendingRequests: 1 });
     expect(advocateEn).toHaveLength(10);
     expect(advocateHi).toHaveLength(10);
     expect(advocateHi.every((item) => /[\u0900-\u097F]/.test(item.label))).toBe(true);
+    expect(advocateHi.every((item) => Boolean(item.group && /[\u0900-\u097F]/.test(item.group)))).toBe(true);
 
     const adminEn = getAdminWorkspaceNav("EN", { lawyers: 3 });
     const adminHi = getAdminWorkspaceNav("HI", { lawyers: 3 });
     expect(adminEn).toHaveLength(10);
     expect(adminHi).toHaveLength(10);
     expect(adminHi.every((item) => /[\u0900-\u097F]/.test(item.label))).toBe(true);
+    expect(adminHi.every((item) => Boolean(item.group && /[\u0900-\u097F]/.test(item.group)))).toBe(true);
   });
 
   test("Friendly error messages and OAuth recovery render natural Hindi and strip internal secrets", () => {

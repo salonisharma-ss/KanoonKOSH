@@ -4,22 +4,31 @@ import Link from "next/link";
 import { ShieldCheck, Scale, Lock, FileText, CheckCircle2, ArrowLeft } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export default function PrivacyPolicyPage() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
       <Nav />
 
       <main className="page-container py-12 sm:py-16 max-w-4xl">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition mb-6"
-        >
-          <ArrowLeft size={14} />
-          <span>{t.auth.backToHome}</span>
-        </Link>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <PageBreadcrumb
+            items={[
+              { label: t.nav.resources },
+              { label: lang === "HI" ? "गोपनीयता और अनुपालन" : "Privacy & Compliance" },
+            ]}
+          />
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition"
+          >
+            <ArrowLeft size={14} />
+            <span>{t.auth.backToHome}</span>
+          </Link>
+        </div>
 
         <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-10 shadow-xl space-y-8">
           <div>

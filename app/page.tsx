@@ -305,9 +305,15 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [activePersona, setActivePersona] = useState(0);
+  const [pillarCategory, setPillarCategory] = useState<"all" | "citizen" | "advocate" | "resources">("all");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
+
+  const visiblePillars =
+    pillarCategory === "all"
+      ? localizedPillars
+      : localizedPillars.filter((p) => p.category === pillarCategory);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -463,19 +469,28 @@ export default function Home() {
               </div>
             </div>
 
-            {/* CTAs */}
+            {/* Clear Citizen vs Advocate Portals */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={gatePortalHref("/citizen")}
                 className="btn-primary text-sm px-6 py-3 font-bold"
               >
-                <span>{t.home.getStartedFree}</span>
-                <ArrowRight size={15} />
+                <Users size={15} aria-hidden="true" />
+                <span>{t.nav.citizenPortal}</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+
+              <Link
+                href={gatePortalHref("/dashboard")}
+                className="btn-outline-dark text-sm px-5 py-3 font-bold"
+              >
+                <Briefcase size={15} className="text-amber-300" aria-hidden="true" />
+                <span>{t.nav.advocatePortal}</span>
               </Link>
 
               <Link
                 href="#features"
-                className="btn-outline-dark text-sm px-5 py-3"
+                className="btn-outline-dark text-sm px-4 py-3"
               >
                 <span>{t.home.exploreTools}</span>
               </Link>
@@ -553,8 +568,39 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {localizedPillars.map((pillar) => {
+          {/* Judicial-Style Service Category Filter */}
+          <div
+            role="tablist"
+            aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
+            className="mt-8 flex flex-wrap justify-center gap-2"
+          >
+            {(
+              [
+                { id: "all", label: lang === "HI" ? `सभी सेवाएं (${localizedPillars.length})` : `All Capabilities (${localizedPillars.length})` },
+                { id: "citizen", label: lang === "HI" ? "नागरिकों के लिए" : "For Citizens" },
+                { id: "advocate", label: lang === "HI" ? "वकीलों और चैंबर्स के लिए" : "For Advocates & Chambers" },
+                { id: "resources", label: lang === "HI" ? "संसाधन व गोपनीयता" : "Legal Resources & Privacy" },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={pillarCategory === cat.id}
+                onClick={() => setPillarCategory(cat.id)}
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  pillarCategory === cat.id
+                    ? "bg-[#0b1728] text-white shadow-sm"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {visiblePillars.map((pillar) => {
               const Icon = pillar.icon;
               return (
                 <Link

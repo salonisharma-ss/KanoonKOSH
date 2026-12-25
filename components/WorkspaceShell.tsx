@@ -29,6 +29,7 @@ export interface WorkspaceNavItem {
   icon: any;
   href?: string;
   badge?: number | string;
+  group?: string;
 }
 
 interface WorkspaceShellProps {
@@ -190,13 +191,38 @@ export default function WorkspaceShell({
           </button>
         </div>
 
-        {/* Workspace Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => renderNavButton(item, collapsed))}
+        {/* Workspace Navigation (Categorized Judicial Sections) */}
+        <nav
+          aria-label={lang === "HI" ? "कार्यक्षेत्र नेविगेशन" : "Workspace Navigation"}
+          className="flex-1 overflow-y-auto px-3 py-4 space-y-1"
+        >
+          {navItems.map((item, idx) => {
+            const prevGroup = idx > 0 ? navItems[idx - 1].group : undefined;
+            const showGroupHeader = !collapsed && item.group && item.group !== prevGroup;
+            return (
+              <div key={item.id}>
+                {showGroupHeader && (
+                  <p
+                    className={`px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 ${
+                      idx === 0 ? "pb-1" : "pt-3 pb-1"
+                    }`}
+                  >
+                    {item.group}
+                  </p>
+                )}
+                {renderNavButton(item, collapsed)}
+              </div>
+            );
+          })}
         </nav>
 
-        {/* Cross-Workspace Utilities */}
+        {/* Cross-Workspace Directories & Feeds */}
         <div className="border-t border-white/10 p-3 space-y-1">
+          {!collapsed && (
+            <p className="px-3 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              {t.nav.groups.portalsFeeds}
+            </p>
+          )}
           <Link
             href="/marketplace"
             title={collapsed ? t.nav.findLawyer : undefined}
@@ -304,10 +330,30 @@ export default function WorkspaceShell({
             </div>
 
             <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-              {navItems.map((item) => renderNavButton(item, false))}
+              {navItems.map((item, idx) => {
+                const prevGroup = idx > 0 ? navItems[idx - 1].group : undefined;
+                const showGroupHeader = item.group && item.group !== prevGroup;
+                return (
+                  <div key={item.id}>
+                    {showGroupHeader && (
+                      <p
+                        className={`px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 ${
+                          idx === 0 ? "pb-1" : "pt-3 pb-1"
+                        }`}
+                      >
+                        {item.group}
+                      </p>
+                    )}
+                    {renderNavButton(item, false)}
+                  </div>
+                );
+              })}
             </nav>
 
             <div className="border-t border-white/10 p-3 space-y-1.5">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {t.nav.groups.portalsFeeds}
+              </p>
               <Link
                 href="/marketplace"
                 onClick={() => setMobileOpen(false)}
@@ -322,13 +368,15 @@ export default function WorkspaceShell({
               >
                 <BookOpen size={14} /> {lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}
               </Link>
-              <Link
-                href="/profile"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
-              >
-                <User size={14} /> {t.nav.profileSettings}
-              </Link>
+              {me?.accountType === "advocate" && me?.role === "firm_admin" && (
+                <Link
+                  href="/firm-admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-white/10"
+                >
+                  <Building2 size={14} /> {lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin"}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
@@ -358,11 +406,14 @@ export default function WorkspaceShell({
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
+                <span className="hidden md:inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600 shrink-0">
+                  {roleLabel}
+                </span>
                 <h1 className="text-sm sm:text-base font-black text-[#081a33] truncate">
                   {workspaceTitle}
                 </h1>
                 {me?.accountType === "advocate" && me?.lawyerProfile?.verified && (
-                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
                     <ShieldCheck size={11} /> {t.dashboards.verifiedBadge}
                   </span>
                 )}

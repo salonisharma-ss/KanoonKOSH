@@ -70,22 +70,22 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/summarizer" className="hover:text-white transition">
+                  {t.footer.links.docIntel}
+                </Link>
+              </li>
+              <li>
                 <Link href="/updates" className="hover:text-white transition">
                   {t.footer.links.researchCases}
                 </Link>
               </li>
               <li>
-                <Link href="/citizen" className="hover:text-white transition">
-                  {t.footer.links.docIntel}
-                </Link>
-              </li>
-              <li>
-                <Link href="/dashboard" className="hover:text-white transition">
+                <Link href="/dashboard?tab=drafting" className="hover:text-white transition">
                   {t.footer.links.aiDrafting}
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-white transition">
+                <Link href="/dashboard?tab=practice" className="hover:text-white transition">
                   {t.footer.links.chambers}
                 </Link>
               </li>
@@ -96,7 +96,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/pricing" className="hover:text-white transition">
-                  SaaS Plans &amp; Pricing
+                  {t.nav.pricing}
                 </Link>
               </li>
             </ul>
@@ -144,8 +144,8 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/updates" className="hover:text-white transition">
-                  Supreme Court Precedents
+                <Link href="/services" className="hover:text-white transition">
+                  {t.nav.servicesOverview}
                 </Link>
               </li>
             </ul>
@@ -175,6 +175,11 @@ export default function Footer() {
               <li>
                 <Link href="/about" className="hover:text-white transition">
                   {t.footer.links.aboutTeam}
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-white transition">
+                  {t.nav.contact}
                 </Link>
               </li>
               <li>

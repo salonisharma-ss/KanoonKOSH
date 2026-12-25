@@ -114,16 +114,17 @@ export default function LawyerDashboardView() {
     }
   }, [searchParams]);
 
-  const lawyerTabs: { id: LawyerTab; label: string; icon: any }[] = [
-    { id: "overview", label: t.dashboards.lawyerTabs.overview, icon: LayoutDashboard },
-    { id: "requests", label: t.dashboards.lawyerTabs.requests, icon: Calendar },
-    { id: "practice", label: t.dashboards.lawyerTabs.practice, icon: Briefcase },
-    { id: "drafting", label: t.dashboards.lawyerTabs.drafting, icon: PenTool },
-    { id: "assistant", label: t.dashboards.lawyerTabs.assistant, icon: BrainCircuit },
-    { id: "summarizer", label: t.dashboards.lawyerTabs.summarizer, icon: FileSearch },
-    { id: "availability", label: t.dashboards.lawyerTabs.availability, icon: Clock },
-    { id: "profile", label: t.dashboards.lawyerTabs.profile, icon: Settings },
-    { id: "notifications", label: t.dashboards.lawyerTabs.notifications, icon: Bell },
+  const g = t.nav.groups;
+  const lawyerTabs: { id: LawyerTab; group: string; label: string; icon: any }[] = [
+    { id: "overview", group: g.chambers, label: t.dashboards.lawyerTabs.overview, icon: LayoutDashboard },
+    { id: "requests", group: g.clientsMatters, label: t.dashboards.lawyerTabs.requests, icon: Calendar },
+    { id: "practice", group: g.clientsMatters, label: t.dashboards.lawyerTabs.practice, icon: Briefcase },
+    { id: "drafting", group: g.researchDrafting, label: t.dashboards.lawyerTabs.drafting, icon: PenTool },
+    { id: "assistant", group: g.researchDrafting, label: t.dashboards.lawyerTabs.assistant, icon: BrainCircuit },
+    { id: "summarizer", group: g.researchDrafting, label: t.dashboards.lawyerTabs.summarizer, icon: FileSearch },
+    { id: "availability", group: g.scheduleProfile, label: t.dashboards.lawyerTabs.availability, icon: Clock },
+    { id: "profile", group: g.scheduleProfile, label: t.dashboards.lawyerTabs.profile, icon: Settings },
+    { id: "notifications", group: g.scheduleProfile, label: t.dashboards.lawyerTabs.notifications, icon: Bell },
   ];
 
   if (me === undefined) {
@@ -234,15 +235,6 @@ export default function LawyerDashboardView() {
               </div>
 
               <div className="relative flex flex-wrap items-center gap-2.5">
-                {me.role === "firm_admin" && (
-                  <Link
-                    href="/firm-admin"
-                    className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/30"
-                  >
-                    <Building2 size={14} aria-hidden="true" />
-                    <span>{hi ? "लॉ फर्म एडमिन" : "Law Firm Admin"}</span>
-                  </Link>
-                )}
                 <DemoCorpusButton />
               </div>
             </div>
@@ -354,6 +346,8 @@ function LawyerOverview({
   isVerified: boolean;
   onNavigate: (tab: LawyerTab) => void;
 }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const practiceStats = useQuery(api.practice.getPracticeOverview, { firmId: firmId as any });
   const clients = useQuery(api.crm.listClients, { firmId: firmId as any });
   const matters = useQuery(api.crm.listMatters, { firmId: firmId as any });
@@ -366,40 +360,52 @@ function LawyerOverview({
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Collected Revenue</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {hi ? "प्राप्त शुल्क राजस्व" : "Collected Revenue"}
+          </p>
           <p className="mt-2 text-2xl font-black text-emerald-700">
             ₹{(practiceStats?.collectedRevenueInr ?? 0).toLocaleString("en-IN")}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
-            ₹{(practiceStats?.pendingRevenueInr ?? 0).toLocaleString("en-IN")} pending billing
+            ₹{(practiceStats?.pendingRevenueInr ?? 0).toLocaleString("en-IN")}{" "}
+            {hi ? "लंबित बिलिंग" : "pending billing"}
           </p>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Matters &amp; Clients</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {hi ? "लंबित मामले व क्लाइंट" : "Pending Matters & Clients"}
+          </p>
           <p className="mt-2 text-2xl font-black text-[#3157d5]">
             {practiceStats?.pendingMatters ?? matters?.length ?? 0}
           </p>
           <button type="button" onClick={() => onNavigate("practice")} className="mt-1 text-xs font-bold text-blue-600 hover:underline">
-            {clients?.length ?? 0} clients · Manage CRM →
+            {clients?.length ?? 0} {hi ? "क्लाइंट · CRM खोलें →" : "clients · Manage CRM →"}
           </button>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Workload &amp; Deadlines</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {hi ? "कार्यभार व समयसीमा" : "Workload & Deadlines"}
+          </p>
           <p className="mt-2 text-2xl font-black text-amber-600">
-            {practiceStats?.openTasksCount ?? 0} Tasks
+            {practiceStats?.openTasksCount ?? 0} {hi ? "कार्य" : "Tasks"}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
-            {practiceStats?.urgentTasksCount ?? 0} urgent · {practiceStats?.totalBillableHours ?? 0}h logged
+            {practiceStats?.urgentTasksCount ?? 0} {hi ? "अति आवश्यक" : "urgent"} ·{" "}
+            {practiceStats?.totalBillableHours ?? 0}h {hi ? "दर्ज" : "logged"}
           </p>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Appointments &amp; Docs</p>
-          <p className="mt-2 text-2xl font-black text-[#081a33]">{pendingCount} Pending</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {hi ? "अपॉइंटमेंट्स व ब्रीफ्स" : "Appointments & Docs"}
+          </p>
+          <p className="mt-2 text-2xl font-black text-[#081a33]">
+            {pendingCount} {hi ? "लंबित" : "Pending"}
+          </p>
           <button type="button" onClick={() => onNavigate("requests")} className="mt-1 text-xs font-bold text-blue-600 hover:underline">
-            {acceptedCount} scheduled · {docsCount} briefs →
+            {acceptedCount} {hi ? "तय" : "scheduled"} · {docsCount} {hi ? "सारांश →" : "briefs →"}
           </button>
         </div>
       </div>
@@ -407,9 +413,11 @@ function LawyerOverview({
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="kanoon-card space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-black text-[#081a33]">Practice Pipeline &amp; Revenue</h3>
+            <h3 className="text-base font-black text-[#081a33]">
+              {hi ? "प्रैक्टिस पाइपलाइन और रिपोर्ट" : "Practice Pipeline & Reports"}
+            </h3>
             <span className="text-[11px] font-bold text-slate-400">
-              {matters?.length ?? 0} total matters
+              {matters?.length ?? 0} {hi ? "कुल मामले" : "total matters"}
             </span>
           </div>
           <div className="space-y-2 text-xs">
@@ -435,13 +443,10 @@ function LawyerOverview({
           </div>
           <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
             <button type="button" onClick={() => onNavigate("practice")} className="btn-primary text-xs">
-              Add Client / Matter
+              {hi ? "क्लाइंट / मामला जोड़ें" : "Add Client / Matter"}
             </button>
             <button type="button" onClick={() => onNavigate("drafting")} className="btn-outline text-xs">
-              Drafting Studio
-            </button>
-            <button type="button" onClick={() => onNavigate("assistant")} className="btn-outline text-xs">
-              Research AI
+              {hi ? "ड्राफ्टिंग स्टूडियो" : "Drafting Studio"}
             </button>
             <button
               type="button"
@@ -472,30 +477,32 @@ function LawyerOverview({
               }
               className="btn-outline text-xs inline-flex items-center gap-1"
             >
-              <Download size={12} /> Monthly Activity Report (.pdf)
+              <Download size={12} /> {hi ? "मासिक रिपोर्ट (.pdf)" : "Monthly Activity Report (.pdf)"}
             </button>
           </div>
         </div>
 
         <div className="kanoon-card space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-black text-[#081a33]">Upcoming Hearings &amp; Workload Analytics</h3>
+            <h3 className="text-base font-black text-[#081a33]">
+              {hi ? "आगामी सुनवाई व कार्यभार विश्लेषण" : "Upcoming Hearings & Workload Analytics"}
+            </h3>
             <span className="text-[11px] font-bold text-slate-400">
-              {practiceStats?.completedTasksCount ?? 0} tasks done
+              {practiceStats?.completedTasksCount ?? 0} {hi ? "पूर्ण कार्य" : "tasks done"}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-center text-[11px]">
             <div>
               <p className="font-black text-[#081a33]">{practiceStats?.closedMatters ?? 0}</p>
-              <p className="text-slate-500">Completed Matters</p>
+              <p className="text-slate-500">{hi ? "पूर्ण मामले" : "Completed Matters"}</p>
             </div>
             <div>
               <p className="font-black text-blue-700">{acceptedCount}</p>
-              <p className="text-slate-500">Active Consults</p>
+              <p className="text-slate-500">{hi ? "सक्रिय परामर्श" : "Active Consults"}</p>
             </div>
             <div>
               <p className="font-black text-emerald-700">{practiceStats?.totalBillableHours ?? 0}h</p>
-              <p className="text-slate-500">Logged Time</p>
+              <p className="text-slate-500">{hi ? "दर्ज समय" : "Logged Time"}</p>
             </div>
           </div>
 
@@ -511,7 +518,16 @@ function LawyerOverview({
 
           {scheduledMatters.length === 0 && upcomingSlots.length === 0 ? (
             <p className="text-xs text-slate-500">
-              {isVerified ? "Verified & Listed Publicly." : "Pending Bar Council Review."} No upcoming hearing dates or confirmed slots yet.
+              {isVerified
+                ? hi
+                  ? "बार काउंसिल सत्यापित।"
+                  : "Verified & Listed Publicly."
+                : hi
+                  ? "सत्यापन समीक्षा लंबित।"
+                  : "Pending Bar Council Review."}{" "}
+              {hi
+                ? "अभी कोई आगामी सुनवाई तिथि या तय स्लॉट नहीं है।"
+                : "No upcoming hearing dates or confirmed slots yet."}
             </p>
           ) : (
             <div className="space-y-1.5 text-xs">

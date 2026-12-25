@@ -12,6 +12,7 @@ export interface LocalizedPillar {
   desc: string;
   link: string;
   tag: string;
+  category: "citizen" | "advocate" | "resources";
   image: string;
 }
 
@@ -117,6 +118,7 @@ export const HOME_CONTENT: Record<
         desc: "Ask questions across Indian statutes. Receive plain-language explanations with statutory citations.",
         link: "/citizen",
         tag: "Plain Language",
+        category: "citizen",
         image: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -124,27 +126,31 @@ export const HOME_CONTENT: Record<
         desc: "Search Supreme Court and High Court judgments with verified citations and case ratios.",
         link: "/updates",
         tag: "Verifiable Citations",
+        category: "resources",
         image: "https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "Document Intelligence",
         desc: "Upload or paste legal notices, summons, and agreements. Extract obligations, deadlines, and risks.",
-        link: "/citizen",
+        link: "/summarizer",
         tag: "Instant OCR & Summary",
+        category: "citizen",
         image: "https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "AI Legal Drafting",
         desc: "Generate court-ready legal notices, MACT claim petitions, demand letters, and written statements.",
-        link: "/dashboard",
+        link: "/dashboard?tab=drafting",
         tag: "Assisted Drafting",
+        category: "advocate",
         image: "https://images.unsplash.com/photo-1589994965851-a8f479c573a9?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "Chambers Suite",
         desc: "Centralized client CRM, matter intake workflows, and statutory evidentiary checklists.",
-        link: "/dashboard",
+        link: "/dashboard?tab=practice",
         tag: "Practice Management",
+        category: "advocate",
         image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -152,6 +158,7 @@ export const HOME_CONTENT: Record<
         desc: "Connect citizens with verified advocates across High Courts and cities. BCI-aligned discovery.",
         link: "/marketplace",
         tag: "BCI Directory",
+        category: "advocate",
         image: "https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -159,6 +166,7 @@ export const HOME_CONTENT: Record<
         desc: "Understand your rights under consumer law, tenancy acts, and motor accidents in everyday words.",
         link: "/citizen",
         tag: "Know Your Rights",
+        category: "citizen",
         image: "https://images.unsplash.com/photo-1575505586569-646b2ca898fc?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -166,13 +174,15 @@ export const HOME_CONTENT: Record<
         desc: "Real-time curated feed of Supreme Court rulings, high court ratios, and gazette notifications.",
         link: "/updates",
         tag: "Daily Gazette Feed",
+        category: "resources",
         image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "Privacy & Data Protection",
         desc: "Automatic PII masking (Aadhaar, phone, names). Strict data protection under the DPDP Act 2023.",
-        link: "/#auth",
+        link: "/privacy",
         tag: "DPDP Act Aligned",
+        category: "resources",
         image: "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=700&q=80",
       },
     ],
@@ -362,6 +372,7 @@ export const HOME_CONTENT: Record<
         desc: "भारतीय कानूनों से जुड़े प्रश्न पूछें और संबंधित धाराओं के साथ सरल हिंदी/अंग्रेज़ी में जवाब पाएं।",
         link: "/citizen",
         tag: "सरल भाषा",
+        category: "citizen",
         image: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -369,27 +380,31 @@ export const HOME_CONTENT: Record<
         desc: "सुप्रीम कोर्ट और हाई कोर्ट के सत्यापित निर्णयों और कानूनी सिद्धांतों को खोजें।",
         link: "/updates",
         tag: "सत्यापित उद्धरण",
+        category: "resources",
         image: "https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "दस्तावेज़ इंटेलिजेंस",
         desc: "PDF, DOCX या कानूनी नोटिस अपलोड करें और समयसीमा, मुख्य शर्तें व जोखिम सारांश पाएं।",
-        link: "/citizen",
+        link: "/summarizer",
         tag: "तुरंत सारांश",
+        category: "citizen",
         image: "https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "AI कानूनी ड्राफ्टिंग",
         desc: "कानूनी नोटिस, MACT क्लेम याचिका, डिमांड लेटर और लिखित बयान के ड्राफ्ट तैयार करें।",
-        link: "/dashboard",
+        link: "/dashboard?tab=drafting",
         tag: "सहायक ड्राफ्टिंग",
+        category: "advocate",
         image: "https://images.unsplash.com/photo-1589994965851-a8f479c573a9?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "चैम्बर्स प्रैक्टिस सूट",
         desc: "क्लाइंट CRM, केस इन्टेक वर्कफ़्लो, सुनवाई कैलेंडर और साक्ष्य चेकलिस्ट प्रबंधित करें।",
-        link: "/dashboard",
+        link: "/dashboard?tab=practice",
         tag: "प्रैक्टिस प्रबंधन",
+        category: "advocate",
         image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -397,6 +412,7 @@ export const HOME_CONTENT: Record<
         desc: "अपने शहर के बार काउंसिल सत्यापित वकीलों से जुड़ें और सीधे परामर्श व चैट करें।",
         link: "/marketplace",
         tag: "BCI निर्देशिका",
+        category: "advocate",
         image: "https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -404,6 +420,7 @@ export const HOME_CONTENT: Record<
         desc: "उपभोक्ता, किरायेदारी और दुर्घटना से जुड़े अधिकारों को आसान रोज़मर्रा के शब्दों में समझें।",
         link: "/citizen",
         tag: "अपने अधिकार जानें",
+        category: "citizen",
         image: "https://images.unsplash.com/photo-1575505586569-646b2ca898fc?auto=format&fit=crop&w=700&q=80",
       },
       {
@@ -411,13 +428,15 @@ export const HOME_CONTENT: Record<
         desc: "सुप्रीम कोर्ट के फैसलों, हाई कोर्ट के आदेशों और नए अधिनियमों का नियमित संग्रह।",
         link: "/updates",
         tag: "दैनिक गजट फ़ीड",
+        category: "resources",
         image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
       },
       {
         title: "गोपनीयता एवं डेटा सुरक्षा",
         desc: "DPDP Act 2023 के अनुसार आधार, फोन और व्यक्तिगत पहचान की ऑटोमैटिक मास्किंग।",
-        link: "/#auth",
+        link: "/privacy",
         tag: "DPDP Act अनुरूप",
+        category: "resources",
         image: "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=700&q=80",
       },
     ],

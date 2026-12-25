@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { useLanguage } from "@/components/LanguageProvider";
 
 function formatInr(paise: number): string {
@@ -109,6 +110,9 @@ export default function PricingPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-12">
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto space-y-4">
+            <div className="flex justify-center">
+              <PageBreadcrumb items={[{ label: hi ? "मूल्य निर्धारण और प्लान" : "Plans & Pricing" }]} />
+            </div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-bold text-blue-800">
               <Sparkles size={13} aria-hidden="true" />{" "}
               {hi ? "कानूनकोश SaaS प्लान्स" : "KanoonKOSH SaaS Plans"}

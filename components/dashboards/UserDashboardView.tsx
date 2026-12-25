@@ -130,21 +130,22 @@ export default function UserDashboardView() {
     }
   }, [searchParams]);
 
-  const userTabs: { id: UserTab; label: string; icon: any; badge?: number }[] = [
-    { id: "overview", label: t.dashboards.userTabs.overview, icon: LayoutDashboard },
-    { id: "cases", label: t.dashboards.userTabs.cases, icon: Briefcase, badge: myCases?.filter((c: any) => c.status !== "closed").length },
-    { id: "hearings", label: t.dashboards.userTabs.hearings, icon: Calendar },
-    { id: "vault", label: t.dashboards.userTabs.vault, icon: FolderOpen },
-    { id: "assistant", label: t.dashboards.userTabs.assistant, icon: MessageSquare },
-    { id: "summarizer", label: t.dashboards.userTabs.summarizer, icon: FileSearch },
-    { id: "lawyers", label: t.dashboards.userTabs.lawyers, icon: Search },
-    { id: "saved", label: t.dashboards.userTabs.saved, icon: Bookmark },
-    { id: "appointments", label: t.dashboards.userTabs.appointments, icon: Clock },
-    { id: "documents", label: t.dashboards.userTabs.documents, icon: FileText },
-    { id: "notifications", label: t.dashboards.userTabs.notifications, icon: Bell, badge: unreadCount },
-    { id: "awareness", label: t.dashboards.userTabs.awareness, icon: BookOpen },
-    { id: "support", label: t.dashboards.userTabs.support, icon: HelpCircle },
-    { id: "settings", label: t.dashboards.userTabs.settings, icon: Settings },
+  const g = t.nav.groups;
+  const userTabs: { id: UserTab; group: string; label: string; icon: any; badge?: number }[] = [
+    { id: "overview", group: g.overview, label: t.dashboards.userTabs.overview, icon: LayoutDashboard },
+    { id: "assistant", group: g.aiTools, label: t.dashboards.userTabs.assistant, icon: MessageSquare },
+    { id: "summarizer", group: g.aiTools, label: t.dashboards.userTabs.summarizer, icon: FileSearch },
+    { id: "awareness", group: g.aiTools, label: t.dashboards.userTabs.awareness, icon: BookOpen },
+    { id: "cases", group: g.casesRecords, label: t.dashboards.userTabs.cases, icon: Briefcase, badge: myCases?.filter((c: any) => c.status !== "closed").length },
+    { id: "hearings", group: g.casesRecords, label: t.dashboards.userTabs.hearings, icon: Calendar },
+    { id: "vault", group: g.casesRecords, label: t.dashboards.userTabs.vault, icon: FolderOpen },
+    { id: "documents", group: g.casesRecords, label: t.dashboards.userTabs.documents, icon: FileText },
+    { id: "lawyers", group: g.advocates, label: t.dashboards.userTabs.lawyers, icon: Search },
+    { id: "saved", group: g.advocates, label: t.dashboards.userTabs.saved, icon: Bookmark },
+    { id: "appointments", group: g.advocates, label: t.dashboards.userTabs.appointments, icon: Clock },
+    { id: "notifications", group: g.account, label: t.dashboards.userTabs.notifications, icon: Bell, badge: unreadCount },
+    { id: "support", group: g.account, label: t.dashboards.userTabs.support, icon: HelpCircle },
+    { id: "settings", group: g.account, label: t.dashboards.userTabs.settings, icon: Settings },
   ];
 
   const activeTabMeta = userTabs.find((x) => x.id === activeTab);
@@ -231,24 +232,11 @@ export default function UserDashboardView() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("cases")}
-                  className="btn-primary text-xs px-4 py-2"
-                >
-                  <Briefcase size={14} aria-hidden="true" />
-                  <span>{hi ? "केस इंटेलिजेंस खोलें" : "Open Case Intelligence"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("vault")}
-                  className="btn-outline-dark text-xs px-4 py-2"
-                >
-                  <FolderOpen size={14} aria-hidden="true" />
-                  <span>{t.dashboards.userTabs.vault}</span>
-                </button>
-              </div>
+              <p className="max-w-xs text-xs text-slate-300 leading-relaxed lg:text-right">
+                {hi
+                  ? "बाईं ओर वर्गीकृत मेनू से अपने मामले, दस्तावेज़ वॉल्ट और कानूनी सहायक चुनें।"
+                  : "Use the organized sidebar categories on the left to access your cases, vault, hearings, and AI guidance."}
+              </p>
             </div>
           </section>
         )}
@@ -323,7 +311,6 @@ export default function UserDashboardView() {
 }
 
 function OverviewPanel({
-  me,
   cases,
   casesCount,
   bookings,
@@ -343,6 +330,8 @@ function OverviewPanel({
   unreadCount: number;
   onNavigate: (tab: UserTab) => void;
 }) {
+  const { lang } = useLanguage();
+  const hi = lang === "HI";
   const activeCasesCount = cases.filter((c) => c.status !== "closed").length;
   const completedCasesCount = cases.filter((c) => c.status === "closed").length;
   const upcomingCases = cases
@@ -355,124 +344,164 @@ function OverviewPanel({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Cases</p>
-            <Briefcase size={15} className="text-[#081a33]" />
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {hi ? "मेरे मामले" : "My Cases"}
+            </p>
+            <Briefcase size={15} className="text-[#081a33]" aria-hidden="true" />
           </div>
           <p className="mt-2 text-3xl font-black text-[#081a33]">{casesCount}</p>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            {activeCasesCount} active · {completedCasesCount} closed
+            {activeCasesCount} {hi ? "सक्रिय" : "active"} · {completedCasesCount} {hi ? "पूर्ण" : "closed"}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("cases")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
-            Manage legal matters →
+            {hi ? "मामले व केस इंटेलिजेंस देखें →" : "Open Case Intelligence →"}
           </button>
         </div>
 
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Consultations</p>
-            <Calendar size={15} className="text-[#3157d5]" />
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {hi ? "परामर्श और बुकिंग" : "Consultations"}
+            </p>
+            <Calendar size={15} className="text-[#3157d5]" aria-hidden="true" />
           </div>
           <p className="mt-2 text-3xl font-black text-[#3157d5]">{bookings.length}</p>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            {upcomingBookings.length} active request{upcomingBookings.length === 1 ? "" : "s"}
+            {upcomingBookings.length} {hi ? "सक्रिय अनुरोध" : `active request${upcomingBookings.length === 1 ? "" : "s"}`}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("appointments")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
-            View requests &amp; history →
+            {hi ? "परामर्श इतिहास देखें →" : "View appointments & chat →"}
           </button>
         </div>
 
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">AI Queries &amp; Counsel</p>
-            <MessageSquare size={15} className="text-amber-600" />
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {hi ? "AI प्रश्न व वकील" : "AI Queries & Counsel"}
+            </p>
+            <MessageSquare size={15} className="text-amber-600" aria-hidden="true" />
           </div>
           <p className="mt-2 text-3xl font-black text-amber-600">{queriesCount}</p>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            {savedCount} saved advocate{savedCount === 1 ? "" : "s"}
+            {savedCount} {hi ? "सेव किए गए वकील" : `saved advocate${savedCount === 1 ? "" : "s"}`}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("assistant")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
-            Open legal query history →
+            {hi ? "AI प्रश्न इतिहास खोलें →" : "Open query history →"}
           </button>
         </div>
 
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Summarized Docs</p>
-            <FileText size={15} className="text-emerald-700" />
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {hi ? "दस्तावेज़ और सारांश" : "Document Vault & AI"}
+            </p>
+            <FileText size={15} className="text-emerald-700" aria-hidden="true" />
           </div>
           <p className="mt-2 text-3xl font-black text-emerald-700">{docsCount}</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Organized in Vault &amp; AI</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {hi ? "वॉल्ट और सारांश में सुरक्षित" : "Saved summaries & case files"}
+          </p>
           <button
             type="button"
             onClick={() => onNavigate("vault")}
             className="mt-2 text-xs font-bold text-blue-600 hover:underline"
           >
-            Open document vault →
+            {hi ? "दस्तावेज़ वॉल्ट खोलें →" : "Open Document Vault →"}
           </button>
         </div>
       </div>
 
-      {/* Quick Actions */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Focused Starter Workflow + Appointments */}
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="kanoon-card space-y-3">
-          <h3 className="text-base font-black text-[#081a33]">Quick Legal Actions</h3>
-          <p className="text-xs text-slate-500">
-            Jump straight into AI legal guidance, notice summarization, legal rights awareness, or verified advocates.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button type="button" onClick={() => onNavigate("assistant")} className="btn-primary text-xs">
-              Start Legal Chatbot
+          <div>
+            <h3 className="text-base font-black text-[#081a33]">
+              {hi ? "यहाँ से शुरू करें — प्रमुख नागरिक सेवाएं" : "Start Here — Guided Citizen Tools"}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {hi
+                ? "बिना किसी उलझन के अपने कानूनी प्रश्न या दस्तावेज़ के अनुसार सही सेवा चुनें:"
+                : "Choose one of the two primary starting tools below, or use the grouped sidebar for records and lawyers:"}
+            </p>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => onNavigate("assistant")}
+              className="card-interactive flex flex-col justify-between rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-left transition hover:border-blue-400"
+            >
+              <div>
+                <p className="text-xs font-black text-[#081a33] flex items-center gap-1.5">
+                  <MessageSquare size={14} className="text-blue-600" aria-hidden="true" />
+                  <span>{hi ? "सरल भाषा में सवाल पूछें" : "Ask a Legal Question"}</span>
+                </p>
+                <p className="mt-1 text-[11px] text-slate-600 leading-snug">
+                  {hi
+                    ? "अधिकारों, शिकायत व प्रक्रिया की आसान जानकारी पाएं।"
+                    : "Get plain-language guidance with Indian legal citations."}
+                </p>
+              </div>
+              <span className="mt-2 text-[11px] font-bold text-blue-700">
+                {hi ? "चैट शुरू करें →" : "Open AI Assistant →"}
+              </span>
             </button>
-            <button type="button" onClick={() => onNavigate("summarizer")} className="btn-outline text-xs">
-              Summarize Notice / PDF
-            </button>
-            <button type="button" onClick={() => onNavigate("cases")} className="btn-outline text-xs">
-              Case Intelligence
-            </button>
-            <button type="button" onClick={() => onNavigate("vault")} className="btn-outline text-xs">
-              Document Vault
-            </button>
-            <button type="button" onClick={() => onNavigate("hearings")} className="btn-outline text-xs">
-              Hearing Calendar
-            </button>
-            <button type="button" onClick={() => onNavigate("awareness")} className="btn-outline text-xs">
-              Legal Awareness Centre
-            </button>
-            <button type="button" onClick={() => onNavigate("lawyers")} className="btn-outline text-xs">
-              Find Nearby Lawyers {me?.city ? `in ${me.city}` : ""}
+
+            <button
+              type="button"
+              onClick={() => onNavigate("summarizer")}
+              className="card-interactive flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-left transition hover:border-blue-400"
+            >
+              <div>
+                <p className="text-xs font-black text-[#081a33] flex items-center gap-1.5">
+                  <FileSearch size={14} className="text-amber-600" aria-hidden="true" />
+                  <span>{hi ? "नोटिस या PDF समझें" : "Analyze Notice / PDF"}</span>
+                </p>
+                <p className="mt-1 text-[11px] text-slate-600 leading-snug">
+                  {hi
+                    ? "महत्वपूर्ण तिथियां, अधिकार और जरूरी कदम तुरंत निकालें।"
+                    : "Extract obligations, deadlines, clauses & bilingual summaries."}
+                </p>
+              </div>
+              <span className="mt-2 text-[11px] font-bold text-[#081a33]">
+                {hi ? "सारांशक खोलें →" : "Open Summarizer →"}
+              </span>
             </button>
           </div>
         </div>
 
         <div className="kanoon-card space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-black text-[#081a33]">Recent Appointments</h3>
+            <h3 className="text-base font-black text-[#081a33]">
+              {hi ? "हाल के परामर्श और सूचनाएं" : "Recent Appointments & Alerts"}
+            </h3>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => onNavigate("notifications")}
                 className="badge text-[10px]"
               >
-                {unreadCount} new notification{unreadCount === 1 ? "" : "s"}
+                {unreadCount} {hi ? "नई सूचनाएं" : `new notification${unreadCount === 1 ? "" : "s"}`}
               </button>
             )}
           </div>
           {bookings.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              No consultation or hiring requests yet. Browse verified advocates to book an appointment.
-            </p>
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-500">
+              {hi
+                ? "अभी कोई परामर्श या अपॉइंटमेंट अनुरोध नहीं है। सत्यापित वकीलों को देखने के लिए 'सत्यापित वकील खोजें' टैब खोलें।"
+                : "No consultation requests yet. Open 'Find & Nearby Lawyers' in the sidebar when you are ready to consult verified counsel."}
+            </div>
           ) : (
             <div className="space-y-2">
               {bookings.slice(0, 3).map((b: any) => (
@@ -496,16 +525,18 @@ function OverviewPanel({
       <div className="kanoon-card space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-black text-[#081a33] flex items-center gap-2">
-            <Calendar size={16} className="text-blue-600" />
-            <span>Upcoming Hearings &amp; Deadlines</span>
+            <Calendar size={16} className="text-blue-600" aria-hidden="true" />
+            <span>{hi ? "आगामी सुनवाई और समयसीमाएं" : "Upcoming Hearings & Deadlines"}</span>
           </h3>
-          <button type="button" onClick={() => onNavigate("cases")} className="text-[11px] font-bold text-blue-600 hover:underline">
-            Schedule →
+          <button type="button" onClick={() => onNavigate("hearings")} className="text-[11px] font-bold text-blue-600 hover:underline">
+            {hi ? "सुनवाई कैलेंडर →" : "Open Hearing Calendar →"}
           </button>
         </div>
         {upcomingCases.length === 0 && upcomingBookings.length === 0 ? (
           <p className="text-xs text-slate-500">
-            No upcoming hearing dates or consultations scheduled. Add a hearing date under My Cases or book an advocate.
+            {hi
+              ? "अभी कोई आगामी सुनवाई तिथि या परामर्श तय नहीं है। 'मेरे मामले' या 'सुनवाई कैलेंडर' में तिथि जोड़ें।"
+              : "No upcoming hearing dates or consultations scheduled. Add a hearing date under Hearing Calendar or book an advocate."}
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 text-xs">

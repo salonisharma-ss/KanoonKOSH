@@ -36,6 +36,29 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).not.toMatch(/Convex RBAC Auth/i);
 
+    // Verify existing 3D animation classes remain intact on homepage
+    expect(await page.locator(".animate-hero-glide").count()).toBeGreaterThan(0);
+    expect(await page.locator(".perspective-stage").count()).toBeGreaterThan(0);
+    expect(await page.locator(".card-3d-tilt").count()).toBeGreaterThan(0);
+    expect(await page.locator(".glass-panel-dark").count()).toBeGreaterThan(0);
+
+    // Verify restructured judicial navigation dropdowns & Escape dismissal
+    const header = page.getByRole("banner");
+    const servicesDropdownBtn = header.getByRole("button", { name: /^Services$/i }).first();
+    await servicesDropdownBtn.click();
+    await expect(header.getByRole("link", { name: /All Platform Services/i })).toBeVisible();
+    await expect(header.getByRole("link", { name: /Legal Summarizer/i })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(header.getByRole("link", { name: /All Platform Services/i })).toBeHidden();
+
+    // Verify homepage category filter tabs reduce clutter while keeping all 9 cards accessible
+    const citizenFilterTab = page.getByRole("tab", { name: /For Citizens/i });
+    await citizenFilterTab.click();
+    await expect(citizenFilterTab).toHaveAttribute("aria-selected", "true");
+    const allFilterTab = page.getByRole("tab", { name: /All Capabilities/i });
+    await allFilterTab.click();
+    await expect(allFilterTab).toHaveAttribute("aria-selected", "true");
+
     // Live EN ↔ HI language toggle & persistence across navigation and page reload (Journey E)
     const langBtn = page.getByRole("button", { name: /EN|HI|हिन्दी/i }).first();
     if (await langBtn.isVisible()) {
