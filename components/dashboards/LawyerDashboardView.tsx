@@ -12,7 +12,6 @@ import {
   FileText,
   Search,
   CheckCircle2,
-  Database,
   ArrowRight,
   ShieldCheck,
   Building,
@@ -232,10 +231,6 @@ export default function LawyerDashboardView() {
                     </>
                   )}
                 </div>
-              </div>
-
-              <div className="relative flex flex-wrap items-center gap-2.5">
-                <DemoCorpusButton />
               </div>
             </div>
           </section>
@@ -2824,37 +2819,6 @@ function CreateFirm() {
           {busy ? "Setting up..." : "Create Legal Workspace"}
         </button>
       </form>
-    </div>
-  );
-}
-
-function DemoCorpusButton() {
-  const load = useAction(api.seed.loadDemoCorpus);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  return (
-    <div>
-      <button
-        type="button"
-        className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const r = await load({});
-            setMsg(`Loaded ${r.ingested} sample precedents.`);
-          } catch {
-            setMsg("Could not load sample precedents.");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <Database size={13} />
-        <span>{busy ? "Loading..." : "Load Sample Precedents"}</span>
-      </button>
-      {msg && <p className="mt-1 text-[10px] font-semibold text-emerald-300">{msg}</p>}
     </div>
   );
 }

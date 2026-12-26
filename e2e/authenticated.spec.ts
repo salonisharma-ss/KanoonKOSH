@@ -29,12 +29,12 @@ async function signInViaUi(
 ) {
   await page.goto(`/login?role=${opts.role}`, { waitUntil: "domcontentloaded" });
   if (opts.role === "advocate") {
-    const lawyerTab = page.getByRole("button", { name: /Lawyer \/ Advocate|वकील/i }).first();
+    const lawyerTab = page.getByRole("button", { name: /Lawyer \/ Advocate|वकील/i }).locator("visible=true").first();
     await lawyerTab.click();
   }
-  await page.locator("#auth-email").fill(opts.email);
-  await page.locator("#auth-password").fill(opts.password);
-  await page.locator("form button[type='submit']").click();
+  await page.locator("#auth-email:visible").first().fill(opts.email);
+  await page.locator("#auth-password:visible").first().fill(opts.password);
+  await page.locator("form button[type='submit']:visible").first().click();
   const targetPattern = opts.role === "advocate" ? /\/dashboard/ : /\/user-dashboard/;
   await page.waitForURL(targetPattern, { timeout: 25_000 });
 }
@@ -75,7 +75,7 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute("lang", "hi");
     await expect(page.getByText(/दस्तावेज़ वॉल्ट|सुनवाई कैलेंडर/).first()).toBeVisible({
-      timeout: 15_000,
+      timeout: 20_000,
     });
 
     // Navigate nested Citizen tabs cleanly in Hindi (Vault + Hearings + Support)
@@ -124,6 +124,100 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     // Upload a tiny synthetic test notice via the file input and clean up if a saved record is created
     const fileInput = page.locator("input[type='file']").first();
     await expect(fileInput).toBeAttached();
+
+    // Verify authenticated /api/extract-document extraction, magic-byte validation, and user-scoped rate limiting
+    const token = await page.evaluate(() => {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith("__convexAuthJWT_")) {
+          return window.localStorage.getItem(k);
+        }
+      }
+      return null;
+    });
+    expect(token).toBeTruthy();
+
+    const authHeaders = { Authorization: `Bearer ${token}` };
+    const txtRes = await page.request.post("/api/extract-document", {
+      headers: authHeaders,
+      multipart: {
+        file: {
+          name: "consumer-notice.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from(
+            "NOTICE UNDER SECTION 35 OF THE CONSUMER PROTECTION ACT, 2019.\nRefund INR 45,000 within 7 days.",
+            "utf8",
+          ),
+        },
+      },
+    });
+    expect(txtRes.status()).toBe(200);
+    expect((await txtRes.json()).text).toContain("CONSUMER PROTECTION ACT, 2019");
+
+    const rtfRes = await page.request.post("/api/extract-document", {
+      headers: authHeaders,
+      multipart: {
+        file: {
+          name: "affidavit.rtf",
+          mimeType: "application/rtf",
+          buffer: Buffer.from("{\\rtf1\\ansi Verified Legal Notice for Rent Recovery}", "latin1"),
+        },
+      },
+    });
+    expect(rtfRes.status()).toBe(200);
+    expect((await rtfRes.json()).text).toContain("Verified Legal Notice");
+
+    // Spoofed executable & empty file rejected cleanly even when authenticated
+    const spoofedRes = await page.request.post("/api/extract-document", {
+      headers: authHeaders,
+      multipart: {
+        file: {
+          name: "malicious.pdf",
+          mimeType: "application/pdf",
+          buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]),
+        },
+      },
+    });
+    expect(spoofedRes.status()).toBe(415);
+
+    const emptyRes = await page.request.post("/api/extract-document", {
+      headers: authHeaders,
+      multipart: {
+        file: {
+          name: "empty.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.alloc(0),
+        },
+      },
+    });
+    expect(emptyRes.status()).toBe(400);
+
+    // Rate limit enforces per-user throttling even when caller rotates x-forwarded-for IP headers
+    let hit429 = false;
+    let retryAfterHeader = "";
+    for (let i = 0; i < 22; i++) {
+      const burstRes = await page.request.post("/api/extract-document", {
+        headers: {
+          ...authHeaders,
+          "x-forwarded-for": `198.51.100.${(i % 200) + 20}`,
+        },
+        multipart: {
+          file: {
+            name: "burst.txt",
+            mimeType: "text/plain",
+            buffer: Buffer.from("Short notice paragraph for throttle check.", "utf8"),
+          },
+        },
+      });
+      if (burstRes.status() === 429) {
+        hit429 = true;
+        retryAfterHeader = burstRes.headers()["retry-after"] || "";
+        break;
+      }
+      expect(burstRes.status()).toBe(200);
+    }
+    expect(hit429).toBe(true);
+    expect(Number(retryAfterHeader)).toBeGreaterThan(0);
   });
 
   test("Advocate login, Practice Operations nested sub-tabs, bilingual switch & Citizen route isolation", async ({

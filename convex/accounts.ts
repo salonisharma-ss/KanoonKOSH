@@ -417,6 +417,13 @@ export const getPendingOnboardingContext = query({
   },
 });
 
+export const verifySessionToken = query({
+  args: {},
+  handler: async (ctx) => {
+    return currentUserId(ctx);
+  },
+});
+
 export const me = query({
   args: {},
   handler: async (ctx) => {

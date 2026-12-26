@@ -6,9 +6,12 @@ import schema from "./schema";
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts", "!./http.ts", "!./auth.ts"]);
 
 describe("legal updates feed", () => {
-  test("seed + feed + practiceAreas + kind filter all work", async () => {
+  test("seed + feed + practiceAreas + kind filter all work (admin-seeded)", async () => {
     const t = convexTest(schema, modules);
-    const seeded = await t.mutation(api.updates.seedDemoUpdates, {});
+    process.env.ADMIN_ACCESS_KEY = "feed-test-admin-key";
+    const seeded = await t.mutation(api.updates.seedDemoUpdates, {
+      adminKey: "feed-test-admin-key",
+    });
     expect(seeded.inserted).toBeGreaterThan(0);
 
     const all = await t.query(api.updates.feed, {});
@@ -35,9 +38,12 @@ describe("legal updates feed", () => {
 });
 
 describe("advocate directory", () => {
-  test("seed sample lawyers + search + city filter", async () => {
+  test("seed sample lawyers + search + city filter (admin-seeded)", async () => {
     const t = convexTest(schema, modules);
-    const seeded = await t.mutation(api.marketplace.seedSampleLawyers, {});
+    process.env.ADMIN_ACCESS_KEY = "feed-test-admin-key";
+    const seeded = await t.mutation(api.marketplace.seedSampleLawyers, {
+      adminKey: "feed-test-admin-key",
+    });
     expect(seeded.inserted).toBeGreaterThan(0);
 
     const all = await t.query(api.marketplace.searchDirectory, {});

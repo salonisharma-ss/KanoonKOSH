@@ -16,6 +16,7 @@ import {
   query,
   type MutationCtx,
 } from "./_generated/server";
+import { assertAdminAccess } from "./admin";
 import { fnv1a } from "./lib/hash";
 import {
   classifyReliability,
@@ -448,10 +449,14 @@ export const runScheduledPublicCollection = internalAction({
   },
 });
 
-// Idempotent demo seed so Publicly Discovered Advocates & Source Governance can be explored immediately.
+// Idempotent demo seed restricted strictly to Administrators in non-strict environments.
 export const seedDemoPublicSourcesAndListings = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey, ["super_admin", "compliance_auditor"]);
+    if (process.env.PRODUCTION_STRICT === "true") {
+      throw new Error("Public discovery demo seeding is disabled in strict production mode.");
+    }
     const existingSources = await ctx.db.query("publicDiscoverySources").take(50);
     const existingListings = await ctx.db.query("publicAdvocateDirectory").take(50);
     if (existingSources.length > 0 && existingListings.length > 0) {

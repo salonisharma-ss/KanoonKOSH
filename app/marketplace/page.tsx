@@ -9,7 +9,6 @@ import {
   X,
   Scale,
   Award,
-  Sparkles,
   Bookmark,
   Clock,
   Landmark,
@@ -94,8 +93,6 @@ export default function MarketplacePage() {
   const [reportDetails, setReportDetails] = useState("");
   const [reportMsg, setReportMsg] = useState("");
 
-  const seed = useMutation(api.marketplace.seedSampleLawyers);
-  const seedPublicDirectory = useMutation(api.publicDiscovery.seedDemoPublicSourcesAndListings);
   const submitCorrectionRequest = useMutation(api.publicDiscovery.submitCorrectionOrRemovalRequest);
   const requestBooking = useMutation(api.marketplace.requestBooking);
   const toggleSavedLawyer = useMutation(api.marketplace.toggleSavedLawyer);
@@ -636,21 +633,6 @@ export default function MarketplacePage() {
             <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
               Try relaxing your city, state, specialization, or court filters above.
             </p>
-            {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
-              <div className="mt-5 inline-flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Demonstration Preview Only
-                </span>
-                <button
-                  type="button"
-                  className="btn-outline text-xs py-1.5 px-4"
-                  onClick={() => void seed()}
-                >
-                  <Sparkles size={13} className="mr-1.5 text-amber-500" />
-                  <span>Load Sample Verified Advocates</span>
-                </button>
-              </div>
-            )}
           </div>
         )}
           </>
@@ -826,17 +808,8 @@ export default function MarketplacePage() {
                   No External Public Directory Records Loaded
                 </h3>
                 <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                  Adjust filters or wait for Administrator public directory ingestion.
+                  Adjust filters or await Administrator public directory ingestion.
                 </p>
-                {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
-                  <button
-                    type="button"
-                    onClick={() => void seedPublicDirectory({})}
-                    className="btn-outline mt-4 py-2 px-4 text-xs"
-                  >
-                    Preview Sample Public Directory Records
-                  </button>
-                )}
               </div>
             ) : null}
           </section>

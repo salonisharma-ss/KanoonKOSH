@@ -10,6 +10,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalAction, internalMutation, mutation, query } from "./_generated/server";
+import { assertAdminAccess } from "./admin";
 import { fnv1a } from "./lib/hash";
 
 const updateItem = v.object({
@@ -173,20 +174,26 @@ export const syncFromFeeds = internalAction({
   },
 });
 
-// Manual trigger (authenticated) — same work as the cron, on demand.
+// Manual trigger (Admin-only) — same work as the cron, on demand.
 export const syncNow = action({
-  args: {},
-  handler: async (ctx): Promise<{ itemsIngested: number }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Sign in to sync");
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }): Promise<{ itemsIngested: number }> => {
+    await ctx.runQuery(internal.admin.assertAdminAccessInternal, {
+      adminKey,
+      requiredRoles: ["super_admin", "compliance_auditor"],
+    });
     return ctx.runAction(internal.updates.syncFromFeeds, {});
   },
 });
 
-// Seed a few real, dated demo updates so the feed isn't empty before feeds are configured.
+// Seed dated sample updates strictly by Administrator in non-strict environments.
 export const seedDemoUpdates = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey, ["super_admin"]);
+    if (process.env.PRODUCTION_STRICT === "true") {
+      throw new Error("Demo update seeding is disabled in strict production mode.");
+    }
     const now = Date.now();
     const day = 86400000;
     const demo = [

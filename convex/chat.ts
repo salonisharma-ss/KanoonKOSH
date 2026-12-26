@@ -6,11 +6,12 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { action, internalMutation, mutation, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { ChatTurn, completeChat } from "./lib/llm";
 import { redactPii } from "./lib/pii";
 import { normalizeChatReply } from "./lib/sanitizeReply";
-import { currentUserId, getUserProfile, requireUser } from "./model/access";
+import { currentUserId, getUserProfile, requireAdvocate, requireUser } from "./model/access";
+import { consumeRateLimitBucket } from "./rateLimits";
 
 const CATEGORIES = [
   { key: "motor_vehicle", label: "Motor Vehicle (accidents, MACT compensation, insurance claims)" },
@@ -413,10 +414,40 @@ function getDomainGuidance(
   return byCat[category] ?? fallback;
 }
 
+export const assertRespondAllowedInternal = internalMutation({
+  args: {
+    userId: v.id("users"),
+    sessionId: v.optional(v.id("chatSessions")),
+  },
+  handler: async (ctx, { userId, sessionId }) => {
+    const profile = await getUserProfile(ctx, userId);
+    if (profile && profile.accountType !== "citizen") {
+      throw new Error("Forbidden: Citizen Legal Assistant is available to client accounts only.");
+    }
+    if (sessionId) {
+      const existing = await ctx.db.get(sessionId);
+      if (!existing || existing.userId !== userId) {
+        throw new Error("Unauthorized: You can only continue your own conversation session.");
+      }
+    }
+    const rate = await consumeRateLimitBucket(ctx, {
+      key: `chat_respond:${userId}`,
+      limit: 40,
+      windowMs: 60 * 60 * 1000,
+    });
+    if (!rate.allowed) {
+      throw new Error(
+        `Hourly assistant rate limit reached. Please retry in ${rate.retryAfterSeconds}s.`,
+      );
+    }
+    return { ok: true };
+  },
+});
+
 export const saveSession = internalMutation({
   args: {
     sessionId: v.optional(v.id("chatSessions")),
-    userId: v.optional(v.id("users")),
+    userId: v.id("users"),
     messages: v.array(v.object({ role: v.string(), content: v.string() })),
     category: v.optional(v.string()),
     subcategory: v.optional(v.string()),
@@ -431,23 +462,23 @@ export const saveSession = internalMutation({
   handler: async (ctx, args): Promise<Id<"chatSessions">> => {
     if (args.sessionId) {
       const existing = await ctx.db.get(args.sessionId);
-      if (existing) {
-        await ctx.db.patch(args.sessionId, {
-          ...(args.userId && !existing.userId ? { userId: args.userId } : {}),
-          messages: args.messages,
-          category: args.category,
-          subcategory: args.subcategory,
-          urgency: args.urgency,
-          provisions: args.provisions,
-          documentChecklist: args.documentChecklist,
-          remedies: args.remedies,
-          officialResources: args.officialResources,
-          location: args.location,
-          summary: args.summary,
-          updatedAt: Date.now(),
-        });
-        return args.sessionId;
+      if (!existing || existing.userId !== args.userId) {
+        throw new Error("Unauthorized: Cannot modify another user's conversation session.");
       }
+      await ctx.db.patch(args.sessionId, {
+        messages: args.messages,
+        category: args.category,
+        subcategory: args.subcategory,
+        urgency: args.urgency,
+        provisions: args.provisions,
+        documentChecklist: args.documentChecklist,
+        remedies: args.remedies,
+        officialResources: args.officialResources,
+        location: args.location,
+        summary: args.summary,
+        updatedAt: Date.now(),
+      });
+      return args.sessionId;
     }
     return ctx.db.insert("chatSessions", {
       userId: args.userId,
@@ -506,12 +537,17 @@ export const respond = action({
     modelUsed: string;
   }> => {
     const authUserId = await getAuthUserId(ctx);
-    if (authUserId) {
-      await ctx.runMutation(internal.billing.consumeMeteredUsage, {
-        userId: authUserId,
-        metric: "aiQueries",
-      });
+    if (!authUserId) {
+      throw new Error("Please sign in to use the KanoonKOSH Citizen Legal Assistant.");
     }
+    await ctx.runMutation(internal.chat.assertRespondAllowedInternal, {
+      userId: authUserId,
+      sessionId: args.sessionId,
+    });
+    await ctx.runMutation(internal.billing.consumeMeteredUsage, {
+      userId: authUserId,
+      metric: "aiQueries",
+    });
     const language: "EN" | "HI" = args.language ?? "EN";
     const guidedBlock = args.guidedQuery
       ? `\n[GUIDED LEGAL QUERY FORM]: Category=${args.guidedQuery.issueCategory || "General"}; Location=${args.guidedQuery.cityOrState || "Not stated"}; Counterparty=${args.guidedQuery.counterparty || "Not stated"}; Relief Sought=${args.guidedQuery.reliefSought || "Legal guidance"}; Deadline=${args.guidedQuery.urgentDate || "None specified"}`
@@ -597,7 +633,7 @@ export const respond = action({
     ];
     const sessionId: Id<"chatSessions"> = await ctx.runMutation(internal.chat.saveSession, {
       sessionId: args.sessionId,
-      userId: authUserId ?? undefined,
+      userId: authUserId,
       messages,
       category,
       subcategory,
@@ -685,14 +721,19 @@ export const deleteSession = mutation({
 export const consentToShare = internalMutation({
   args: {
     sessionId: v.id("chatSessions"),
+    userId: v.id("users"),
     contactName: v.optional(v.string()),
     contactPhone: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const session = await ctx.db.get(args.sessionId);
+    if (!session || session.userId !== args.userId) {
+      throw new Error("Unauthorized: You can only share your own consultation session.");
+    }
     await ctx.db.patch(args.sessionId, {
       consentToShare: true,
-      contactName: args.contactName,
-      contactPhone: args.contactPhone,
+      contactName: args.contactName?.trim().slice(0, 120),
+      contactPhone: args.contactPhone?.trim().slice(0, 40),
     });
   },
 });
@@ -704,8 +745,13 @@ export const grantConsent = action({
     contactPhone: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ ok: boolean }> => {
+    const authUserId = await getAuthUserId(ctx);
+    if (!authUserId) {
+      throw new Error("Authentication required to share your consultation with advocates.");
+    }
     await ctx.runMutation(internal.chat.consentToShare, {
       sessionId: args.sessionId,
+      userId: authUserId,
       contactName: args.contactName,
       contactPhone: args.contactPhone,
     });
@@ -713,14 +759,19 @@ export const grantConsent = action({
   },
 });
 
-// Firm-side lead inbox (§10): consented sessions an advocate can act on.
+// Firm-side lead inbox (§10): verified advocates only may view consented citizen leads.
 export const leads = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await requireUser(ctx);
-    const profile = await getUserProfile(ctx, userId);
-    if (profile && profile.accountType !== "advocate") {
-      throw new Error("Forbidden: Advocate access required to view consented leads.");
+    const { userId } = await requireAdvocate(ctx);
+    const lawyerProfile = await ctx.db
+      .query("lawyerProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (!lawyerProfile || !lawyerProfile.verified || lawyerProfile.verificationStatus !== "approved") {
+      throw new Error(
+        "Forbidden: Bar Council verification approval is required before accessing consented citizen leads.",
+      );
     }
     const sessions = await ctx.db.query("chatSessions").order("desc").take(200);
     return sessions

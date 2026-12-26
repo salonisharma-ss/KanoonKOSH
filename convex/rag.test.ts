@@ -40,10 +40,17 @@ async function setup(t: ReturnType<typeof convexTest>) {
 describe("RAG pipeline (Convex, in-process)", () => {
   test("ingest is idempotent and denoises", async () => {
     const t = convexTest(schema, modules);
-    const s1 = await t.action(api.ingest.ingestRecords, { records: DEMO_CORPUS });
+    process.env.ADMIN_ACCESS_KEY = "rag-test-admin-key";
+    const s1 = await t.action(api.ingest.ingestRecords, {
+      records: DEMO_CORPUS,
+      adminKey: "rag-test-admin-key",
+    });
     expect(s1.ingested).toBe(3);
     expect(s1.chunks).toBeGreaterThanOrEqual(3);
-    const s2 = await t.action(api.ingest.ingestRecords, { records: DEMO_CORPUS });
+    const s2 = await t.action(api.ingest.ingestRecords, {
+      records: DEMO_CORPUS,
+      adminKey: "rag-test-admin-key",
+    });
     expect(s2.ingested).toBe(0);
     expect(s2.skippedDuplicate).toBe(3);
 
@@ -60,8 +67,12 @@ describe("RAG pipeline (Convex, in-process)", () => {
 
   test("research produces a grounded, verified brief with zero fabrication", async () => {
     const t = convexTest(schema, modules);
+    process.env.ADMIN_ACCESS_KEY = "rag-test-admin-key";
     const { matterId, asUser } = await setup(t);
-    await t.action(api.ingest.ingestRecords, { records: DEMO_CORPUS });
+    await t.action(api.ingest.ingestRecords, {
+      records: DEMO_CORPUS,
+      adminKey: "rag-test-admin-key",
+    });
 
     const res = await asUser.action(api.research.runResearch, {
       matterId,
@@ -75,8 +86,12 @@ describe("RAG pipeline (Convex, in-process)", () => {
 
   test("fabricated citations are dropped (fabrication gate §9.3)", async () => {
     const t = convexTest(schema, modules);
+    process.env.ADMIN_ACCESS_KEY = "rag-test-admin-key";
     await setup(t);
-    await t.action(api.ingest.ingestRecords, { records: DEMO_CORPUS });
+    await t.action(api.ingest.ingestRecords, {
+      records: DEMO_CORPUS,
+      adminKey: "rag-test-admin-key",
+    });
     const res = await t.query(internal.verify.verifyCitations, {
       candidates: [
         {
@@ -99,7 +114,11 @@ describe("RAG pipeline (Convex, in-process)", () => {
 
   test("parallel citation (AIR form) resolves to the same document", async () => {
     const t = convexTest(schema, modules);
-    await t.action(api.ingest.ingestRecords, { records: DEMO_CORPUS });
+    process.env.ADMIN_ACCESS_KEY = "rag-test-admin-key";
+    await t.action(api.ingest.ingestRecords, {
+      records: DEMO_CORPUS,
+      adminKey: "rag-test-admin-key",
+    });
     const res = await t.query(internal.verify.verifyCitations, {
       candidates: [
         { caseName: "", citationString: "AIR 2004 SC 1531", relevancePassage: "" },

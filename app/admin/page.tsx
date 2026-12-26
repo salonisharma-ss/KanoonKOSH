@@ -849,24 +849,26 @@ export default function AdminVerificationPage() {
                         : "Authoritative / permitted State Bar Council records used by the Automated Bar Verification Engine (never bypasses restricted portals or CAPTCHAs)."}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await seedSampleRolls({
-                        ...(activeKey ? { adminKey: activeKey } : {}),
-                      });
-                      setActionNotice(
-                        hi
-                          ? `${res.inserted} नमूना राज्य बार काउंसिल रोल रिकॉर्ड लोड किए गए।`
-                          : `Loaded ${res.inserted} sample official State Bar Council roll records.`,
-                      );
-                    }}
-                    className="btn-primary text-xs"
-                  >
-                    {hi
-                      ? "नमूना बार रोल्स लोड करें (राजस्थान / दिल्ली / महाराष्ट्र)"
-                      : "Load Sample Bar Rolls (Rajasthan / Delhi / Maharashtra)"}
-                  </button>
+                  {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await seedSampleRolls({
+                          ...(activeKey ? { adminKey: activeKey } : {}),
+                        });
+                        setActionNotice(
+                          hi
+                            ? `${res.inserted} नमूना राज्य बार काउंसिल रोल रिकॉर्ड लोड किए गए।`
+                            : `Loaded ${res.inserted} sample official State Bar Council roll records.`,
+                        );
+                      }}
+                      className="btn-primary text-xs"
+                    >
+                      {hi
+                        ? "नमूना बार रोल्स लोड करें (राजस्थान / दिल्ली / महाराष्ट्र)"
+                        : "Load Sample Bar Rolls (Rajasthan / Delhi / Maharashtra)"}
+                    </button>
+                  )}
                 </div>
 
                 <form
@@ -1088,26 +1090,30 @@ export default function AdminVerificationPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setActionError(null);
-                          setActionNotice(null);
-                          try {
-                            const res = await seedPublicDemo({});
-                            setActionNotice(
-                              hi
-                                ? `${res.seededSources} नमूना स्रोत और ${res.seededListings} सार्वजनिक वकील रिकॉर्ड जोड़े गए।`
-                                : `Seeded ${res.seededSources} sample sources and ${res.seededListings} public advocate records.`,
-                            );
-                          } catch (err) {
-                            setActionError(toUserFriendlyError(err));
-                          }
-                        }}
-                        className="btn-outline text-xs py-2 px-3"
-                      >
-                        {hi ? "नमूना स्रोत लोड करें" : "Load Sample Approved Sources"}
-                      </button>
+                      {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setActionError(null);
+                            setActionNotice(null);
+                            try {
+                              const res = await seedPublicDemo({
+                                ...(activeKey ? { adminKey: activeKey } : {}),
+                              });
+                              setActionNotice(
+                                hi
+                                  ? `${res.seededSources} नमूना स्रोत और ${res.seededListings} सार्वजनिक वकील रिकॉर्ड जोड़े गए।`
+                                  : `Seeded ${res.seededSources} sample sources and ${res.seededListings} public advocate records.`,
+                              );
+                            } catch (err) {
+                              setActionError(toUserFriendlyError(err));
+                            }
+                          }}
+                          className="btn-outline text-xs py-2 px-3"
+                        >
+                          {hi ? "नमूना स्रोत लोड करें" : "Load Sample Approved Sources"}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={async () => {

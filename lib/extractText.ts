@@ -19,6 +19,30 @@ export const MAX_PDF_PAGES = 1000;
 export interface ExtractOptions {
   ocrLang?: string;
   onStatus?: (message: string) => void;
+  authToken?: string;
+}
+
+function getBrowserConvexAuthToken(explicitToken?: string): string | null {
+  if (explicitToken?.trim()) return explicitToken.trim();
+  if (typeof window === "undefined" || !window.localStorage) return null;
+  try {
+    const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL?.trim();
+    if (convexUrl) {
+      const escaped = convexUrl.replace(/\/+$/, "").replace(/[^a-zA-Z0-9]/g, "");
+      const direct = window.localStorage.getItem(`__convexAuthJWT_${escaped}`);
+      if (direct) return direct;
+    }
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith("__convexAuthJWT_")) {
+        const val = window.localStorage.getItem(key);
+        if (val) return val;
+      }
+    }
+  } catch {
+    // Ignore storage read errors in restricted contexts
+  }
+  return null;
 }
 
 export interface ExtractedDocumentResult {
@@ -69,14 +93,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-async function serverExtractFallback(file: File): Promise<string> {
+async function serverExtractFallback(file: File, explicitToken?: string): Promise<string> {
   if (typeof window === "undefined" || typeof fetch === "undefined") return "";
   if (file.size > SERVER_EXTRACT_MAX_BYTES) return "";
+  const token = getBrowserConvexAuthToken(explicitToken);
+  if (!token) return "";
   try {
     const formData = new FormData();
     formData.append("file", file);
     const res = await withTimeout(
-      fetch("/api/extract-document", { method: "POST", body: formData }),
+      fetch("/api/extract-document", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      }),
       20_000,
       "Server extraction",
     );
@@ -186,7 +216,7 @@ async function extractPdfInBrowser(
 
   if (file.size <= SERVER_EXTRACT_MAX_BYTES) {
     options?.onStatus?.("Reading PDF document text...");
-    const serverText = await serverExtractFallback(file);
+    const serverText = await serverExtractFallback(file, options?.authToken);
     if (serverText.length >= 40) {
       return { text: serverText, pageCount: totalPages || undefined };
     }
@@ -274,7 +304,7 @@ export async function extractDocumentInfo(
     const buffer = await file.arrayBuffer();
     const extracted = await extractDocxText(new Uint8Array(buffer), browserInflate);
     if (extracted) return { text: extracted };
-    return { text: await serverExtractFallback(file) };
+    return { text: await serverExtractFallback(file, options?.authToken) };
   }
 
   if (lower.endsWith(".pdf") || file.type === "application/pdf") {

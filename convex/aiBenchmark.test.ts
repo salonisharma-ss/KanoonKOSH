@@ -254,7 +254,11 @@ describe("Phase 4 Reproducible AI & Legal NLP Benchmark (50 Verified SC+HC Judgm
       };
     });
 
-    const ingestStats = await t.action(api.ingest.ingestRecords, { records: recordsToIngest });
+    process.env.ADMIN_ACCESS_KEY = "benchmark-admin-key";
+    const ingestStats = await t.action(api.ingest.ingestRecords, {
+      records: recordsToIngest,
+      adminKey: "benchmark-admin-key",
+    });
     expect(ingestStats.ingested).toBe(12);
 
     // Measure Retrieval Recall@1, Recall@3 & MRR using embedOne cosine similarity over ingested chunks

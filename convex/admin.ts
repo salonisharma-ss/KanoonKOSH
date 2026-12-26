@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
-import { action, mutation, query } from "./_generated/server";
+import { action, internalQuery, mutation, query } from "./_generated/server";
 import { fnv1a } from "./lib/hash";
 import { classifyReliability, parseApprovedSourcePayload } from "./lib/publicDiscovery";
 import {
@@ -67,6 +67,24 @@ export async function assertAdminAccess(
   }
   return { via: "key" as const, actorId: userId ?? undefined, adminRole: "super_admin" };
 }
+
+export const assertAdminAccessInternal = internalQuery({
+  args: {
+    adminKey: v.optional(v.string()),
+    requiredRoles: v.optional(
+      v.array(
+        v.union(
+          v.literal("super_admin"),
+          v.literal("verification_officer"),
+          v.literal("compliance_auditor"),
+        ),
+      ),
+    ),
+  },
+  handler: async (ctx, args) => {
+    return assertAdminAccess(ctx, args.adminKey, args.requiredRoles);
+  },
+});
 
 export const getAdminOverview = query({
   args: { adminKey: v.optional(v.string()) },
@@ -340,6 +358,7 @@ export const adminTriggerVerification = action({
     // Verify caller has admin access before executing verification pipeline
     await ctx.runQuery(api.admin.getAdminOverview, { adminKey });
     return ctx.runAction(api.barVerification.runAdvocateVerificationPipeline, {
+      adminKey,
       lawyerProfileId,
       runType: "reverification",
     });
@@ -405,6 +424,9 @@ export const seedSampleBarCouncilRolls = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey, ["super_admin", "verification_officer"]);
+    if (process.env.PRODUCTION_STRICT === "true") {
+      throw new Error("Sample Bar Council roll seeding is disabled in strict production mode.");
+    }
     const samples = [
       {
         stateBarCouncil: "Bar Council of Rajasthan",

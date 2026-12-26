@@ -2,12 +2,14 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import {
+  ActionCtx,
   action,
   internalMutation,
   internalQuery,
   mutation,
   query,
 } from "./_generated/server";
+import { assertAdminAccess } from "./admin";
 import {
   compareAdvocateNames,
   computeVerificationDecision,
@@ -16,6 +18,119 @@ import {
 } from "./lib/barCheck";
 import { complete } from "./lib/llm";
 import { createNotification, currentUserId, requireAdvocate, requireUser } from "./model/access";
+
+// ── Trusted Server-Side Storage Hashing & Text Extraction ────────────────────
+
+async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", copy);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function extractReadableAsciiSnippet(bytes: Uint8Array, maxChars = 6000): string {
+  const slice = bytes.slice(0, 120_000);
+  const decoded = new TextDecoder("utf-8", { fatal: false }).decode(slice);
+  const isPdf = decoded.startsWith("%PDF-");
+  if (!isPdf) {
+    // Plain text or readable UTF-8 tokens only; skip binary headers
+    const readable = decoded.replace(/[^\x20-\x7E\u0900-\u097F\r\n]/g, " ").replace(/\s+/g, " ").trim();
+    return readable.length >= 25 ? readable.slice(0, maxChars) : "";
+  }
+  const literals = Array.from(decoded.matchAll(/\(([^()\\]{3,160})\)/g)).map((m) => m[1]);
+  const joined = literals.join(" ").replace(/\s+/g, " ").trim();
+  return joined.slice(0, maxChars);
+}
+
+async function computeServerKycEvidence(ctx: ActionCtx, lp: any) {
+  const slots = [
+    { storageKey: "govIdStorageId", hashKey: "govIdFileHash", textKey: "govIdExtractedText" },
+    { storageKey: "barCertificateStorageId", hashKey: "barCertFileHash", textKey: "barCertExtractedText" },
+    { storageKey: "barIdCardStorageId", hashKey: "barIdCardFileHash", textKey: "barIdCardExtractedText" },
+    { storageKey: "copStorageId", hashKey: "copFileHash", textKey: "copExtractedText" },
+  ] as const;
+
+  const computedHashes: Record<string, string | undefined> = {};
+  const trustedTexts: Record<string, string | undefined> = {};
+
+  for (const s of slots) {
+    const sid = lp[s.storageKey];
+    if (!sid) continue;
+    try {
+      const blob = await ctx.storage.get(sid);
+      if (!blob) continue;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      computedHashes[s.hashKey] = await sha256HexBytes(bytes);
+      const serverText = extractReadableAsciiSnippet(bytes);
+      trustedTexts[s.textKey] = serverText || lp[s.textKey];
+    } catch {
+      // Storage unavailable in unit test memory mode; keep fallback below
+      computedHashes[s.hashKey] = lp[s.hashKey];
+      trustedTexts[s.textKey] = lp[s.textKey];
+    }
+  }
+
+  return { computedHashes, trustedTexts };
+}
+
+export const authorizePipelineCallerInternal = internalQuery({
+  args: {
+    lawyerProfileId: v.optional(v.id("lawyerProfiles")),
+    adminKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    let isAdmin = false;
+    try {
+      await assertAdminAccess(ctx, args.adminKey, ["super_admin", "verification_officer"]);
+      isAdmin = true;
+    } catch {
+      isAdmin = false;
+    }
+
+    if (args.lawyerProfileId) {
+      const lp = await ctx.db.get(args.lawyerProfileId);
+      if (!lp) throw new Error("Advocate profile not found.");
+      if (!isAdmin && lp.userId !== userId) {
+        throw new Error("Forbidden: You may only run verification checks on your own advocate profile.");
+      }
+      return args.lawyerProfileId;
+    }
+
+    if (!userId) throw new Error("Authentication required.");
+    const ownProfile = await ctx.db
+      .query("lawyerProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (!ownProfile) throw new Error("Advocate profile not found.");
+    return ownProfile._id;
+  },
+});
+
+export const findDuplicateHashesInternal = internalQuery({
+  args: {
+    lawyerProfileId: v.id("lawyerProfiles"),
+    govIdFileHash: v.optional(v.string()),
+    barCertFileHash: v.optional(v.string()),
+    barIdCardFileHash: v.optional(v.string()),
+    copFileHash: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const all = await ctx.db.query("lawyerProfiles").collect();
+    return all
+      .filter((p) => {
+        if (p._id === args.lawyerProfileId) return false;
+        if (args.barCertFileHash && p.barCertFileHash === args.barCertFileHash) return true;
+        if (args.govIdFileHash && p.govIdFileHash === args.govIdFileHash) return true;
+        if (args.barIdCardFileHash && p.barIdCardFileHash === args.barIdCardFileHash) return true;
+        if (args.copFileHash && p.copFileHash === args.copFileHash) return true;
+        return false;
+      })
+      .map((p) => p.displayName);
+  },
+});
 
 // ── Internal Data Loaders & Writers ──────────────────────────────────────────
 
@@ -126,6 +241,14 @@ export const saveVerificationResultInternal = internalMutation({
     discrepancies: v.array(v.string()),
     duplicateSignals: v.array(v.string()),
     aiSummary: v.string(),
+    serverHashes: v.optional(
+      v.object({
+        govIdFileHash: v.optional(v.string()),
+        barCertFileHash: v.optional(v.string()),
+        barIdCardFileHash: v.optional(v.string()),
+        copFileHash: v.optional(v.string()),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
@@ -144,7 +267,7 @@ export const saveVerificationResultInternal = internalMutation({
       createdAt: now,
     });
 
-    // Next periodic re-verification in 180 days
+    // Next periodic re-verification in 180 days; persist server-computed hashes
     const nextReverify = now + 180 * 86400000;
     await ctx.db.patch(args.lawyerProfileId, {
       aiVerificationStatus: args.decision,
@@ -152,6 +275,10 @@ export const saveVerificationResultInternal = internalMutation({
       lastVerifiedAt: now,
       nextReverificationAt: nextReverify,
       reverificationRequestedAt: undefined,
+      ...(args.serverHashes?.govIdFileHash ? { govIdFileHash: args.serverHashes.govIdFileHash } : {}),
+      ...(args.serverHashes?.barCertFileHash ? { barCertFileHash: args.serverHashes.barCertFileHash } : {}),
+      ...(args.serverHashes?.barIdCardFileHash ? { barIdCardFileHash: args.serverHashes.barIdCardFileHash } : {}),
+      ...(args.serverHashes?.copFileHash ? { copFileHash: args.serverHashes.copFileHash } : {}),
     });
 
     await ctx.db.insert("advocateVerificationEvents", {
@@ -192,6 +319,7 @@ export const saveVerificationResultInternal = internalMutation({
 export const runAdvocateVerificationPipeline = action({
   args: {
     lawyerProfileId: v.optional(v.id("lawyerProfiles")),
+    adminKey: v.optional(v.string()),
     runType: v.optional(
       v.union(
         v.literal("initial"),
@@ -209,21 +337,29 @@ export const runAdvocateVerificationPipeline = action({
     decision: string;
     confidenceScore: number;
   }> => {
-    let targetProfileId = args.lawyerProfileId;
-    if (!targetProfileId) {
-      const meProfileId = await ctx.runQuery(
-        internal.barVerification.getCurrentUserLawyerProfileIdInternal,
-        {},
-      );
-      if (!meProfileId) throw new Error("Advocate profile not found.");
-      targetProfileId = meProfileId;
-    }
+    const targetProfileId: Id<"lawyerProfiles"> = await ctx.runQuery(
+      internal.barVerification.authorizePipelineCallerInternal,
+      { lawyerProfileId: args.lawyerProfileId, adminKey: args.adminKey },
+    );
 
     const loaded = await ctx.runQuery(
       internal.barVerification.loadProfileForVerificationInternal,
       { lawyerProfileId: targetProfileId },
     );
     const lp = loaded.profile;
+
+    // 0. Compute authoritative server-side SHA-256 hashes & blob text from Convex _storage
+    const serverEvidence = await computeServerKycEvidence(ctx, lp);
+    const serverDupHashes: string[] = await ctx.runQuery(
+      internal.barVerification.findDuplicateHashesInternal,
+      {
+        lawyerProfileId: lp._id,
+        govIdFileHash: serverEvidence.computedHashes.govIdFileHash,
+        barCertFileHash: serverEvidence.computedHashes.barCertFileHash,
+        barIdCardFileHash: serverEvidence.computedHashes.barIdCardFileHash,
+        copFileHash: serverEvidence.computedHashes.copFileHash,
+      },
+    );
 
     // 1. Check missing required credentials / documents
     const missingFields: string[] = [];
@@ -236,25 +372,31 @@ export const runAdvocateVerificationPipeline = action({
     if (!lp.govIdStorageId) missingFields.push("Government identity document");
     if (!lp.barCertificateStorageId) missingFields.push("Bar Enrolment certificate");
 
-    // 2. Duplicate detection
+    // 2. Duplicate detection (both BCI number and server-computed storage hashes)
     const duplicateSignals: string[] = [];
     if (loaded.duplicateBciNames.length > 0) {
       duplicateSignals.push(
         `Duplicate Bar Council enrolment number (${lp.bciEnrolmentNo}) already registered on another profile (${loaded.duplicateBciNames.join(", ")}).`,
       );
     }
-    if (loaded.duplicateHashNames.length > 0) {
+    const mergedDupHashNames = Array.from(new Set([...loaded.duplicateHashNames, ...serverDupHashes]));
+    if (mergedDupHashNames.length > 0) {
       duplicateSignals.push(
-        `Duplicate uploaded certificate / ID document detected matching existing account(s): ${loaded.duplicateHashNames.join(", ")}.`,
+        `Duplicate uploaded certificate / ID document detected matching existing account(s): ${mergedDupHashNames.join(", ")}.`,
       );
     }
 
-    // 3. AI Document Intelligence (deterministic + LLM synthesis)
+    // 3. AI Document Intelligence (deterministic + LLM synthesis using server-verified evidence first)
+    const barCertText = serverEvidence.trustedTexts.barCertExtractedText ?? lp.barCertExtractedText;
+    const barIdText = serverEvidence.trustedTexts.barIdCardExtractedText ?? lp.barIdCardExtractedText;
+    const copText = serverEvidence.trustedTexts.copExtractedText ?? lp.copExtractedText;
+    const govIdText = serverEvidence.trustedTexts.govIdExtractedText ?? lp.govIdExtractedText;
+
     const signals = extractDocumentIntelligenceSignals({
-      barCertText: lp.barCertExtractedText,
-      barIdText: lp.barIdCardExtractedText,
-      copText: lp.copExtractedText,
-      govIdText: lp.govIdExtractedText,
+      barCertText,
+      barIdText,
+      copText,
+      govIdText,
       applicantName: lp.displayName,
       enrolmentNo: lp.bciEnrolmentNo,
       stateBarCouncil: lp.stateBarCouncil,
@@ -402,6 +544,7 @@ export const runAdvocateVerificationPipeline = action({
         discrepancies: decisionEval.discrepancies,
         duplicateSignals,
         aiSummary: summaryText,
+        serverHashes: serverEvidence.computedHashes,
       },
     );
 

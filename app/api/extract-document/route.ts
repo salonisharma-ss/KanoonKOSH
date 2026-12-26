@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import zlib from "node:zlib";
-import { fetchMutation } from "convex/nextjs";
+import { fetchMutation, fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { reportErrorToSentry } from "@/lib/sentry";
 import {
@@ -32,24 +32,74 @@ const nodeInflate: InflateFn = async (bytes, encoding, formats = ["deflate", "de
   return "";
 };
 
+function resolveTrustedClientIp(req: NextRequest): string {
+  const vercelIp = req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  // Take rightmost forwarded hop if present (harder to spoof behind reverse proxy than first hop)
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return "local-client";
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const forwardedFor = req.headers.get("x-forwarded-for");
-    const clientIp =
-      forwardedFor?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip")?.trim() ||
-      "local-client";
-    const userHint = req.headers.get("x-kanoonkosh-user")?.trim() || undefined;
+    const authHeader = req.headers.get("authorization") || "";
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const token = bearerMatch?.[1]?.trim();
 
-    // 1) Shared persistent Convex rate limit across serverless instances when Convex URL is available
+    if (!token) {
+      return NextResponse.json(
+        { error: "Authentication required to extract documents." },
+        { status: 401 },
+      );
+    }
+
+    let verifiedUserId: string | null = null;
+    if (process.env.NEXT_PUBLIC_CONVEX_URL) {
+      try {
+        verifiedUserId = await fetchQuery(api.accounts.verifySessionToken, {}, { token });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (/Could not find public function|verifySessionToken/i.test(msg)) {
+          try {
+            const ctxObj = await fetchQuery(api.accounts.getPendingOnboardingContext, {}, { token });
+            verifiedUserId = ctxObj?.userId ?? null;
+          } catch {
+            verifiedUserId = null;
+          }
+        } else {
+          verifiedUserId = null;
+        }
+      }
+    }
+
+    if (!verifiedUserId) {
+      return NextResponse.json(
+        { error: "Session expired or invalid. Please sign in again to extract documents." },
+        { status: 401 },
+      );
+    }
+
+    const clientIp = resolveTrustedClientIp(req);
+
+    // 1) Shared persistent Convex rate limit keyed by cryptographically verified userId + IP
     let distributedChecked = false;
     if (process.env.NEXT_PUBLIC_CONVEX_URL) {
       try {
-        const distRate = await fetchMutation(api.rateLimits.consumeExtractUploadRateLimit, {
-          clientIp,
-          userHint,
-          sharedSecret: process.env.RATE_LIMIT_SHARED_SECRET?.trim() || undefined,
-        });
+        const distRate = await fetchMutation(
+          api.rateLimits.consumeExtractUploadRateLimit,
+          {
+            clientIp,
+            userHint: verifiedUserId,
+            sharedSecret: process.env.RATE_LIMIT_SHARED_SECRET?.trim() || undefined,
+          },
+          { token },
+        );
         distributedChecked = true;
         if (!distRate.allowed) {
           return NextResponse.json(
@@ -64,19 +114,18 @@ export async function POST(req: NextRequest) {
           );
         }
       } catch (distErr) {
-        // Reject explicitly if shared secret failed; fall back to local sliding-window limiter if Convex network is offline.
         if (
           distErr instanceof Error &&
-          /Unauthorized rate-limit verification/i.test(distErr.message)
+          /Unauthorized rate-limit verification|Forbidden/i.test(distErr.message)
         ) {
           return NextResponse.json({ error: "Service authorization error." }, { status: 500 });
         }
       }
     }
 
-    // 2) Always keep fast per-instance sliding window defense (and primary guard when offline)
+    // 2) Fast per-instance sliding window defense keyed by verified userId (immune to x-forwarded-for spoofing)
     if (!distributedChecked) {
-      const rateKey = userHint ? `ip:${clientIp}|user:${userHint}` : `ip:${clientIp}`;
+      const rateKey = `user:${verifiedUserId}`;
       const rate = checkUploadRateLimit(rateKey);
       if (!rate.allowed) {
         return NextResponse.json(
@@ -184,7 +233,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     void reportErrorToSentry(err, { route: "/api/extract-document" });
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Extraction failed." },
+      { error: "Document extraction failed. Please upload a readable PDF, DOCX, TXT, or RTF file." },
       { status: 500 },
     );
   }

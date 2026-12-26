@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { MutationCtx, mutation } from "./_generated/server";
 import { sha256Hex } from "./lib/otp";
+import { currentUserId } from "./model/access";
 
 export interface RateLimitCheckResult {
   allowed: boolean;
@@ -98,40 +99,42 @@ export const consumeExtractUploadRateLimit = mutation({
   },
   handler: async (ctx, args): Promise<RateLimitCheckResult> => {
     const expectedSecret = process.env.RATE_LIMIT_SHARED_SECRET?.trim();
-    if (expectedSecret && args.sharedSecret !== expectedSecret) {
+    const secretValid = Boolean(expectedSecret && args.sharedSecret === expectedSecret);
+    if (expectedSecret && !secretValid) {
       throw new Error("Unauthorized rate-limit verification request.");
     }
 
-    const ipHash = await sha256Hex(`ip:${args.clientIp.trim() || "local-client"}`);
-    const ipRes = await consumeRateLimitBucket(ctx, {
-      key: `extract:ip:${ipHash}`,
-      limit: 20,
-      windowMs: 60_000,
-      blockDurationMs: 60_000,
-    });
-    if (!ipRes.allowed) {
-      return ipRes;
+    const callerUserId = await currentUserId(ctx);
+    const cleanUser = args.userHint?.trim();
+    if (!secretValid) {
+      if (!callerUserId) {
+        throw new Error("Authentication required for document extraction rate-limit verification.");
+      }
+      if (cleanUser && cleanUser !== String(callerUserId)) {
+        throw new Error("Forbidden: Rate-limit user identity mismatch.");
+      }
     }
 
-    const cleanUser = args.userHint?.trim();
-    if (cleanUser) {
-      const userHash = await sha256Hex(`user:${cleanUser}`);
+    const effectiveUserKey = callerUserId ? String(callerUserId) : cleanUser;
+    if (effectiveUserKey) {
+      const userHash = await sha256Hex(`user:${effectiveUserKey}`);
       const userRes = await consumeRateLimitBucket(ctx, {
         key: `extract:user:${userHash}`,
-        limit: 25,
+        limit: 20,
         windowMs: 60_000,
         blockDurationMs: 60_000,
       });
       if (!userRes.allowed) {
         return userRes;
       }
-      return {
-        allowed: true,
-        remaining: Math.min(ipRes.remaining, userRes.remaining),
-        retryAfterSeconds: 0,
-      };
     }
 
-    return ipRes;
+    const ipHash = await sha256Hex(`ip:${args.clientIp.trim() || "local-client"}`);
+    return consumeRateLimitBucket(ctx, {
+      key: `extract:ip:${ipHash}`,
+      limit: 20,
+      windowMs: 60_000,
+      blockDurationMs: 60_000,
+    });
   },
 });

@@ -6,7 +6,6 @@ import {
   CalendarDays,
   FileText,
   Newspaper,
-  RefreshCw,
   Scale,
   Search,
   ScrollText,
@@ -16,7 +15,7 @@ import {
   Landmark,
   X,
 } from "lucide-react";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { useMemo, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
@@ -73,7 +72,6 @@ export default function UpdatesPage() {
   });
 
   const areas = useQuery(api.updates.practiceAreas);
-  const seed = useMutation(api.updates.seedDemoUpdates);
 
   const filteredItems = useMemo(() => {
     if (!items) return undefined;
@@ -126,17 +124,6 @@ export default function UpdatesPage() {
                 {t.pages.updatesHeroSub}
               </p>
             </div>
-
-            {items && process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 transition hover:bg-amber-400/20 shrink-0"
-                onClick={() => void seed()}
-              >
-                <RefreshCw size={15} />
-                <span>Refresh Sample Updates</span>
-              </button>
-            )}
           </div>
         </section>
 
@@ -260,17 +247,6 @@ export default function UpdatesPage() {
             <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm leading-relaxed text-slate-500">
               Try resetting your search terms or clearing jurisdiction and practice area filters.
             </p>
-
-            {process.env.NEXT_PUBLIC_PRODUCTION_STRICT !== "true" && (
-              <button
-                type="button"
-                className="btn-outline mt-6 text-xs sm:text-sm px-5 py-2"
-                onClick={() => void seed()}
-              >
-                <RefreshCw size={14} className="mr-2" />
-                <span>Load Sample Legal Updates</span>
-              </button>
-            )}
           </div>
         )}
 

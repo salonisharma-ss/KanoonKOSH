@@ -5,6 +5,7 @@
 //   - Unverified profiles are NEVER presented as verified professionals.
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { assertAdminAccess } from "./admin";
 import {
   createNotification,
   currentUserId,
@@ -298,6 +299,7 @@ export const searchDirectory = query({
       );
     });
 
+    const callerId = await currentUserId(ctx);
     return Promise.all(
       profiles.map(async (p) => {
         const [resolvedPhoto, reviews] = await Promise.all([
@@ -316,6 +318,7 @@ export const searchDirectory = query({
             : null;
 
         // Strictly return permissible public chamber details — NEVER KYC doc storage IDs.
+        // Mask direct chamber phone/address from unauthenticated scrapers.
         return {
           _id: p._id,
           userId: p.userId,
@@ -332,8 +335,8 @@ export const searchDirectory = query({
           availability: p.availability ?? "By Appointment",
           availabilityStatus: p.availabilityStatus ?? ("available" as const),
           state: p.state,
-          phone: p.phone,
-          officeAddress: p.officeAddress,
+          phone: callerId ? p.phone : undefined,
+          officeAddress: callerId ? p.officeAddress : undefined,
           photoUrl: resolvedPhoto,
           practiceAreas: p.practiceAreas,
           languages: p.languages,
@@ -669,11 +672,14 @@ export const respondToBooking = mutation({
   },
 });
 
-// Seed fictional sample advocates so the directory demonstrates immediately before real
-// lawyers are approved by an admin.
+// Seed sample advocates strictly restricted to verified Administrators in non-strict environments.
 export const seedSampleLawyers = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { adminKey: v.optional(v.string()) },
+  handler: async (ctx, { adminKey }) => {
+    await assertAdminAccess(ctx, adminKey, ["super_admin"]);
+    if (process.env.PRODUCTION_STRICT === "true") {
+      throw new Error("Sample advocate seeding is disabled in strict production mode.");
+    }
     const samples = [
       {
         displayName: "Adv. A. Sample (demo)",
