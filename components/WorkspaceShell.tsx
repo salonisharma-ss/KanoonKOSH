@@ -98,10 +98,10 @@ export default function WorkspaceShell({
           ? pathname === item.href.split("?")[0]
           : false;
 
-    const baseClasses = `group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold transition-all ${
+    const baseClasses = `group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
       isActive
-        ? "bg-[#3157d5] text-white shadow-md shadow-blue-950/30"
-        : "text-slate-300 hover:bg-white/10 hover:text-white"
+        ? "bg-[#eff6ff] text-[#1d4ed8] border border-blue-200/80 shadow-xs"
+        : "text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
     }`;
 
     const content = (
@@ -110,13 +110,13 @@ export default function WorkspaceShell({
           <Icon
             size={16}
             className={`shrink-0 ${
-              isActive ? "text-amber-300" : "text-slate-400 group-hover:text-amber-300"
+              isActive ? "text-[#1d4ed8]" : "text-slate-400 group-hover:text-[#0f2342]"
             }`}
           />
           {!compact && <span className="truncate leading-snug">{item.label}</span>}
         </span>
         {!compact && item.badge !== undefined && Number(item.badge) > 0 && (
-          <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#081a33]">
+          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-[#b45309] border border-amber-200">
             {item.badge}
           </span>
         )}
@@ -156,25 +156,25 @@ export default function WorkspaceShell({
   }
 
   return (
-    <div className="min-h-screen flex bg-[#f4f6fb] text-[#081a33]">
-      {/* Desktop Collapsible Sidebar */}
+    <div className="min-h-screen flex bg-[#faf9f6] text-[#111827]">
+      {/* Desktop Collapsible Light Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 bg-[#06101e] text-white border-r border-white/10 transition-all duration-200 sticky top-0 h-screen ${
+        className={`hidden lg:flex flex-col shrink-0 bg-white text-[#0f2342] border-r border-slate-200 transition-all duration-200 sticky top-0 h-screen ${
           collapsed ? "w-20" : "w-64"
         }`}
       >
         {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between px-4 border-b border-white/10">
+        <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200">
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0f2342] text-white shadow-xs">
               <Scale size={19} />
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-sm font-black tracking-tight leading-none whitespace-nowrap">
-                  Kanoon<span className="text-blue-400">KOSH</span>
+                <p className="text-sm font-extrabold tracking-tight leading-none whitespace-nowrap text-[#0f2342]">
+                  Kanoon<span className="text-[#1d4ed8]">KOSH</span>
                 </p>
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 truncate">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[#b45309] truncate">
                   {roleLabel}
                 </p>
               </div>
@@ -183,7 +183,7 @@ export default function WorkspaceShell({
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#0f2342] transition"
             title={collapsed ? t.common.expandNav : t.common.collapseNav}
             aria-label={collapsed ? t.common.expandNav : t.common.collapseNav}
           >
@@ -217,7 +217,7 @@ export default function WorkspaceShell({
         </nav>
 
         {/* Cross-Workspace Directories & Feeds */}
-        <div className="border-t border-white/10 p-3 space-y-1">
+        <div className="border-t border-slate-200 p-3 space-y-1">
           {!collapsed && (
             <p className="px-3 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               {t.nav.groups.portalsFeeds}
@@ -226,7 +226,7 @@ export default function WorkspaceShell({
           <Link
             href="/marketplace"
             title={collapsed ? t.nav.findLawyer : undefined}
-            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition"
+            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342] transition"
           >
             <Users size={15} className="text-slate-400 shrink-0" />
             {!collapsed && <span className="truncate">{t.nav.findLawyer}</span>}
@@ -234,7 +234,7 @@ export default function WorkspaceShell({
           <Link
             href="/updates"
             title={collapsed ? (lang === "HI" ? "कानूनी अपडेट" : "Legal Updates") : undefined}
-            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition"
+            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342] transition"
           >
             <BookOpen size={15} className="text-slate-400 shrink-0" />
             {!collapsed && <span className="truncate">{lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}</span>}
@@ -245,8 +245,8 @@ export default function WorkspaceShell({
               title={collapsed ? (lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin") : undefined}
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 pathname === "/firm-admin"
-                  ? "bg-amber-400/20 text-amber-300"
-                  : "text-amber-300/90 hover:bg-white/10"
+                  ? "bg-amber-50 text-[#b45309] border border-amber-200"
+                  : "text-[#b45309] hover:bg-amber-50"
               }`}
             >
               <Building2 size={15} className="shrink-0" />
@@ -256,10 +256,10 @@ export default function WorkspaceShell({
         </div>
 
         {/* User Footer Card */}
-        <div className="border-t border-white/10 p-3">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/5 p-2">
+        <div className="border-t border-slate-200 p-3">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#faf9f6] p-2">
             <Link href="/profile" className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600/30 text-white overflow-hidden border border-white/15">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#1d4ed8] overflow-hidden border border-blue-100">
                 {me?.photoUrl ? (
                   <img
                     src={me.photoUrl}
@@ -272,10 +272,10 @@ export default function WorkspaceShell({
               </div>
               {!collapsed && (
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-white truncate">
+                  <p className="text-xs font-bold text-[#0f2342] truncate">
                     {me?.name || t.common.defaultUser}
                   </p>
-                  <p className="text-[10px] text-slate-400 truncate">
+                  <p className="text-[10px] text-slate-500 truncate">
                     {t.nav.profileSettings}
                   </p>
                 </div>
@@ -285,7 +285,7 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition shrink-0"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 transition shrink-0"
                 title={t.nav.signOut}
               >
                 <LogOut size={14} />
@@ -304,18 +304,18 @@ export default function WorkspaceShell({
           aria-label={t.common.openNav}
         >
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-[#06101e] text-white h-full shadow-2xl">
-            <div className="flex h-16 items-center justify-between px-4 border-b border-white/10">
+          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white text-[#0f2342] h-full shadow-2xl border-r border-slate-200">
+            <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0f2342] text-white">
                   <Scale size={18} />
                 </div>
                 <div>
-                  <p className="text-sm font-black">KanoonKOSH</p>
-                  <p className="text-[10px] font-bold uppercase text-amber-300">{roleLabel}</p>
+                  <p className="text-sm font-extrabold text-[#0f2342]">Kanoon<span className="text-[#1d4ed8]">KOSH</span></p>
+                  <p className="text-[10px] font-bold uppercase text-[#b45309]">{roleLabel}</p>
                 </div>
               </div>
               <button
@@ -323,7 +323,7 @@ export default function WorkspaceShell({
                 onClick={() => setMobileOpen(false)}
                 aria-label={t.common.closeNav}
                 title={t.common.closeNav}
-                className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               >
                 <X size={18} />
               </button>
@@ -350,21 +350,21 @@ export default function WorkspaceShell({
               })}
             </nav>
 
-            <div className="border-t border-white/10 p-3 space-y-1.5">
+            <div className="border-t border-slate-200 p-3 space-y-1.5">
               <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 {t.nav.groups.portalsFeeds}
               </p>
               <Link
                 href="/marketplace"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
               >
                 <Users size={14} /> {t.nav.findLawyer}
               </Link>
               <Link
                 href="/updates"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
               >
                 <BookOpen size={14} /> {lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}
               </Link>
@@ -372,7 +372,7 @@ export default function WorkspaceShell({
                 <Link
                   href="/firm-admin"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-white/10"
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#b45309] hover:bg-amber-50"
                 >
                   <Building2 size={14} /> {lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin"}
                 </Link>
@@ -380,7 +380,7 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
               >
                 <LogOut size={14} /> {t.nav.signOut}
               </button>

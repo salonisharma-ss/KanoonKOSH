@@ -70,7 +70,7 @@ export default function ProfilePage() {
   return (
     <>
       <Unauthenticated>
-        <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900 font-serif">
+        <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
           <Nav />
           <main className="page-container flex-1 py-16 flex items-center justify-center">
             <div className="card max-w-md w-full text-center p-8 shadow-xl">

@@ -119,7 +119,7 @@ export const HOME_CONTENT: Record<
         link: "/citizen",
         tag: "Plain Language",
         category: "citizen",
-        image: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-assistant.svg",
       },
       {
         title: "Precedent Research",
@@ -127,7 +127,7 @@ export const HOME_CONTENT: Record<
         link: "/updates",
         tag: "Verifiable Citations",
         category: "resources",
-        image: "https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-precedents.svg",
       },
       {
         title: "Document Intelligence",
@@ -135,7 +135,7 @@ export const HOME_CONTENT: Record<
         link: "/summarizer",
         tag: "Instant OCR & Summary",
         category: "citizen",
-        image: "https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-documents.svg",
       },
       {
         title: "AI Legal Drafting",
@@ -143,7 +143,7 @@ export const HOME_CONTENT: Record<
         link: "/dashboard?tab=drafting",
         tag: "Assisted Drafting",
         category: "advocate",
-        image: "https://images.unsplash.com/photo-1589994965851-a8f479c573a9?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-drafting.svg",
       },
       {
         title: "Chambers Suite",
@@ -151,7 +151,7 @@ export const HOME_CONTENT: Record<
         link: "/dashboard?tab=practice",
         tag: "Practice Management",
         category: "advocate",
-        image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-chambers.svg",
       },
       {
         title: "Advocate Directory",
@@ -159,7 +159,7 @@ export const HOME_CONTENT: Record<
         link: "/marketplace",
         tag: "BCI Directory",
         category: "advocate",
-        image: "https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-directory.svg",
       },
       {
         title: "Citizen Rights & Remedies",
@@ -167,7 +167,7 @@ export const HOME_CONTENT: Record<
         link: "/citizen",
         tag: "Know Your Rights",
         category: "citizen",
-        image: "https://images.unsplash.com/photo-1575505586569-646b2ca898fc?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-rights.svg",
       },
       {
         title: "Legal Updates & Gazette",
@@ -175,7 +175,7 @@ export const HOME_CONTENT: Record<
         link: "/updates",
         tag: "Daily Gazette Feed",
         category: "resources",
-        image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-updates.svg",
       },
       {
         title: "Privacy & Data Protection",
@@ -183,7 +183,7 @@ export const HOME_CONTENT: Record<
         link: "/privacy",
         tag: "DPDP Act Aligned",
         category: "resources",
-        image: "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-privacy.svg",
       },
     ],
     personas: [
@@ -192,7 +192,7 @@ export const HOME_CONTENT: Record<
         label: "Lawyers & Advocates",
         headline: "Research faster, draft smarter, and manage chambers with ease.",
         subtext: "Designed specifically for independent advocates and legal chambers handling daily civil, criminal, and motor accident matters.",
-        image: "/images/lawyer-workspace.jpg.jpg",
+        image: "/images/persona-advocates.svg",
         points: [
           "Grounded Indian Kanoon precedent research with direct citation verification",
           "Assisted drafting studio for legal demand notices and claim petitions",
@@ -222,7 +222,7 @@ export const HOME_CONTENT: Record<
         label: "Law Firms",
         headline: "Standardize research, drafting, and client intake across your practice.",
         subtext: "Empower associates, legal researchers, and partners with unified matter briefs, grounded case citations, and centralized CRM records.",
-        image: "/images/india-legal-system.jpg.avif",
+        image: "/images/persona-firms.svg",
         points: [
           "Consistent research briefs grounded in verified Supreme Court & High Court cases",
           "Template-assisted notice and pleading generation across dispute practice groups",
@@ -373,7 +373,7 @@ export const HOME_CONTENT: Record<
         link: "/citizen",
         tag: "सरल भाषा",
         category: "citizen",
-        image: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-assistant.svg",
       },
       {
         title: "निर्णय एवं केस रिसर्च",
@@ -381,7 +381,7 @@ export const HOME_CONTENT: Record<
         link: "/updates",
         tag: "सत्यापित उद्धरण",
         category: "resources",
-        image: "https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-precedents.svg",
       },
       {
         title: "दस्तावेज़ इंटेलिजेंस",
@@ -389,7 +389,7 @@ export const HOME_CONTENT: Record<
         link: "/summarizer",
         tag: "तुरंत सारांश",
         category: "citizen",
-        image: "https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-documents.svg",
       },
       {
         title: "AI कानूनी ड्राफ्टिंग",
@@ -397,7 +397,7 @@ export const HOME_CONTENT: Record<
         link: "/dashboard?tab=drafting",
         tag: "सहायक ड्राफ्टिंग",
         category: "advocate",
-        image: "https://images.unsplash.com/photo-1589994965851-a8f479c573a9?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-drafting.svg",
       },
       {
         title: "चैम्बर्स प्रैक्टिस सूट",
@@ -405,7 +405,7 @@ export const HOME_CONTENT: Record<
         link: "/dashboard?tab=practice",
         tag: "प्रैक्टिस प्रबंधन",
         category: "advocate",
-        image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-chambers.svg",
       },
       {
         title: "सत्यापित वकील निर्देशिका",
@@ -413,7 +413,7 @@ export const HOME_CONTENT: Record<
         link: "/marketplace",
         tag: "BCI निर्देशिका",
         category: "advocate",
-        image: "https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-directory.svg",
       },
       {
         title: "नागरिक अधिकार और उपाय",
@@ -421,7 +421,7 @@ export const HOME_CONTENT: Record<
         link: "/citizen",
         tag: "अपने अधिकार जानें",
         category: "citizen",
-        image: "https://images.unsplash.com/photo-1575505586569-646b2ca898fc?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-rights.svg",
       },
       {
         title: "कानूनी अपडेट और गजट",
@@ -429,7 +429,7 @@ export const HOME_CONTENT: Record<
         link: "/updates",
         tag: "दैनिक गजट फ़ीड",
         category: "resources",
-        image: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-updates.svg",
       },
       {
         title: "गोपनीयता एवं डेटा सुरक्षा",
@@ -437,7 +437,7 @@ export const HOME_CONTENT: Record<
         link: "/privacy",
         tag: "DPDP Act अनुरूप",
         category: "resources",
-        image: "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=700&q=80",
+        image: "/images/pillar-privacy.svg",
       },
     ],
     personas: [
@@ -446,7 +446,7 @@ export const HOME_CONTENT: Record<
         label: "वकील और अधिवक्ता",
         headline: "तेज़ रिसर्च, स्मार्ट ड्राफ्टिंग और आसान चैंबर प्रबंधन।",
         subtext: "स्वतंत्र अधिवक्ताओं और कानूनी चैंबरों के दैनिक दीवानी, आपराधिक और MACT मामलों के लिए विशेष रूप से डिज़ाइन किया गया।",
-        image: "/images/lawyer-workspace.jpg.jpg",
+        image: "/images/persona-advocates.svg",
         points: [
           "सत्यापित केस उद्धरणों के साथ ग्राउंडेड भारतीय कानून रिसर्च",
           "कानूनी डिमांड नोटिस और क्लेम याचिकाओं के लिए असिस्टेड ड्राफ्टिंग",
@@ -476,7 +476,7 @@ export const HOME_CONTENT: Record<
         label: "लॉ फर्म्स (Law Firms)",
         headline: "अपनी प्रैक्टिस में रिसर्च, ड्राफ्टिंग और क्लाइंट प्रबंधन को एकीकृत करें।",
         subtext: "एसोसिएट्स और पार्टनर्स को एक साझा केस वर्कस्पेस, सत्यापित फैसलों और केंद्रीकृत CRM से सशक्त बनाएं।",
-        image: "/images/india-legal-system.jpg.avif",
+        image: "/images/persona-firms.svg",
         points: [
           "सुप्रीम कोर्ट और हाई कोर्ट के फैसलों पर आधारित सुसंगत रिसर्च ब्रीफ",
           "विवादों के लिए नोटिस और प्लीडिंग टेम्पलेट व PDF एक्सपोर्ट",

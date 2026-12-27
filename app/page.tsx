@@ -377,7 +377,7 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 selection:bg-blue-100 selection:text-blue-900">
+    <div className="min-h-screen bg-[#faf9f6] text-[#111827] selection:bg-blue-100 selection:text-blue-900">
       {/* Top Scroll Reading Progress Indicator */}
       <div
         className="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-blue-500 via-amber-400 to-amber-500 z-[120] transition-all duration-150 shadow-[0_0_10px_rgba(245,158,11,0.6)]"
@@ -632,8 +632,9 @@ export default function Home() {
                         src={pillar.image}
                         alt={pillar.title}
                         fill
+                        unoptimized={pillar.image.endsWith(".svg")}
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 opacity-90 group-hover:opacity-100"
+                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 opacity-95 group-hover:opacity-100"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#091424] via-[#091424]/40 to-transparent" />
 
@@ -754,7 +755,8 @@ export default function Home() {
                       src={localizedPersonas[activePersona].image}
                       alt={localizedPersonas[activePersona].label}
                       fill
-                      className="object-cover opacity-45 transition-transform duration-700 group-hover:scale-105"
+                      unoptimized={localizedPersonas[activePersona].image.endsWith(".svg")}
+                      className="object-cover opacity-55 transition-transform duration-700 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-[#0b1728]/60 to-transparent" />
 

@@ -237,20 +237,21 @@ export default function MarketplacePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#0f2342]">
       <Nav />
 
       <main className="page-container flex-1 py-8">
         {/* Hero Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-10">
+        <section className="relative overflow-hidden rounded-3xl bg-[#0f2342] p-6 text-white shadow-xl sm:p-10">
           <Image
-            src="/images/lawyer-workspace.jpg.jpg"
+            src="/images/marketplace-chamber-banner.svg"
             alt="Verified Advocate Network"
             fill
             priority
-            className="object-cover opacity-20"
+            unoptimized
+            className="object-cover opacity-45"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#081a33] via-[#081a33]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0f2342] via-[#0f2342]/85 to-transparent" />
 
           <div className="relative max-w-2xl">
             <div className="mb-4">

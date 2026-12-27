@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg-doc" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2342"/>
+      <stop offset="100%" stop-color="#0D3B4C"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg-doc)"/>
+  <rect x="170" y="64" width="290" height="372" rx="18" fill="#FAF9F6"/>
+  <path d="M398 64l62 62h-44a18 18 0 0 1-18-18V64z" fill="#E2E8F0"/>
+  <rect x="208" y="112" width="136" height="14" rx="7" fill="#0F2342"/>
+  <rect x="208" y="148" width="214" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="208" y="172" width="194" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="208" y="206" width="214" height="44" rx="10" fill="#FEF3C7" stroke="#F59E0B" stroke-opacity="0.5"/>
+  <rect x="224" y="223" width="160" height="10" rx="5" fill="#B45309"/>
+  <rect x="208" y="272" width="214" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="208" y="296" width="176" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="208" y="330" width="214" height="44" rx="10" fill="#D1FAE5" stroke="#0F766E" stroke-opacity="0.4"/>
+  <rect x="224" y="347" width="144" height="10" rx="5" fill="#0F766E"/>
+  <rect x="424" y="154" width="226" height="196" rx="18" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="3"/>
+  <rect x="450" y="186" width="96" height="22" rx="11" fill="#EFF6FF"/>
+  <rect x="464" y="194" width="68" height="6" rx="3" fill="#1D4ED8"/>
+  <rect x="450" y="226" width="174" height="10" rx="5" fill="#0F2342"/>
+  <rect x="450" y="250" width="150" height="9" rx="4.5" fill="#94A3B8"/>
+  <rect x="450" y="272" width="162" height="9" rx="4.5" fill="#94A3B8"/>
+  <rect x="450" y="302" width="124" height="22" rx="8" fill="#1D4ED8"/>
+</svg>

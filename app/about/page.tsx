@@ -74,12 +74,12 @@ const CORE_VALUES = [
 export default function AboutPage() {
   const { t } = useLanguage();
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#faf9f6] text-[#111827]">
       <Nav />
 
       <main>
         {/* Hero Section */}
-        <section className="relative overflow-hidden bg-[#0b1728] pt-14 pb-20 text-white lg:pt-20 lg:pb-24">
+        <section className="relative overflow-hidden bg-[#0f2342] pt-14 pb-20 text-white lg:pt-20 lg:pb-24">
           <div className="pointer-events-none absolute -top-40 -left-40 h-[480px] w-[480px] rounded-full bg-blue-600/20 blur-[130px]" />
           <div className="pointer-events-none absolute -bottom-40 -right-40 h-[480px] w-[480px] rounded-full bg-amber-500/15 blur-[130px]" />
 
@@ -94,7 +94,7 @@ export default function AboutPage() {
 
             <h1 className="hero-reveal-up mt-6 text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.15]" style={{ animationDelay: "90ms" }}>
               {t.pages.aboutHeroTitle}{" "}
-              <span className="bg-gradient-to-r from-blue-200 via-sky-100 to-amber-200 bg-clip-text text-transparent">
+              <span className="text-amber-300">
                 Grounded Legal AI
               </span>
             </h1>
@@ -106,13 +106,14 @@ export default function AboutPage() {
             {/* 3D Visual Card */}
             <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative mx-auto mt-12 max-w-4xl">
             <div className="card-3d-tilt overflow-hidden rounded-3xl border border-white/15 bg-white/5 p-2 shadow-2xl backdrop-blur-xl">
-              <div className="relative h-64 sm:h-80 md:h-96 w-full overflow-hidden rounded-2xl bg-[#06101e]">
+              <div className="relative h-64 sm:h-80 md:h-96 w-full overflow-hidden rounded-2xl bg-[#0b1930]">
                 <Image
-                  src="/images/india-legal-system.jpg.avif"
+                  src="/images/about-scale-mission.svg"
                   alt="Constitution and Indian Legal System"
                   fill
                   priority
-                  className="object-cover opacity-60 transition-transform duration-700 hover:scale-[1.03]"
+                  unoptimized
+                  className="object-cover opacity-80 transition-transform duration-700 hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-[#0b1728]/50 to-transparent" />
 

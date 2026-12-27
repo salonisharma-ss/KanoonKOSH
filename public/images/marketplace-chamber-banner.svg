@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" fill="none">
+  <defs>
+    <linearGradient id="mkt-bg" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2342"/>
+      <stop offset="100%" stop-color="#1E3A5F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="420" fill="url(#mkt-bg)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.08">
+    <circle cx="960" cy="210" r="190"/>
+    <circle cx="960" cy="210" r="130"/>
+    <circle cx="960" cy="210" r="70"/>
+  </g>
+  <rect x="780" y="92" width="320" height="96" rx="18" fill="#FFFFFF" fill-opacity="0.1" stroke="#FFFFFF" stroke-opacity="0.2"/>
+  <circle cx="832" cy="140" r="24" fill="#D1FAE5" fill-opacity="0.2" stroke="#5EEAD4" stroke-width="2"/>
+  <rect x="876" y="122" width="164" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.8"/>
+  <rect x="876" y="146" width="112" height="9" rx="4.5" fill="#93C5FD" fill-opacity="0.6"/>
+  <rect x="740" y="218" width="320" height="96" rx="18" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <circle cx="792" cy="266" r="24" fill="#FEF3C7" fill-opacity="0.2" stroke="#FCD34D" stroke-width="2"/>
+  <rect x="836" y="248" width="150" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.75"/>
+  <rect x="836" y="272" width="124" height="9" rx="4.5" fill="#FDE68A" fill-opacity="0.6"/>
+</svg>
