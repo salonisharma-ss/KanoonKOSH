@@ -97,46 +97,40 @@ export default function UpdatesPage() {
   }, [items, search]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f6f8fc] text-[#081a33]">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
       <Nav />
 
-      <main className="page-container flex-1 py-8">
-        {/* Hero Section */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-2xl sm:p-10">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-blue-500/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl" />
-
-          <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="max-w-3xl">
-              <div className="mb-4">
-                <PageBreadcrumb dark items={[{ label: "Legal Updates" }]} />
-              </div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300">
-                <Sparkles size={14} />
-                <span>{t.pages.updatesHeroBadge}</span>
-              </div>
-
-              <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">
-                {t.pages.updatesHeroTitle}
-              </h1>
-
-              <p className="mt-4 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300 sm:text-base">
-                {t.pages.updatesHeroSub}
-              </p>
+      <main className="flex-1">
+        {/* Serene Light Header */}
+        <section className="border-b border-slate-200/80 bg-white py-10 sm:py-12">
+          <div className="page-container max-w-4xl">
+            <div className="mb-3">
+              <PageBreadcrumb items={[{ label: "Legal Updates" }]} />
             </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
+              <Sparkles size={13} className="text-[#b45309]" />
+              <span>{t.pages.updatesHeroBadge}</span>
+            </div>
+            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight text-[#0f2342] sm:text-4xl">
+              {t.pages.updatesHeroTitle}
+            </h1>
+            <p className="mt-2.5 max-w-2xl text-sm sm:text-base leading-relaxed text-[#475569]">
+              {t.pages.updatesHeroSub}
+            </p>
           </div>
         </section>
 
+        <div className="page-container py-8">
         {/* Search & Filters */}
-        <section className="card mt-6 space-y-4">
+        <section className="card space-y-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5]">
-              <Search size={20} />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
+              <Search size={19} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#081a33]">Filter Updates & Precedents</h2>
-              <p className="text-xs text-slate-500">
-                Explore latest legal news, statutory amendments, Supreme Court &amp; High Court rulings, and government notifications
+              <h2 className="text-base font-bold text-[#0f2342]">Filter Updates & Precedents</h2>
+              <p className="text-xs text-[#475569]">
+                Explore Supreme Court &amp; High Court rulings, statutory amendments, and official notifications
               </p>
             </div>
           </div>
@@ -148,7 +142,7 @@ export default function UpdatesPage() {
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
-                className="input pl-10 text-xs sm:text-sm"
+                className="input !pl-10 text-sm"
                 placeholder="Search judgments, new laws, amendments, or notifications..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -156,7 +150,7 @@ export default function UpdatesPage() {
             </div>
 
             <select
-              className="input text-xs sm:text-sm"
+              className="input text-sm"
               value={jurisdiction}
               onChange={(e) => setJurisdiction(e.target.value)}
             >
@@ -166,7 +160,7 @@ export default function UpdatesPage() {
             </select>
 
             <select
-              className="input text-xs sm:text-sm"
+              className="input text-sm"
               value={area}
               onChange={(e) => setArea(e.target.value)}
             >
@@ -190,10 +184,10 @@ export default function UpdatesPage() {
                   key={item.key}
                   type="button"
                   onClick={() => setKind(item.key)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                     selected
-                      ? "bg-[#081a33] text-white shadow-sm"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      ? "bg-[#0f2342] text-white shadow-xs"
+                      : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
                   }`}
                 >
                   <Icon size={14} className={selected ? "text-amber-300" : "text-slate-400"} />
@@ -207,8 +201,8 @@ export default function UpdatesPage() {
         {/* Feed Header */}
         <div className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <p className="section-label">CURATED INTELLIGENCE</p>
-            <h2 className="mt-1 text-2xl font-black text-[#081a33]">
+            <p className="section-label">CURATED UPDATES</p>
+            <h2 className="font-editorial mt-1 text-2xl font-bold text-[#0f2342]">
               Precedents & Statutory Bulletins
             </h2>
           </div>
@@ -342,6 +336,7 @@ export default function UpdatesPage() {
         <p className="mx-auto mt-10 max-w-2xl text-center text-xs leading-relaxed text-slate-400">
           <strong>Research Disclaimer:</strong> Summaries are generated to assist legal practitioners and citizens with rapid overview. Citations must be cross-verified against official reporters (SCC, AIR, or Supreme Court Reports) before court presentation.
         </p>
+        </div>
       </main>
 
       {selectedUpdate && (

@@ -33,6 +33,7 @@ import { api } from "@/convex/_generated/api";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import AuthLoadingState from "@/components/ui/AuthLoadingState";
 import FriendlyErrorBanner from "@/components/FriendlyErrorBanner";
 import LegalIntelWorkspace from "@/components/dashboards/LegalIntelWorkspace";
 import OcrQueuePanel from "@/components/billing/OcrQueuePanel";
@@ -130,24 +131,39 @@ export default function SummarizerPage() {
     }
   }, [me?.accountType, result]);
 
-  if (authLoading || !isAuthenticated) {
+  if (authLoading) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+      <AuthLoadingState
+        label={hi ? "दस्तावेज़ सारांशक तैयार हो रहा है..." : "Loading Document Summarizer..."}
+      />
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
         <Nav />
         <main className="page-container flex-1 flex items-center justify-center py-16">
           <div className="kanoon-card max-w-md w-full text-center py-10 space-y-3">
-            <Loader2 size={28} className="mx-auto animate-spin text-blue-600" />
-            <h1 className="text-lg font-black text-[#081a33]">
-              {hi ? "साइन अप पृष्ठ पर जा रहे हैं..." : "Sign Up Required"}
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eff6ff] text-[#1d4ed8]">
+              <FileSearch size={22} />
+            </div>
+            <h1 className="font-editorial text-xl font-bold text-[#0f2342]">
+              {hi ? "साइन अप आवश्यक है" : "Sign Up Required"}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-[#475569]">
               {hi
-                ? "AI कानूनी दस्तावेज़ सारांशक का उपयोग करने के लिए कृपया खाता बनाएं या लॉग इन करें।"
-                : "Please create an account or sign in to access the AI Legal Document Summarizer."}
+                ? "कानूनी दस्तावेज़ सारांशक का उपयोग करने के लिए कृपया खाता बनाएं या लॉग इन करें।"
+                : "Please create an account or sign in to summarize legal notices and contracts."}
             </p>
-            <Link href="/signup" className="btn-primary text-xs px-5 py-2.5 inline-flex">
-              {hi ? "साइन अप पर जाएं" : "Continue to Sign Up"}
-            </Link>
+            <div className="pt-2 flex justify-center gap-2.5">
+              <Link href="/signup" className="btn-primary text-xs px-5 py-2.5">
+                {hi ? "मुफ़्त खाता बनाएं" : "Continue to Sign Up"}
+              </Link>
+              <Link href="/login" className="btn-outline text-xs px-5 py-2.5">
+                {hi ? "लॉग इन" : "Sign In"}
+              </Link>
+            </div>
           </div>
         </main>
       </div>
@@ -454,40 +470,40 @@ export default function SummarizerPage() {
       activeId="summarizer"
     >
       <div className="space-y-6">
-        {/* Header */}
-        <section className="rounded-3xl bg-[#081a33] p-6 sm:p-8 text-white shadow-xl">
+        {/* Clean Light Workspace Header */}
+        <section className="kanoon-card p-6 sm:p-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
-                <FileSearch size={14} />
+              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
+                <FileSearch size={14} className="text-[#1d4ed8]" />
                 <span>
                   {hi
-                    ? "AI कानूनी दस्तावेज़ सारांशक · 1,000 पृष्ठों तक"
-                    : "AI Legal Document Summarizer · Up to 1,000 Pages"}
+                    ? "कानूनी दस्तावेज़ सारांशक · 1,000 पृष्ठों तक"
+                    : "Legal Document Summarizer · Up to 1,000 Pages"}
                 </span>
               </div>
-              <h1 className="mt-3 text-2xl sm:text-3xl font-black">
+              <h1 className="font-editorial mt-3 text-2xl sm:text-3xl font-bold text-[#0f2342]">
                 {mode === "advocate"
                   ? t.pages.summarizerTitleLawyer
                   : t.pages.summarizerTitleCitizen}
               </h1>
-              <p className="mt-1.5 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+              <p className="mt-1.5 text-sm text-[#475569] max-w-2xl leading-relaxed">
                 {mode === "advocate"
                   ? hi
                     ? "अधिवक्ता मोड: अधिनियम, धाराएं, BNS/BNSS/BSA प्रावधान, तथ्य, जोखिम और समय-सीमा निकालें — Word या PDF में डाउनलोड करें।"
-                    : "Advocate Statutory Mode: Extract specific Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, clauses, and limitation windows — download as PDF or Word."
+                    : "Advocate Statutory Mode: Extract Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, clauses, and limitation windows — download as PDF or Word."
                   : hi
-                    ? "क्लाइंट सरल मोड: कानूनी नोटिस या अनुबंध अपलोड करें और अपनी चुनी हुई भाषा व सरलता स्तर में आसान जानकारी पाएं।"
+                    ? "नागरिक सरल मोड: कानूनी नोटिस या अनुबंध अपलोड करें और अपनी चुनी हुई भाषा व सरलता स्तर में आसान जानकारी पाएं।"
                     : "Client Simplified Mode: Upload legal notices or contracts (up to 1,000 pages) and get plain-language explanations in Hindi, English, or side-by-side."}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold self-start">
+            <div className="rounded-xl border border-slate-200 bg-[#faf9f6] px-4 py-2 text-xs font-semibold self-start">
               {mode === "advocate" ? (
-                <span className="text-amber-300">
+                <span className="text-[#b45309]">
                   {hi ? "अधिवक्ता मोड · धाराएं और केस तथ्य" : "Advocate Mode · Acts & Sections"}
                 </span>
               ) : (
-                <span className="text-emerald-300">
+                <span className="text-[#0f766e]">
                   {hi ? "नागरिक मोड · सरल भाषा" : "Client Mode · Simple Terms"}
                 </span>
               )}

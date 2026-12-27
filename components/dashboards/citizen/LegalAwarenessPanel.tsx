@@ -240,21 +240,21 @@ export default function LegalAwarenessPanel() {
 
   return (
     <div className="space-y-6">
-      {/* Banner */}
-      <div className="rounded-3xl bg-[#081a33] p-6 text-white shadow-lg">
-        <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
-          <BookOpen size={14} />
+      {/* Clean Light Header */}
+      <div className="kanoon-card p-6">
+        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
+          <BookOpen size={14} className="text-[#1d4ed8]" />
           <span>{hi ? "नागरिक कानूनी जागरूकता केंद्र" : "Citizen Legal Awareness & Empowerment Centre"}</span>
         </div>
-        <h2 className="mt-2 text-2xl font-black">
+        <h2 className="font-editorial mt-3 text-2xl font-bold text-[#0f2342]">
           {hi
             ? "अपने मौलिक अधिकार, भारतीय कानून और सरकारी सहायता पोर्टल जानें"
             : "Know Your Legal Rights, Indian Acts, Procedures & Official Helplines"}
         </h2>
-        <p className="mt-1 text-xs text-slate-300 max-w-3xl leading-relaxed">
+        <p className="mt-1.5 text-sm text-[#475569] max-w-3xl leading-relaxed">
           {hi
             ? "यह केंद्र सरल हिंदी और अंग्रेजी में बुनियादी कानूनी जानकारी, प्रक्रिया गाइड, राज्य-वार अदालत विवरण और आधिकारिक हेल्पलाइन प्रदान करता है।"
-            : "Educational plain-language guides to Indian legal rights, central legislations, step-by-step filing procedures, state legal portals, FAQs, and live court updates."}
+            : "Plain-language guides to Indian legal rights, central legislations, step-by-step filing procedures, state portals, and official helplines."}
         </p>
       </div>
 

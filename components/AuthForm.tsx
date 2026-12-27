@@ -657,19 +657,19 @@ export default function AuthForm({
   }
 
   return (
-    <div className="w-full max-w-xl rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+    <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-900/5 sm:p-8">
       {/* Header */}
       <div className="mb-5">
         <div className="flex items-center justify-between">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5] shadow-inner">
-            <Scale size={24} />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
+            <Scale size={22} />
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200/60">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#0f766e] border border-emerald-200">
             <ShieldCheck size={14} /> {t.auth.badge}
           </span>
         </div>
 
-        <h2 className="mt-4 text-2xl font-black tracking-tight text-[#081a33]">
+        <h2 className="font-editorial mt-4 text-2xl sm:text-[26px] font-bold tracking-tight text-[#0f2342]">
           {needsProfileCompletion
             ? t.auth.finishSetupTitle
             : isSignUp
@@ -680,9 +680,9 @@ export default function AuthForm({
                 ? t.auth.clientLoginTitle
                 : t.auth.lawyerLoginTitle}
         </h2>
-        <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
+        <p className="mt-1.5 text-sm text-[#475569]">
           {needsProfileCompletion
-            ? "Your credentials are authenticated. Choose your role and complete your profile below."
+            ? "Your credentials are verified. Choose your role and complete your profile below."
             : isSignUp
               ? roleSelection === "citizen"
                 ? t.auth.clientRegSub
@@ -717,24 +717,24 @@ export default function AuthForm({
 
       {/* Separate Client vs Lawyer Portal Selector */}
       <div className="mb-5">
-        <label className="label text-xs font-bold text-slate-700">
+        <label className="label text-xs font-semibold text-[#334155]">
           {isSignUp || needsProfileCompletion ? t.auth.registerAs : t.auth.loginPortal}
         </label>
-        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5 border border-slate-200">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl bg-[#f2f4f8] p-1.5 border border-slate-200">
           <button
             type="button"
             onClick={() => {
               setRoleSelection("citizen");
               setError(null);
             }}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
               roleSelection === "citizen"
-                ? "bg-white text-[#081a33] shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-[#081a33]"
+                ? "bg-white text-[#0f2342] shadow-xs border border-slate-200"
+                : "text-[#475569] hover:text-[#0f2342]"
             }`}
           >
-            <UserCheck size={15} className={roleSelection === "citizen" ? "text-blue-600" : ""} />
-            <span>{t.auth.clientTab}</span>
+            <UserCheck size={15} className={roleSelection === "citizen" ? "text-[#1d4ed8]" : ""} />
+            <span className="truncate">{t.auth.clientTab}</span>
           </button>
           <button
             type="button"
@@ -742,14 +742,14 @@ export default function AuthForm({
               setRoleSelection("advocate");
               setError(null);
             }}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
               roleSelection === "advocate"
-                ? "bg-white text-[#081a33] shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-[#081a33]"
+                ? "bg-white text-[#0f2342] shadow-xs border border-slate-200"
+                : "text-[#475569] hover:text-[#0f2342]"
             }`}
           >
-            <Briefcase size={15} className={roleSelection === "advocate" ? "text-amber-600" : ""} />
-            <span>{t.auth.lawyerTab}</span>
+            <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#b45309]" : ""} />
+            <span className="truncate">{t.auth.lawyerTab}</span>
           </button>
         </div>
       </div>

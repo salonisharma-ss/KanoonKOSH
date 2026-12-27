@@ -387,91 +387,89 @@ export default function Home() {
       <Nav />
 
       <main>
-        {/* KANOON-AI STYLE HERO SECTION */}
-        <section className="relative overflow-hidden bg-[#07111e] pt-16 pb-20 text-white sm:pt-20 lg:pt-24 lg:pb-28">
-          {/* 3D Animated Gliding Background Image (main.jpg) */}
+        {/* SERENE LIGHT-THEME HERO SECTION */}
+        <section className="relative overflow-hidden border-b border-slate-200/80 bg-[#faf9f6] pt-12 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
+          {/* Subtle architectural backdrop watermark preserving hero glide motion */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
             <Image
               src="/images/main.jpg"
-              alt="KanoonKOSH Legal AI Background"
+              alt=""
               fill
               priority
-              quality={95}
-              className="animate-hero-glide object-cover object-center opacity-65 sm:opacity-75"
+              className="animate-hero-glide object-cover object-center opacity-[0.06]"
             />
-            {/* Balanced dark scrim: darker on top & bottom edges, lighter in center so scales & gavel pop in full 3D */}
-            <div className="absolute inset-0 bg-[#07111e]/45" />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#07111e]/90 via-[#07111e]/25 to-[#07111e]" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#07111e]/70 via-transparent to-[#07111e]/70" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#faf9f6]/90 via-[#faf9f6]/80 to-[#faf9f6]" />
           </div>
 
-          {/* Subtle Ambient Background Gradients */}
-          <div className="pointer-events-none absolute -top-40 -left-40 h-[480px] w-[480px] rounded-full bg-blue-600/15 blur-[130px]" />
-          <div className="pointer-events-none absolute -bottom-40 -right-40 h-[480px] w-[480px] rounded-full bg-amber-500/15 blur-[130px]" />
+          {/* Subtle ambient radial highlights */}
+          <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-blue-500/8 blur-[110px]" />
+          <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-amber-500/10 blur-[110px]" />
 
           <div className="relative z-10 mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-            {/* Top Badge */}
             <div
-              className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-[#0e1d33]/90 backdrop-blur-md px-4 py-1.5 text-xs font-semibold text-blue-200 shadow-lg"
+              className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-[#0f2342] shadow-xs"
               style={{ animationDelay: "40ms" }}
             >
-              <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="flex h-2 w-2 rounded-full bg-[#0f766e]" />
               <span>{t.home.heroBadge}</span>
             </div>
 
-            {/* Main Title (Fully Visible with 3D Depth Shadow) */}
             <h1
-              className="hero-reveal-up mt-6 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)] sm:text-5xl lg:text-6xl leading-[1.18]"
-              style={{ animationDelay: "110ms" }}
+              className="hero-reveal-up font-editorial mt-5 text-4xl font-bold tracking-tight text-[#0f2342] sm:text-5xl lg:text-[54px] leading-[1.12]"
+              style={{ animationDelay: "100ms" }}
             >
               {t.home.heroTitle1}{" "}
-              <span className="text-amber-300 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+              <span className="text-[#1d4ed8]">
                 {t.home.heroTitle2}
               </span>
             </h1>
 
-            {/* Subtitle */}
             <p
-              className="hero-reveal-up mx-auto mt-6 max-w-3xl text-base leading-relaxed text-slate-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] sm:text-lg font-medium"
-              style={{ animationDelay: "180ms" }}
+              className="hero-reveal-up mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-[17px]"
+              style={{ animationDelay: "160ms" }}
             >
               {t.home.heroSubtitle}
             </p>
 
-            {/* Interactive Search Box (Spacious & Clean Placeholder) */}
-            <div className="hero-reveal-up mx-auto mt-9 max-w-3xl" style={{ animationDelay: "240ms" }}>
+            {/* Clean Responsive Search Box */}
+            <div className="hero-reveal-up mx-auto mt-8 max-w-2xl" style={{ animationDelay: "220ms" }}>
               <form
                 onSubmit={handleSearchSubmit}
-                className="relative flex items-center rounded-2xl border border-white/20 bg-slate-900/70 p-2 sm:p-2.5 shadow-2xl backdrop-blur-xl focus-within:border-blue-400 focus-within:bg-slate-900/90 focus-within:ring-4 focus-within:ring-blue-500/20 transition-all"
+                className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-lg shadow-slate-900/5 focus-within:border-[#1d4ed8] focus-within:ring-4 focus-within:ring-blue-500/10 transition-all"
               >
-                <Search size={20} className="ml-3 text-amber-400 shrink-0" />
-                <input
-                  type="text"
-                  className="w-full bg-transparent px-3.5 py-2.5 text-sm sm:text-base text-white placeholder:text-slate-400 outline-none"
-                  placeholder={lang === "HI" ? "जैसे: दिल्ली में किराया जमा वापसी या BNSS जमानत नियम" : SEARCH_PLACEHOLDERS[placeholderIdx]}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+                <div className="flex flex-1 items-center min-w-0">
+                  <Search size={19} className="ml-2.5 text-[#1d4ed8] shrink-0" aria-hidden="true" />
+                  <input
+                    type="text"
+                    className="w-full bg-transparent px-3 py-2.5 text-sm sm:text-[15px] text-[#111827] placeholder:text-slate-400 outline-none"
+                    placeholder={
+                      lang === "HI"
+                        ? "जैसे: किराया नोटिस या BNSS जमानत नियम पूछें"
+                        : SEARCH_PLACEHOLDERS[placeholderIdx]
+                    }
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
                 <button
                   type="submit"
-                  className="btn-primary shrink-0 rounded-xl px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold shadow-lg shadow-blue-600/30"
+                  className="btn-primary shrink-0 rounded-xl px-5 py-2.5 text-sm font-semibold w-full sm:w-auto"
                 >
                   <span>{t.home.researchBtn}</span>
-                  <ArrowRight size={14} />
+                  <ArrowRight size={15} />
                 </button>
               </form>
 
-              {/* Statute Tags below Search */}
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[#475569]">
                   {t.home.popular}
                 </span>
-                {localizedLawAreas.slice(0, 5).map((item) => (
+                {localizedLawAreas.slice(0, 4).map((item) => (
                   <button
                     key={item.name}
                     type="button"
                     onClick={() => handlePillClick(item.query)}
-                    className="law-tag-dark text-[11px]"
+                    className="law-tag"
                   >
                     {item.name}
                   </button>
@@ -479,82 +477,82 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Clear Citizen vs Advocate Portals */}
-            <div className="hero-reveal-up mt-8 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "300ms" }}>
+            {/* Distinct User Journey Entry Points */}
+            <div
+              className="hero-reveal-up mt-7 flex flex-wrap items-center justify-center gap-3"
+              style={{ animationDelay: "280ms" }}
+            >
               <Link
                 href={gatePortalHref("/citizen")}
-                className="btn-primary text-sm px-6 py-3 font-bold"
+                className="btn-primary text-sm px-6 py-3 font-semibold"
               >
-                <Users size={15} aria-hidden="true" />
+                <Users size={16} aria-hidden="true" />
                 <span>{t.nav.citizenPortal}</span>
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
 
               <Link
                 href={gatePortalHref("/dashboard")}
-                className="btn-outline-dark text-sm px-5 py-3 font-bold"
+                className="btn-outline text-sm px-5 py-3 font-semibold border-slate-300 text-[#0f2342]"
               >
-                <Briefcase size={15} className="text-amber-300" aria-hidden="true" />
+                <Briefcase size={16} className="text-[#1d4ed8]" aria-hidden="true" />
                 <span>{t.nav.advocatePortal}</span>
-              </Link>
-
-              <Link
-                href="#features"
-                className="btn-outline-dark text-sm px-4 py-3"
-              >
-                <span>{t.home.exploreTools}</span>
               </Link>
             </div>
 
-            <p className="mt-5 text-xs text-slate-400">
+            <p className="mt-4 text-xs text-[#64748b]">
               {t.home.disclaimerLine}
             </p>
 
-            {/* 3D Visual Hero Showcase with Real Project Assets */}
-            <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative mx-auto mt-12 max-w-4xl">
-              {/* Outer Glow / Halo */}
-              <div className="pointer-events-none absolute -inset-1 rounded-3xl bg-gradient-to-r from-blue-500/20 via-sky-400/20 to-amber-500/20 blur-xl" />
-
-              <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-white/15 bg-white/5 p-2 shadow-2xl backdrop-blur-xl">
-                <div className="relative h-64 sm:h-80 md:h-96 w-full overflow-hidden rounded-2xl bg-[#06101e]">
+            {/* Interactive 3D Workspace Preview Showcase (Light-Theme-First) */}
+            <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative mx-auto mt-10 max-w-4xl">
+              <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-2.5 shadow-xl shadow-slate-900/5">
+                <div className="relative h-64 sm:h-72 md:h-80 w-full overflow-hidden rounded-2xl bg-[#f2f4f8]">
                   <Image
                     src="/images/hero-legal-help.jpg.avif"
-                    alt="KanoonKOSH Indian Legal AI Intelligence Platform"
+                    alt="KanoonKOSH Guided Legal Workspace Preview"
                     fill
                     priority
-                    className="object-cover opacity-60 transition-transform duration-700 ease-out hover:scale-[1.02]"
+                    className="object-cover opacity-20 transition-transform duration-700 ease-out hover:scale-[1.02]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-transparent to-[#0b1728]/40" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-white/35 to-[#faf9f6]/95" />
 
-                  {/* Floating Glass Badge (Top Left) */}
-                  <div className="animate-gentle-float absolute top-4 left-4 z-10 flex items-center gap-2 rounded-xl border border-white/20 bg-[#06101e]/85 px-3 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
-                    <Scale size={15} className="text-amber-400 shrink-0" />
-                    <span>Indian Legal AI</span>
+                  <div className="animate-gentle-float absolute top-4 left-4 z-10 flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0f2342] shadow-sm backdrop-blur-md">
+                    <Scale size={14} className="text-[#1d4ed8] shrink-0" />
+                    <span>{lang === "HI" ? "भारतीय कानून मार्गदर्शन" : "Indian Law Guidance"}</span>
                   </div>
 
-                  {/* Floating Glass Badge (Top Right) */}
-                  <div className="animate-gentle-float-slow absolute top-4 right-4 z-10 hidden sm:flex items-center gap-2 rounded-xl border border-white/20 bg-[#06101e]/85 px-3 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
-                    <ShieldCheck size={15} className="text-emerald-400 shrink-0" />
-                    <span>Privacy Protected</span>
+                  <div className="animate-gentle-float-slow absolute top-4 right-4 z-10 hidden sm:flex items-center gap-2 rounded-xl border border-emerald-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0f766e] shadow-sm backdrop-blur-md">
+                    <ShieldCheck size={14} className="shrink-0" />
+                    <span>{lang === "HI" ? "DPDP गोपनीयता सुरक्षित" : "Privacy Protected"}</span>
                   </div>
 
-                  {/* 3D Floating Question / Answer Glass Card (Bottom) */}
-                  <div className="glass-panel-dark absolute bottom-4 inset-x-4 z-10 rounded-2xl p-4 sm:flex sm:items-center sm:justify-between gap-4 text-left">
-                    <div className="space-y-1">
+                  {/* Preserved 3D Glass Guidance Preview Card */}
+                  <div className="glass-panel-dark absolute bottom-4 inset-x-4 z-10 rounded-2xl p-4 sm:p-5 sm:flex sm:items-center sm:justify-between gap-4 text-left">
+                    <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500/20 text-[10px] font-black text-blue-300">Q</span>
-                        <p className="text-xs font-bold text-slate-200">
-                          &ldquo;Can a landlord evict a tenant without 15 days notice under TPA?&rdquo;
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/25 text-[11px] font-bold text-blue-200">
+                          Q
+                        </span>
+                        <p className="text-xs sm:text-sm font-semibold text-white">
+                          {lang === "HI"
+                            ? "“क्या मकान मालिक बिना 15 दिन के नोटिस के किरायेदार को हटा सकता है?”"
+                            : "“Can a landlord evict a tenant without 15 days notice under TPA?”"}
                         </p>
                       </div>
-                      <p className="text-[11px] text-slate-400 pl-7 leading-relaxed">
-                        <strong className="text-emerald-400 font-semibold">AI Analysis:</strong> Under Section 106 of the Transfer of Property Act, 1882, a month-to-month lease requires mandatory 15-day notice expiring with the end of a month of tenancy. Self-help eviction is strictly prohibited.
+                      <p className="text-xs text-slate-200 pl-7 leading-relaxed">
+                        <strong className="text-emerald-300 font-semibold">
+                          {lang === "HI" ? "संदर्भ:" : "Statutory Reference:"}
+                        </strong>{" "}
+                        {lang === "HI"
+                          ? "संपत्ति अंतरण अधिनियम, 1882 की धारा 106 के तहत मासिक किरायेदारी समाप्त करने के लिए 15 दिन का लिखित नोटिस अनिवार्य है।"
+                          : "Under Section 106 of the Transfer of Property Act, 1882, terminating a month-to-month lease requires a 15-day notice. Self-help eviction is not permitted."}
                       </p>
                     </div>
 
                     <Link
                       href={gatePortalHref("/citizen")}
-                      className="mt-3 sm:mt-0 shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500 transition shadow-md"
+                      className="mt-3 sm:mt-0 shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1e40af] transition shadow-sm"
                     >
                       <span>{t.home.tryCitizenAi}</span>
                       <ArrowRight size={13} />
@@ -566,133 +564,116 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 9-BOX BENTO GRID: "EXPLORE THE NYAYASETU PLATFORM" */}
+        {/* CLEAN CAPABILITIES OVERVIEW (NO DECORATIVE CARD PHOTOS) */}
         <section className="page-container py-16 sm:py-20" id="features">
-          <RevealOnScroll className="mx-auto max-w-3xl text-center">
+          <RevealOnScroll className="mx-auto max-w-2xl text-center">
             <p className="section-label">{t.home.suiteLabel}</p>
-            <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
+            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
               {t.home.suiteTitle}
             </h2>
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
               {t.home.suiteSubtitle}
             </p>
           </RevealOnScroll>
 
-          {/* Judicial-Style Service Category Filter */}
-          <RevealOnScroll delayMs={70}>
-          <div
-            role="tablist"
-            aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
-            className="mt-8 flex flex-wrap justify-center gap-2"
-          >
-            {(
-              [
-                { id: "all", label: lang === "HI" ? `सभी सेवाएं (${localizedPillars.length})` : `All Capabilities (${localizedPillars.length})` },
-                { id: "citizen", label: lang === "HI" ? "नागरिकों के लिए" : "For Citizens" },
-                { id: "advocate", label: lang === "HI" ? "वकीलों और चैंबर्स के लिए" : "For Advocates & Chambers" },
-                { id: "resources", label: lang === "HI" ? "संसाधन व गोपनीयता" : "Legal Resources & Privacy" },
-              ] as const
-            ).map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={pillarCategory === cat.id}
-                onClick={() => setPillarCategory(cat.id)}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  pillarCategory === cat.id
-                    ? "bg-[#0b1728] text-white shadow-sm"
-                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
+          <RevealOnScroll delayMs={60}>
+            <div
+              role="tablist"
+              aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
+              className="mt-8 flex flex-wrap justify-center gap-2"
+            >
+              {(
+                [
+                  { id: "all", label: lang === "HI" ? `सभी सेवाएं (${localizedPillars.length})` : `All Capabilities (${localizedPillars.length})` },
+                  { id: "citizen", label: lang === "HI" ? "नागरिकों के लिए" : "For Citizens" },
+                  { id: "advocate", label: lang === "HI" ? "वकीलों और चैंबर्स के लिए" : "For Advocates & Chambers" },
+                  { id: "resources", label: lang === "HI" ? "संसाधन व गोपनीयता" : "Legal Resources & Privacy" },
+                ] as const
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={pillarCategory === cat.id}
+                  onClick={() => setPillarCategory(cat.id)}
+                  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                    pillarCategory === cat.id
+                      ? "bg-[#0f2342] text-white shadow-xs"
+                      : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
           </RevealOnScroll>
 
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visiblePillars.map((pillar, idx) => {
               const Icon = pillar.icon;
+              const iconTone =
+                pillar.category === "citizen"
+                  ? "bg-[#eff6ff] text-[#1d4ed8]"
+                  : pillar.category === "advocate"
+                    ? "bg-[#f2f4f8] text-[#0f2342]"
+                    : "bg-emerald-50 text-[#0f766e]";
+
               return (
                 <RevealOnScroll
                   key={pillar.title}
-                  delayMs={(idx % 3) * 75}
+                  delayMs={(idx % 3) * 65}
                   resetKey={pillarCategory}
                   className="h-full"
                 >
-                <Link
-                  href={gatePortalHref(pillar.link)}
-                  className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between !p-0 overflow-hidden border border-slate-200/90 bg-white transition-all duration-300 hover:border-blue-400"
-                >
-                  <div>
-                    {/* Visual Card Image Banner */}
-                    <div className="relative h-44 w-full overflow-hidden bg-slate-900">
-                      <Image
-                        src={pillar.image}
-                        alt={pillar.title}
-                        fill
-                        unoptimized={pillar.image.endsWith(".svg")}
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 opacity-95 group-hover:opacity-100"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#091424] via-[#091424]/40 to-transparent" />
-
-                      {/* Floating Badge Tag */}
-                      <div className="absolute top-3 right-3">
-                        <span className="rounded-full bg-[#091424]/80 backdrop-blur-md px-2.5 py-1 text-[10px] font-semibold tracking-wide text-amber-300 border border-amber-400/30 shadow-sm">
+                  <Link
+                    href={gatePortalHref(pillar.link)}
+                    className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between p-6"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconTone} transition group-hover:scale-105`}>
+                          <Icon size={20} aria-hidden="true" />
+                        </div>
+                        <span className="rounded-full border border-slate-200 bg-[#faf9f6] px-2.5 py-1 text-[11px] font-medium text-[#475569]">
                           {pillar.tag}
                         </span>
                       </div>
 
-                      {/* Floating Icon */}
-                      <div className="absolute bottom-3 left-4">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/95 text-[#0b1728] shadow-md transition group-hover:bg-amber-400 group-hover:text-[#0b1728] group-hover:scale-105">
-                          <Icon size={20} />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-5">
-                      <h3 className="text-base font-bold text-[#0b1728] group-hover:text-blue-700 transition">
+                      <h3 className="mt-4 text-[18px] font-bold text-[#0f2342] group-hover:text-[#1d4ed8] transition">
                         {pillar.title}
                       </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-slate-600 line-clamp-3">
+                      <p className="mt-2 text-sm leading-relaxed text-[#475569]">
                         {pillar.desc}
                       </p>
                     </div>
-                  </div>
 
-                  <div className="px-5 pb-5 pt-0">
-                    <div className="border-t border-slate-100 pt-3">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 group-hover:underline">
+                    <div className="mt-5 pt-3 border-t border-slate-100">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8] group-hover:underline">
                         <span>{t.home.exploreCapability}</span>
-                        <ArrowRight size={12} className="transition group-hover:translate-x-1" />
+                        <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                       </span>
                     </div>
-                  </div>
-                </Link>
+                  </Link>
                 </RevealOnScroll>
               );
             })}
           </div>
         </section>
 
-        {/* "LEGAL AI, BUILT FOR THE WAY YOU WORK" (PERSONA TABS) */}
+        {/* WORKFLOW SWITCHER (CITIZEN VS ADVOCATE VS FIRMS) */}
         <section className="border-y border-slate-200/80 bg-white py-16 sm:py-20">
           <div className="page-container">
-            <RevealOnScroll className="mx-auto max-w-3xl text-center">
+            <RevealOnScroll className="mx-auto max-w-2xl text-center">
               <p className="section-label">{t.home.workflowLabel}</p>
-              <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
                 {t.home.workflowTitle}
               </h2>
-              <p className="mt-3 text-sm text-slate-600">
+              <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
                 {t.home.workflowSubtitle}
               </p>
             </RevealOnScroll>
 
-            {/* Persona Switcher Tabs */}
-            <div className="mt-10 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-4">
+            <div className="mt-9 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-4">
               {localizedPersonas.map((p, idx) => {
                 const Icon = p.icon;
                 const isSelected = activePersona === idx;
@@ -703,8 +684,8 @@ export default function Home() {
                     onClick={() => setActivePersona(idx)}
                     className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition ${
                       isSelected
-                        ? "bg-[#0b1728] text-white shadow-sm"
-                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        ? "bg-[#0f2342] text-white shadow-xs"
+                        : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
                     }`}
                   >
                     <Icon size={16} className={isSelected ? "text-amber-300" : "text-slate-400"} />
@@ -714,24 +695,23 @@ export default function Home() {
               })}
             </div>
 
-            {/* Active Persona Content Card */}
-            <div className="mt-8 rounded-3xl border border-slate-200 bg-[#f8fafc] p-6 sm:p-10">
+            <div className="mt-8 rounded-3xl border border-slate-200 bg-[#faf9f6] p-6 sm:p-10">
               <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-7">
-                  <span className="rounded-md bg-blue-100 px-2.5 py-1 text-[11px] font-bold text-blue-800">
+                  <span className="inline-flex rounded-md bg-[#eff6ff] px-2.5 py-1 text-xs font-semibold text-[#1d4ed8]">
                     {localizedPersonas[activePersona].label}
                   </span>
-                  <h3 className="mt-3 text-2xl font-black text-[#0b1728]">
+                  <h3 className="mt-3 text-2xl font-bold text-[#0f2342]">
                     {localizedPersonas[activePersona].headline}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  <p className="mt-2 text-sm sm:text-[15px] leading-relaxed text-[#475569]">
                     {localizedPersonas[activePersona].subtext}
                   </p>
 
-                  <ul className="mt-6 space-y-3 text-xs sm:text-sm text-slate-700">
+                  <ul className="mt-6 space-y-3 text-sm text-[#111827]">
                     {localizedPersonas[activePersona].points.map((pt, i) => (
                       <li key={i} className="flex items-start gap-2.5">
-                        <CheckCircle2 size={16} className="mt-0.5 text-emerald-600 shrink-0" />
+                        <CheckCircle2 size={17} className="mt-0.5 text-[#0f766e] shrink-0" />
                         <span>{pt}</span>
                       </li>
                     ))}
@@ -740,7 +720,7 @@ export default function Home() {
                   <div className="mt-8">
                     <Link
                       href={gatePortalHref(localizedPersonas[activePersona].actionLink)}
-                      className="btn-primary text-xs sm:text-sm px-6 py-3 font-bold"
+                      className="btn-primary text-sm px-6 py-3 font-semibold"
                     >
                       <span>{localizedPersonas[activePersona].actionText}</span>
                       <ArrowRight size={15} />
@@ -750,34 +730,29 @@ export default function Home() {
 
                 <div className="lg:col-span-5 perspective-stage">
                   <ScrollParallax maxShift={8}>
-                  <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200/90 shadow-2xl bg-[#0b1728] aspect-[4/3] flex flex-col justify-between p-6 text-white group">
-                    <Image
-                      src={localizedPersonas[activePersona].image}
-                      alt={localizedPersonas[activePersona].label}
-                      fill
-                      unoptimized={localizedPersonas[activePersona].image.endsWith(".svg")}
-                      className="object-cover opacity-55 transition-transform duration-700 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-[#0b1728]/60 to-transparent" />
+                    <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg aspect-[4/3] flex flex-col justify-between p-5 group">
+                      <Image
+                        src={localizedPersonas[activePersona].image}
+                        alt={localizedPersonas[activePersona].label}
+                        fill
+                        unoptimized={localizedPersonas[activePersona].image.endsWith(".svg")}
+                        className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0f2342]/90 via-[#0f2342]/25 to-transparent" />
 
-                    {/* Top Simple Tag */}
-                    <div className="relative z-10 flex items-center justify-between">
-                      <span className="animate-gentle-float inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
-                        <Sparkles size={13} className="text-amber-400" />
-                        {localizedPersonas[activePersona].label}
-                      </span>
-                    </div>
+                      <div className="relative z-10 flex items-center justify-between">
+                        <span className="animate-gentle-float inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/95 px-3 py-1 text-xs font-semibold text-[#0f2342] shadow-xs">
+                          <Sparkles size={13} className="text-[#1d4ed8]" />
+                          {localizedPersonas[activePersona].label}
+                        </span>
+                      </div>
 
-                    {/* Bottom Simple & Sweet Card */}
-                    <div className="relative z-10 rounded-2xl border border-white/15 bg-[#06101e]/85 p-4 backdrop-blur-md shadow-lg">
-                      <p className="text-sm font-bold text-white">
-                        {localizedPersonas[activePersona].headline}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-                        {localizedPersonas[activePersona].subtext}
-                      </p>
+                      <div className="relative z-10 rounded-2xl border border-white/15 bg-[#0f2342]/90 p-4 backdrop-blur-md">
+                        <p className="text-sm font-bold text-white">
+                          {localizedPersonas[activePersona].headline}
+                        </p>
+                      </div>
                     </div>
-                  </div>
                   </ScrollParallax>
                 </div>
               </div>
@@ -785,97 +760,92 @@ export default function Home() {
           </div>
         </section>
 
-        {/* "MAJOR AREAS OF INDIAN LAW COVERED" (10 Real Legal Domains) */}
+        {/* INDIAN LEGAL TOPICS GRID */}
         <section className="page-container py-16 sm:py-20">
-          <RevealOnScroll className="mx-auto max-w-3xl text-center">
+          <RevealOnScroll className="mx-auto max-w-2xl text-center">
             <p className="section-label">{t.home.statutesLabel}</p>
-            <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
+            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
               {t.home.statutesTitle}
             </h2>
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
               {t.home.statutesSubtitle}
             </p>
           </RevealOnScroll>
 
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {localizedLawAreas.map((area, idx) => (
-              <RevealOnScroll key={area.name} delayMs={(idx % 3) * 65} className="h-full">
-              <div
-                onClick={() => handlePillClick(area.query)}
-                className="kanoon-card h-full cursor-pointer group hover:border-blue-400"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-[#0b1728] group-hover:text-blue-700 transition">
-                    {area.name}
-                  </h3>
-                  <span className="text-xs text-blue-600 font-semibold group-hover:translate-x-0.5 transition">
-                    {t.home.exploreArrow}
-                  </span>
-                </div>
+              <RevealOnScroll key={area.name} delayMs={(idx % 3) * 60} className="h-full">
+                <button
+                  type="button"
+                  onClick={() => handlePillClick(area.query)}
+                  className="kanoon-card h-full w-full text-left group hover:border-[#1d4ed8]/60"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-[17px] font-bold text-[#0f2342] group-hover:text-[#1d4ed8] transition">
+                      {area.name}
+                    </h3>
+                    <span className="text-xs text-[#1d4ed8] font-semibold group-hover:translate-x-0.5 transition shrink-0">
+                      {t.home.exploreArrow}
+                    </span>
+                  </div>
 
-                <p className="mt-1 text-xs font-semibold text-amber-700">
-                  {area.statutes}
-                </p>
+                  <p className="mt-1.5 text-xs font-semibold text-[#b45309]">
+                    {area.statutes}
+                  </p>
 
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                  {area.desc}
-                </p>
-              </div>
+                  <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">
+                    {area.desc}
+                  </p>
+                </button>
               </RevealOnScroll>
             ))}
           </div>
         </section>
 
-        {/* 4-STEP PIPELINE: HOW NYAYASETU WORKS */}
-        <section className="relative overflow-hidden border-t border-slate-200 bg-[#07111e] py-16 text-white sm:py-20">
-          {/* Ambient 3D Glowing Gradient Blobs */}
-          <div className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-blue-600/15 blur-[120px] animate-pulse" />
-          <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-amber-500/15 blur-[120px] animate-pulse" />
-
-          <div className="relative z-10 page-container">
-            <RevealOnScroll className="mx-auto max-w-3xl text-center">
-              <p className="section-label text-amber-300">{t.home.archLabel}</p>
-              <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+        {/* 4-STEP HOW IT WORKS (LIGHT SUBTLE SECTION) */}
+        <section className="border-t border-slate-200 bg-[#f2f4f8] py-16 sm:py-20">
+          <div className="page-container">
+            <RevealOnScroll className="mx-auto max-w-2xl text-center">
+              <p className="section-label">{t.home.archLabel}</p>
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
                 {t.home.archTitle}
               </h2>
-              <p className="mt-3 text-sm text-slate-300">
+              <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
                 {t.home.archSubtitle}
               </p>
             </RevealOnScroll>
 
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {localizedSteps.map((step, idx) => (
-                <RevealOnScroll key={step.num} delayMs={idx * 85} className="h-full">
-                <div
-                  className="kanoon-card-dark card-3d-tilt h-full group transition-all duration-300 hover:border-blue-400/60 hover:shadow-2xl hover:shadow-blue-500/10"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/20 text-xs font-black text-cyan-200 border border-blue-400/30 transition group-hover:scale-110 group-hover:bg-amber-400 group-hover:text-[#0b1728]">
-                    {step.num}
-                  </span>
-                  <h3 className="mt-4 text-base font-bold text-white group-hover:text-blue-300 transition">
-                    {step.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-300">{step.desc}</p>
-                </div>
+                <RevealOnScroll key={step.num} delayMs={idx * 75} className="h-full">
+                  <div className="kanoon-card card-3d-tilt h-full group p-6">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#eff6ff] text-xs font-bold text-[#1d4ed8] border border-blue-200/70 transition group-hover:bg-[#0f2342] group-hover:text-white">
+                      {step.num}
+                    </span>
+                    <h3 className="mt-4 text-[17px] font-bold text-[#0f2342]">
+                      {step.title}
+                    </h3>
+                    <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">{step.desc}</p>
+                  </div>
                 </RevealOnScroll>
               ))}
             </div>
           </div>
         </section>
 
-        {/* FREQUENTLY ASKED QUESTIONS (Accordion like Kanoon-AI) */}
+        {/* FREQUENTLY ASKED QUESTIONS */}
         <section className="page-container py-16 sm:py-20">
-          <RevealOnScroll className="mx-auto max-w-3xl text-center">
+          <RevealOnScroll className="mx-auto max-w-2xl text-center">
             <p className="section-label">{t.home.faqLabel}</p>
-            <h2 className="mt-2 text-3xl font-black text-[#0b1728] sm:text-4xl">
+            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
               {t.home.faqTitle}
             </h2>
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
               {t.home.faqSubtitle}
             </p>
           </RevealOnScroll>
 
-          <RevealOnScroll delayMs={80} className="mx-auto mt-10 max-w-3xl space-y-3">
+          <RevealOnScroll delayMs={70} className="mx-auto mt-10 max-w-3xl space-y-3">
             {localizedFaqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -886,7 +856,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-slate-900"
+                    className="flex w-full items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-[#0f2342]"
                   >
                     <span>{faq.q}</span>
                     <span className="ml-3 shrink-0 text-slate-400">
@@ -895,7 +865,7 @@ export default function Home() {
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-slate-100 bg-slate-50/60 p-5 text-xs sm:text-sm leading-relaxed text-slate-600">
+                    <div className="border-t border-slate-100 bg-[#faf9f6] p-5 text-sm leading-relaxed text-[#475569]">
                       {faq.a}
                     </div>
                   )}
@@ -905,33 +875,32 @@ export default function Home() {
           </RevealOnScroll>
         </section>
 
-        {/* EMBEDDED ACCOUNT REGISTRATION & SIGN-IN (#auth) */}
+        {/* WORKSPACE ENTRY & REGISTRATION (#auth) */}
         <section id="auth" className="border-t border-slate-200/80 bg-white py-16 sm:py-20">
           <div className="page-container">
-            <div className="grid items-center gap-12 lg:grid-cols-12">
-              <RevealOnScroll className="lg:col-span-7">
-                <span className="rounded-md bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
+            <div className="grid items-center gap-10 lg:grid-cols-12">
+              <RevealOnScroll className="lg:col-span-6">
+                <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#0f766e] border border-emerald-200">
                   {t.home.startFreeBadge}
                 </span>
-                <h2 className="mt-4 text-3xl font-black tracking-tight text-[#0b1728] sm:text-4xl">
+                <h2 className="font-editorial mt-4 text-3xl font-bold tracking-tight text-[#0f2342] sm:text-4xl">
                   {t.home.startTitle}
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 max-w-lg">
+                <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#475569] max-w-lg">
                   {t.home.startSubtitle}
                 </p>
 
-                <div className="mt-8 space-y-3.5 max-w-md text-xs sm:text-sm text-slate-700">
+                <div className="mt-7 space-y-3 max-w-md text-sm text-[#111827]">
                   {homeData.authBullets.map((bullet, idx) => (
-                    <div key={idx} className="flex items-center gap-3">
-                      <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                    <div key={idx} className="flex items-start gap-2.5">
+                      <CheckCircle2 size={18} className="mt-0.5 text-[#0f766e] shrink-0" />
                       <span>{bullet}</span>
                     </div>
                   ))}
                 </div>
               </RevealOnScroll>
 
-              {/* Secure Auth Form */}
-              <RevealOnScroll delayMs={100} className="flex justify-center lg:col-span-5">
+              <RevealOnScroll delayMs={90} className="flex justify-center lg:col-span-6">
                 <AuthForm />
               </RevealOnScroll>
             </div>
@@ -939,15 +908,15 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Floating 3D Back to Top Button */}
+      {/* Light Frosted Back to Top Pill */}
       {showScrollTop && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-white/20 bg-[#091424]/90 px-4 py-2.5 text-xs font-bold text-amber-300 shadow-2xl backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-[#0d1d33] hover:border-amber-400/50 hover:shadow-amber-500/20 active:scale-95 animate-in fade-in"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-4 py-2.5 text-xs font-semibold text-[#0f2342] shadow-lg backdrop-blur-md transition-all duration-200 hover:border-[#1d4ed8] hover:text-[#1d4ed8]"
         >
-          <ArrowUp size={14} className="animate-bounce" />
+          <ArrowUp size={14} />
           <span>{t.home.topBtn}</span>
         </button>
       )}

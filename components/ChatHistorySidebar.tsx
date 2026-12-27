@@ -117,17 +117,17 @@ export default function ChatHistorySidebar({
 
   return (
     <aside className={`kanoon-card space-y-3 ${className}`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <MessageSquare size={14} className="text-[#3157d5] shrink-0" aria-hidden="true" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-[#081a33] truncate">
+          <MessageSquare size={14} className="text-[#1d4ed8] shrink-0" aria-hidden="true" />
+          <h3 className="text-xs font-bold text-[#0f2342]">
             {resolvedTitle}
           </h3>
         </div>
         <button
           type="button"
           onClick={onNewChat}
-          className="btn-primary shrink-0 py-1.5 px-2.5 text-[11px]"
+          className="btn-primary shrink-0 py-1.5 px-2.5 text-xs"
         >
           <Plus size={12} aria-hidden="true" />
           <span>{cs.newChat}</span>

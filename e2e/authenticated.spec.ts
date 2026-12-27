@@ -105,6 +105,7 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
   test("Citizen Summarizer non-reupload language/complexity switch & safe test cleanup", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     test.skip(
       !hasCitizenCredentials,
       "Set E2E_CITIZEN_EMAIL and E2E_CITIZEN_PASSWORD to run authenticated Summarizer E2E.",

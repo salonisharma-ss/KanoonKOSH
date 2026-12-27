@@ -103,49 +103,38 @@ export default function PricingPage() {
   const taxSettings = catalogue?.taxSettings;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
       <Nav />
 
-      <main className="flex-1 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-12">
+      <main className="flex-1 py-10 sm:py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto space-y-4">
             <div className="flex justify-center">
               <PageBreadcrumb items={[{ label: hi ? "मूल्य निर्धारण और प्लान" : "Plans & Pricing" }]} />
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-bold text-blue-800">
-              <Sparkles size={13} aria-hidden="true" />{" "}
-              {hi ? "कानूनकोश SaaS प्लान्स" : "KanoonKOSH SaaS Plans"}
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-[#0f2342]">
+              <Sparkles size={13} className="text-[#1d4ed8]" aria-hidden="true" />{" "}
+              {hi ? "कानूनकोश प्लान्स" : "KanoonKOSH Plans"}
             </span>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#081a33]">
+            <h1 className="font-editorial text-3xl sm:text-5xl font-bold tracking-tight text-[#0f2342]">
               {hi
                 ? "नागरिकों, अधिवक्ताओं और लॉ फर्मों के लिए पारदर्शी प्लान"
                 : "Transparent Plans for Citizens, Advocates & Law Firms"}
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
               {hi
-                ? "व्यक्तिगत कानूनी दस्तावेज़ सारांश से लेकर पूर्ण मल्टी-सीट चैंबर्स संचालन तक विस्तार करें — Razorpay चेकआउट और GST चालान के साथ।"
-                : "Scale from individual legal document summaries to full multi-seat chambers operations with server-enforced allowances, Razorpay checkout, and GST tax invoices."}
+                ? "व्यक्तिगत कानूनी दस्तावेज़ सारांश से लेकर पूर्ण मल्टी-सीट चैंबर्स संचालन तक स्पष्ट विकल्प।"
+                : "Choose from free everyday citizen legal guidance to multi-seat advocate chambers workflows."}
             </p>
 
-            {/* Configurable Draft Tariff Disclosure */}
-            <div className="mx-auto max-w-2xl rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 flex items-start gap-2.5 text-left">
-              <Info size={16} className="shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
-              <span>
-                <strong>{hi ? "समायोज्य शुल्क सूचना:" : "Configurable Tariff Notice:"}</strong>{" "}
-                {hi
-                  ? `नीचे दिखाए गए प्लान मूल्य, ट्रायल अवधि और सीमाएं कानूनकोश प्रशासकों द्वारा समायोज्य हैं (${taxSettings?.gstEnabled !== false ? `${taxSettings?.gstRatePercent ?? 18}% GST SAC ${taxSettings?.sacCode ?? "998314"} लागू` : "कर-समायोज्य"})। वकील डायरेक्टरी BCI नियम 36 के अनुरूप तटस्थ रहती है।`
-                  : `Plan prices, trial windows, and quota limits shown below are centrally configurable by KanoonKOSH Administrators (${taxSettings?.gstEnabled !== false ? `subject to ${taxSettings?.gstRatePercent ?? 18}% GST SAC ${taxSettings?.sacCode ?? "998314"} where applicable` : "tax-configurable"}) until final commercial sign-off. Paid marketplace discovery remains neutral and BCI Rule 36 compliant.`}
-              </span>
-            </div>
-
             {/* Monthly / Annual Switch */}
-            <div className="inline-flex items-center rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+            <div className="inline-flex items-center rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
               <button
                 type="button"
                 onClick={() => setInterval("monthly")}
-                className={`rounded-xl px-5 py-2 text-xs font-bold transition ${
-                  interval === "monthly" ? "bg-[#081a33] text-white" : "text-slate-600 hover:text-[#081a33]"
+                className={`rounded-xl px-5 py-2 text-xs font-semibold transition ${
+                  interval === "monthly" ? "bg-[#0f2342] text-white" : "text-[#475569] hover:text-[#0f2342]"
                 }`}
               >
                 {hi ? "मासिक बिलिंग" : "Monthly Billing"}
@@ -153,8 +142,8 @@ export default function PricingPage() {
               <button
                 type="button"
                 onClick={() => setInterval("annual")}
-                className={`rounded-xl px-5 py-2 text-xs font-bold transition ${
-                  interval === "annual" ? "bg-[#081a33] text-white" : "text-slate-600 hover:text-[#081a33]"
+                className={`rounded-xl px-5 py-2 text-xs font-semibold transition ${
+                  interval === "annual" ? "bg-[#0f2342] text-white" : "text-[#475569] hover:text-[#0f2342]"
                 }`}
               >
                 {hi ? "वार्षिक बिलिंग (20% बचत)" : "Annual Billing (20% Indicative Savings)"}
@@ -256,10 +245,10 @@ export default function PricingPage() {
                   <div className="mt-6 pt-4 border-t border-slate-100">
                     <Link
                       href={plan.id === "free" ? "/signup" : "/user-dashboard?tab=settings"}
-                      className={`block w-full rounded-2xl py-3 text-center text-xs font-bold transition ${
+                      className={`block w-full rounded-xl py-3 text-center text-xs font-semibold transition ${
                         isHighlighted
-                          ? "bg-[#081a33] text-white hover:bg-blue-950"
-                          : "border border-slate-300 bg-white text-[#081a33] hover:bg-slate-50"
+                          ? "bg-[#1d4ed8] text-white hover:bg-[#1e40af]"
+                          : "border border-slate-300 bg-white text-[#0f2342] hover:bg-[#f2f4f8]"
                       }`}
                     >
                       {plan.id === "free"
@@ -274,6 +263,17 @@ export default function PricingPage() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Quiet Tariff & GST Footnote */}
+          <div className="rounded-2xl border border-slate-200 bg-[#f2f4f8] px-4 py-3 text-xs text-[#475569] flex items-start gap-2.5">
+            <Info size={15} className="shrink-0 mt-0.5 text-[#0f2342]" aria-hidden="true" />
+            <span>
+              <strong className="text-[#0f2342]">{hi ? "समायोज्य शुल्क सूचना:" : "Configurable Tariff Notice:"}</strong>{" "}
+              {hi
+                ? `प्लान मूल्य, ट्रायल अवधि और सीमाएं कानूनकोश प्रशासकों द्वारा समायोज्य हैं (${taxSettings?.gstEnabled !== false ? `${taxSettings?.gstRatePercent ?? 18}% GST SAC ${taxSettings?.sacCode ?? "998314"} लागू` : "कर-समायोज्य"})। वकील डायरेक्टरी BCI नियम 36 के अनुरूप तटस्थ रहती है।`
+                : `Plan prices, trial windows, and quota limits shown above are configurable (${taxSettings?.gstEnabled !== false ? `subject to ${taxSettings?.gstRatePercent ?? 18}% GST SAC ${taxSettings?.sacCode ?? "998314"} where applicable` : "tax-configurable"}). Advocate directory discovery remains neutral and BCI Rule 36 compliant.`}
+            </span>
           </div>
 
           {/* Comparison + FAQ */}

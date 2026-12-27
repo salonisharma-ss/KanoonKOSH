@@ -10,7 +10,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 export default function PrivacyPolicyPage() {
   const { lang, t } = useLanguage();
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#faf9f6] text-[#111827]">
       <Nav />
 
       <main className="page-container py-12 sm:py-16 max-w-4xl">

@@ -192,13 +192,12 @@ export default function UserDashboardView() {
       }
     >
       <div className="space-y-6">
-        {/* Personalized Client Header Strip */}
+        {/* Clean Light Personalized Client Header */}
         {activeTab === "overview" && (
-          <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-xl sm:p-7">
-            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
-            <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <section className="kanoon-card p-6 sm:p-7">
+            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
               <div className="flex items-start gap-4">
-                <div className="h-14 w-14 rounded-2xl border border-white/20 bg-white/10 flex items-center justify-center overflow-hidden shrink-0 font-black text-base text-amber-300">
+                <div className="h-14 w-14 rounded-2xl border border-slate-200 bg-[#eff6ff] flex items-center justify-center overflow-hidden shrink-0 font-bold text-base text-[#1d4ed8]">
                   {me?.photoUrl ? (
                     <img
                       src={me.photoUrl}
@@ -210,32 +209,32 @@ export default function UserDashboardView() {
                   )}
                 </div>
                 <div>
-                  <p className="section-label text-amber-300">{t.dashboards.clientPortalLabel}</p>
-                  <h2 className="mt-1 text-2xl sm:text-3xl font-black">
+                  <p className="section-label">{t.dashboards.clientPortalLabel}</p>
+                  <h2 className="font-editorial mt-1 text-2xl sm:text-3xl font-bold text-[#0f2342]">
                     {t.dashboards.clientWelcomePrefix}, {me?.name || "KanoonKOSH Client"}
                   </h2>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#475569]">
                     <span>{me?.email}</span>
                     {me?.city && (
                       <>
-                        <span className="text-slate-500">•</span>
+                        <span className="text-slate-300">•</span>
                         <span className="flex items-center gap-1">
-                          <MapPin size={12} className="text-amber-300" /> {me.city}
+                          <MapPin size={12} className="text-[#1d4ed8]" /> {me.city}
                         </span>
                       </>
                     )}
-                    <span className="text-slate-500">•</span>
-                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/20">
+                    <span className="text-slate-300">•</span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[#0f766e] font-semibold border border-emerald-200">
                       {t.dashboards.clientActiveBadge}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <p className="max-w-xs text-xs text-slate-300 leading-relaxed lg:text-right">
+              <p className="max-w-xs text-xs sm:text-[13px] text-[#475569] leading-relaxed lg:text-right">
                 {hi
-                  ? "बाईं ओर वर्गीकृत मेनू से अपने मामले, दस्तावेज़ वॉल्ट और कानूनी सहायक चुनें।"
-                  : "Use the organized sidebar categories on the left to access your cases, vault, hearings, and AI guidance."}
+                  ? "बाईं ओर मेनू से अपने मामले, दस्तावेज़ वॉल्ट और कानूनी सहायक चुनें।"
+                  : "Everything you need is organized on the left — ask a question, summarize a notice, or track your cases."}
               </p>
             </div>
           </section>
@@ -344,81 +343,81 @@ function OverviewPanel({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-semibold text-[#475569]">
               {hi ? "मेरे मामले" : "My Cases"}
             </p>
-            <Briefcase size={15} className="text-[#081a33]" aria-hidden="true" />
+            <Briefcase size={16} className="text-[#0f2342]" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-3xl font-black text-[#081a33]">{casesCount}</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-2 text-3xl font-bold tabular-nums text-[#0f2342]">{casesCount}</p>
+          <p className="mt-0.5 text-xs text-[#475569]">
             {activeCasesCount} {hi ? "सक्रिय" : "active"} · {completedCasesCount} {hi ? "पूर्ण" : "closed"}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("cases")}
-            className="mt-2 text-xs font-bold text-blue-600 hover:underline"
+            className="mt-2.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
           >
-            {hi ? "मामले व केस इंटेलिजेंस देखें →" : "Open Case Intelligence →"}
+            {hi ? "मेरे मामले देखें →" : "View My Cases →"}
           </button>
         </div>
 
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-semibold text-[#475569]">
               {hi ? "परामर्श और बुकिंग" : "Consultations"}
             </p>
-            <Calendar size={15} className="text-[#3157d5]" aria-hidden="true" />
+            <Calendar size={16} className="text-[#1d4ed8]" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-3xl font-black text-[#3157d5]">{bookings.length}</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-2 text-3xl font-bold tabular-nums text-[#1d4ed8]">{bookings.length}</p>
+          <p className="mt-0.5 text-xs text-[#475569]">
             {upcomingBookings.length} {hi ? "सक्रिय अनुरोध" : `active request${upcomingBookings.length === 1 ? "" : "s"}`}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("appointments")}
-            className="mt-2 text-xs font-bold text-blue-600 hover:underline"
+            className="mt-2.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
           >
-            {hi ? "परामर्श इतिहास देखें →" : "View appointments & chat →"}
+            {hi ? "परामर्श इतिहास देखें →" : "View consultations →"}
           </button>
         </div>
 
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {hi ? "AI प्रश्न व वकील" : "AI Queries & Counsel"}
+            <p className="text-xs font-semibold text-[#475569]">
+              {hi ? "सहेजे गए सवाल व वकील" : "Saved Questions"}
             </p>
-            <MessageSquare size={15} className="text-amber-600" aria-hidden="true" />
+            <MessageSquare size={16} className="text-[#b45309]" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-3xl font-black text-amber-600">{queriesCount}</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-2 text-3xl font-bold tabular-nums text-[#b45309]">{queriesCount}</p>
+          <p className="mt-0.5 text-xs text-[#475569]">
             {savedCount} {hi ? "सेव किए गए वकील" : `saved advocate${savedCount === 1 ? "" : "s"}`}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("assistant")}
-            className="mt-2 text-xs font-bold text-blue-600 hover:underline"
+            className="mt-2.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
           >
-            {hi ? "AI प्रश्न इतिहास खोलें →" : "Open query history →"}
+            {hi ? "प्रश्न इतिहास खोलें →" : "Open chat history →"}
           </button>
         </div>
 
         <div className="kanoon-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {hi ? "दस्तावेज़ और सारांश" : "Document Vault & AI"}
+            <p className="text-xs font-semibold text-[#475569]">
+              {hi ? "दस्तावेज़ वॉल्ट" : "Document Vault"}
             </p>
-            <FileText size={15} className="text-emerald-700" aria-hidden="true" />
+            <FileText size={16} className="text-[#0f766e]" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-3xl font-black text-emerald-700">{docsCount}</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-2 text-3xl font-bold tabular-nums text-[#0f766e]">{docsCount}</p>
+          <p className="mt-0.5 text-xs text-[#475569]">
             {hi ? "वॉल्ट और सारांश में सुरक्षित" : "Saved summaries & case files"}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("vault")}
-            className="mt-2 text-xs font-bold text-blue-600 hover:underline"
+            className="mt-2.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
           >
-            {hi ? "दस्तावेज़ वॉल्ट खोलें →" : "Open Document Vault →"}
+            {hi ? "दस्तावेज़ वॉल्ट खोलें →" : "View saved files →"}
           </button>
         </div>
       </div>

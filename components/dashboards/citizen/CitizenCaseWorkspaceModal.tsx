@@ -271,43 +271,43 @@ export default function CitizenCaseWorkspaceModal({
       aria-labelledby="citizen-case-modal-title"
     >
       <div className="relative my-auto w-full max-w-5xl rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="bg-[#081a33] px-5 py-4 text-white flex flex-wrap items-start justify-between gap-3">
+        {/* Light Modal Header */}
+        <div className="border-b border-slate-200 bg-[#faf9f6] px-5 py-4 text-[#0f2342] flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-[10px]">
-              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 font-bold text-amber-300 border border-amber-400/30">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="rounded-full bg-[#eff6ff] px-2.5 py-0.5 font-semibold text-[#1d4ed8] border border-blue-200">
                 {caseItem.category}
               </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-bold uppercase">
+              <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold uppercase text-[#475569] border border-slate-200">
                 {caseItem.status.replace("_", " ")}
               </span>
               {caseItem.nextHearingDate && (
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-bold text-emerald-300">
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-[#0f766e] border border-emerald-200">
                   {hi ? "अगली सुनवाई:" : "Next Hearing:"} {caseItem.nextHearingDate}
                 </span>
               )}
               {caseItem.archived && (
-                <span className="rounded-full bg-slate-200/20 px-2.5 py-0.5 font-bold text-slate-200">
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-[#475569]">
                   {hi ? "संग्रहीत" : "ARCHIVED"}
                 </span>
               )}
             </div>
-            <h2 id="citizen-case-modal-title" className="mt-1.5 text-lg sm:text-xl font-black">
+            <h2 id="citizen-case-modal-title" className="mt-1.5 text-lg sm:text-xl font-bold text-[#0f2342]">
               {caseItem.title}
             </h2>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-[#475569]">
               {caseItem.courtName ? `${caseItem.courtName}` : hi ? "न्यायालय दर्ज नहीं" : "Court not set"}
               {caseItem.caseNumber ? ` · ${hi ? "केस संख्या" : "Case No."} ${caseItem.caseNumber}` : ""}
               {caseItem.assignedLawyerName ? ` · ${hi ? "अधिवक्ता:" : "Advocate:"} ${caseItem.assignedLawyerName}` : ""}
             </p>
             <div className="mt-2.5 flex items-center gap-2 max-w-sm">
-              <div className="h-1.5 flex-1 rounded-full bg-white/15 overflow-hidden">
+              <div className="h-1.5 flex-1 rounded-full bg-slate-200 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-amber-400 transition-all"
+                  className="h-full rounded-full bg-[#1d4ed8] transition-all"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <span className="text-[10px] font-bold text-amber-300">
+              <span className="text-[11px] font-semibold text-[#0f2342]">
                 {progressPercent}% {hi ? "प्रगति" : "Progress"}
               </span>
             </div>
@@ -318,7 +318,7 @@ export default function CitizenCaseWorkspaceModal({
               <button
                 type="button"
                 onClick={() => setClosureOpen((v) => !v)}
-                className="rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/25 inline-flex items-center gap-1"
+                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#b45309] hover:bg-amber-100 inline-flex items-center gap-1"
               >
                 <CheckCircle2 size={12} aria-hidden="true" />{" "}
                 {hi ? "बंद करें व संग्रहीत करें" : "Close & Archive"}
@@ -327,14 +327,14 @@ export default function CitizenCaseWorkspaceModal({
             <button
               type="button"
               onClick={() => exportCaseReport("docx")}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold hover:bg-white/20 inline-flex items-center gap-1"
+              className="btn-outline px-3 py-1.5 text-xs inline-flex items-center gap-1"
             >
               <Download size={12} aria-hidden="true" /> {hi ? "रिपोर्ट (.docx)" : "Report (.docx)"}
             </button>
             <button
               type="button"
               onClick={() => exportCaseReport("pdf")}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold hover:bg-white/20 inline-flex items-center gap-1"
+              className="btn-outline px-3 py-1.5 text-xs inline-flex items-center gap-1"
             >
               <Download size={12} aria-hidden="true" /> {hi ? "रिपोर्ट (.pdf)" : "Report (.pdf)"}
             </button>
@@ -343,7 +343,7 @@ export default function CitizenCaseWorkspaceModal({
               onClick={onClose}
               aria-label={hi ? "केस विंडो बंद करें" : "Close case workspace"}
               title={hi ? "बंद करें" : "Close"}
-              className="rounded-xl bg-white/10 p-1.5 text-slate-300 hover:bg-white/20 hover:text-white"
+              className="rounded-xl border border-slate-200 bg-white p-1.5 text-[#475569] hover:bg-slate-100 hover:text-[#0f2342]"
             >
               <X size={18} />
             </button>

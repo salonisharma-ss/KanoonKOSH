@@ -225,11 +225,39 @@ button.kanoon-card:hover,
 .label {
   display: block;
   margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.kanoon-card-subtle {
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background-color: #f2f4f8;
+  padding: 1.25rem;
+}
+
+.table-kanoon {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: #111827;
+}
+
+.table-kanoon thead th {
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  padding: 0.75rem 1rem;
+  text-align: start;
   font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
   color: #475569;
+}
+
+.table-kanoon tbody td {
+  border-bottom: 1px solid #f1f5f9;
+  padding: 0.875rem 1rem;
+  vertical-align: middle;
 }
 
 /* Badges */
@@ -389,9 +417,10 @@ textarea:focus-visible {
 }
 
 .glass-panel-dark {
-  background: linear-gradient(145deg, rgba(15, 32, 56, 0.88), rgba(6, 16, 30, 0.94));
+  background: linear-gradient(145deg, rgba(15, 35, 66, 0.92), rgba(15, 35, 66, 0.97));
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(147, 197, 253, 0.25);
+  box-shadow: 0 18px 40px -16px rgba(15, 35, 66, 0.3);
 }
 
 /* Subtle Hero Entrance & Scroll-Triggered Motion Utilities */

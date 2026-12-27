@@ -80,16 +80,16 @@ export default function ClientProfileDrawer({
       aria-labelledby="client-drawer-title"
     >
       <div className="relative my-auto w-full max-w-4xl rounded-3xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="bg-[#081a33] px-6 py-4 text-white flex items-center justify-between gap-3">
+        <div className="border-b border-slate-200 bg-[#faf9f6] px-6 py-4 text-[#0f2342] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300 font-black">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
               <User size={20} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 id="client-drawer-title" className="text-lg font-black truncate">
+              <h3 id="client-drawer-title" className="text-lg font-bold truncate text-[#0f2342]">
                 {client.name}
               </h3>
-              <p className="text-xs text-slate-300 truncate">
+              <p className="text-xs text-[#475569] truncate">
                 {client.organization ? `${client.organization} · ` : ""}
                 {client.city || (hi ? "भारत" : "India")}
                 {client.phone ? ` · ${client.phone}` : ""}
@@ -101,7 +101,7 @@ export default function ClientProfileDrawer({
             <button
               type="button"
               onClick={() => (editing ? setEditing(false) : beginEdit())}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-white/20"
+              className="btn-outline px-3 py-1.5 text-xs"
             >
               {editing
                 ? hi
@@ -116,7 +116,7 @@ export default function ClientProfileDrawer({
               onClick={onClose}
               aria-label={hi ? "प्रोफ़ाइल बंद करें" : "Close client profile"}
               title={hi ? "बंद करें" : "Close"}
-              className="rounded-xl bg-white/10 p-1.5 text-slate-300 hover:bg-white/20 hover:text-white"
+              className="rounded-xl border border-slate-200 bg-white p-1.5 text-[#475569] hover:bg-slate-100 hover:text-[#0f2342]"
             >
               <X size={18} />
             </button>

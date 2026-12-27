@@ -335,7 +335,7 @@ function AdvocateProfileForm() {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081a33] text-lg font-black text-white">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0f2342] text-lg font-bold text-white">
                     {displayName.trim() ? displayName.charAt(0).toUpperCase() : "A"}
                   </div>
                   <div>
@@ -411,14 +411,14 @@ function AdvocateProfileForm() {
           </div>
 
           {/* Compliance & Standards Card */}
-          <div className="card space-y-3 bg-[#081a33] text-white">
+          <div className="kanoon-card-subtle space-y-2.5">
             <div className="flex items-center gap-2">
-              <Sparkles size={16} className="text-amber-300" />
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+              <Sparkles size={15} className="text-[#b45309]" />
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0f2342]">
                 Ethical Standard
               </h4>
             </div>
-            <p className="text-xs leading-relaxed text-slate-300">
+            <p className="text-xs leading-relaxed text-[#475569]">
               Profiles are listed in strict compliance with Section 36 of the Bar Council of India Rules. Listings are non-promotional and meant solely to facilitate access to justice.
             </p>
           </div>

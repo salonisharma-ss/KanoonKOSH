@@ -1,6 +1,6 @@
 "use client";
 
-import { useAction, useConvexAuth, useMutation, useQuery, Authenticated, Unauthenticated } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery, AuthLoading, Authenticated, Unauthenticated } from "convex/react";
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { extractTextFromFile } from "@/lib/extractText";
 import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import AuthLoadingState from "@/components/ui/AuthLoadingState";
 import TypingMessage from "@/components/TypingMessage";
 import ChatHistorySidebar from "@/components/ChatHistorySidebar";
 import VoiceMicButton from "@/components/VoiceMicButton";
@@ -454,22 +455,28 @@ function CitizenPortalContent() {
 
   return (
     <>
+      <AuthLoading>
+        <AuthLoadingState label={lang === "HI" ? "आपका कानूनी सहायक लोड हो रहा है..." : "Loading Legal Assistant..."} />
+      </AuthLoading>
+
       {/* Redirecting Unauthenticated Visitors to Sign Up */}
       <Unauthenticated>
-        <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#081a33]">
+        <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
           <Nav />
           <main className="mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-4 py-16">
             <div className="kanoon-card w-full text-center py-10 space-y-3">
-              <Loader2 size={28} className="mx-auto animate-spin text-blue-600" />
-              <h1 className="text-lg font-black text-[#081a33]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eff6ff] text-[#1d4ed8]">
+                <Scale size={22} />
+              </div>
+              <h1 className="font-editorial text-xl font-bold text-[#0f2342]">
                 {lang === "HI" ? "साइन अप आवश्यक है" : "Sign Up Required"}
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-[#475569]">
                 {lang === "HI"
                   ? "AI Legal Assistant और Document Summarizer का उपयोग करने के लिए साइन अप या लॉग इन करें।"
-                  : "Please create a client account or sign in to access the Legal Assistant and Document Summarizer."}
+                  : "Please create a free client account or sign in to access the Legal Assistant and Notice Summarizer."}
               </p>
-              <div className="pt-2 flex justify-center gap-2.5">
+              <div className="pt-2 flex flex-wrap justify-center gap-2.5">
                 <Link href="/signup?role=citizen" className="btn-primary text-xs px-5 py-2.5">
                   Create Free Client Account
                 </Link>

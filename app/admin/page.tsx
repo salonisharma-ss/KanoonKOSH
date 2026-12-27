@@ -237,26 +237,26 @@ export default function AdminVerificationPage() {
 
   if (!unlocked) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f6fb] px-4 py-12 text-[#081a33]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#faf9f6] px-4 py-12 text-[#111827]">
         <div className="w-full max-w-md space-y-5">
-          <div className="rounded-3xl bg-[#081a33] p-6 text-white shadow-xl text-center relative">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 text-[#0f2342] shadow-sm text-center relative">
             <button
               type="button"
               onClick={() => setLang(lang === "EN" ? "HI" : "EN")}
               aria-label={hi ? "भाषा बदलें (English / हिन्दी)" : "Switch Language (English / Hindi)"}
-              className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/20 transition"
+              className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-[#faf9f6] px-2.5 py-1 text-[11px] font-semibold text-[#0f2342] hover:bg-[#f2f4f8] transition"
             >
-              <Globe size={12} className="text-amber-300" aria-hidden="true" />
+              <Globe size={12} className="text-[#1d4ed8]" aria-hidden="true" />
               <span>{lang}</span>
             </button>
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
-              <ShieldCheck size={14} />
+            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
+              <ShieldCheck size={14} className="text-[#0f766e]" />
               <span>{hi ? "कानूनकोश एडमिन पोर्टल" : "KanoonKOSH Admin Portal"}</span>
             </div>
-            <h1 className="mt-3 text-2xl font-black">
+            <h1 className="font-editorial mt-3 text-2xl font-bold text-[#0f2342]">
               {hi ? "वकील सत्यापन और संचालन" : "Bar Council Verification & Operations"}
             </h1>
-            <p className="mt-1 text-xs text-slate-300">
+            <p className="mt-1.5 text-xs sm:text-sm text-[#475569]">
               {hi
                 ? "अधिकृत प्लेटफ़ॉर्म प्रशासक के रूप में प्रवेश करें।"
                 : "Sign in as an authorized platform administrator to review advocate KYC and manage updates."}

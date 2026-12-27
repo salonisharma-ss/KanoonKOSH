@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Scale, ArrowLeft, CheckCircle2, Award, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import AuthForm from "@/components/AuthForm";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
@@ -19,86 +18,23 @@ function AuthContent() {
   const defaultRole = role === "advocate" ? "advocate" : "citizen";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
       <Nav />
 
-      <main className="flex-1 py-8 sm:py-12 flex items-center justify-center">
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-6">
+      <main className="flex-1 py-10 sm:py-14 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-xl px-4 space-y-5">
+          <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={14} aria-hidden="true" />
               <span>{t.auth.backToHome}</span>
             </Link>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl grid lg:grid-cols-12">
-            <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between overflow-hidden bg-[#0b1728] p-8 text-white">
-              <Image
-                src="/images/india-legal-system.jpg.avif"
-                alt="KanoonKOSH Indian Legal Intelligence"
-                fill
-                priority
-                className="object-cover opacity-25"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#06101e] via-[#0b1728]/70 to-transparent" />
-
-              <div className="relative z-10">
-                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300">
-                  <Award size={14} />
-                  <span>Indian Legal Intelligence</span>
-                </div>
-
-                <h2 className="mt-5 text-2xl sm:text-3xl font-black text-white leading-snug">
-                  Accessible Justice, Powered by AI
-                </h2>
-                <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                  Dedicated Client and Advocate portals with encrypted privacy, plain-language legal guidance, document summaries, and verified advocate discovery.
-                </p>
-              </div>
-
-              <div className="relative z-10 space-y-3 pt-6 border-t border-white/10">
-                <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
-                    <CheckCircle2 size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-white">Citizen Privacy Protection</p>
-                    <p className="text-[11px] text-slate-300">Automatic PII masking under DPDP Act</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/20 text-blue-300">
-                    <Scale size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-white">100% Verifiable Precedents</p>
-                    <p className="text-[11px] text-slate-300">Grounded in Supreme Court & High Court rulings</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-300">
-                    <Sparkles size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-white">1-Click Notice Summarizer</p>
-                    <p className="text-[11px] text-slate-300">Understand your rights and critical deadlines</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative z-10 text-[11px] text-slate-400 pt-4">
-                © {new Date().getFullYear()} KanoonKOSH. Built for India.
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 p-6 sm:p-10 flex items-center justify-center bg-slate-50/50">
-              <AuthForm defaultFlow={defaultFlow} defaultRole={defaultRole} />
-            </div>
+          <div className="flex justify-center">
+            <AuthForm defaultFlow={defaultFlow} defaultRole={defaultRole} />
           </div>
         </div>
       </main>
@@ -110,7 +46,7 @@ function AuthContent() {
 
 export default function AuthPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#f8fafc]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
       <AuthContent />
     </Suspense>
   );

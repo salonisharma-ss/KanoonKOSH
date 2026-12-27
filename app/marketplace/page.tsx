@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { api } from "@/convex/_generated/api";
@@ -60,6 +59,7 @@ export default function MarketplacePage() {
   const [minExperience, setMinExperience] = useState(0);
   const [includeOutdatedPublic, setIncludeOutdatedPublic] = useState(true);
   const [useNearbyPref, setUseNearbyPref] = useState(true);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const [selectedAdvocate, setSelectedAdvocate] = useState<any | null>(null);
   const [modalMode, setModalMode] = useState<"details" | "book">("details");
@@ -237,51 +237,42 @@ export default function MarketplacePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#0f2342]">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
       <Nav />
 
-      <main className="page-container flex-1 py-8">
-        {/* Hero Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#0f2342] p-6 text-white shadow-xl sm:p-10">
-          <Image
-            src="/images/marketplace-chamber-banner.svg"
-            alt="Verified Advocate Network"
-            fill
-            priority
-            unoptimized
-            className="object-cover opacity-45"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0f2342] via-[#0f2342]/85 to-transparent" />
-
-          <div className="relative max-w-2xl">
-            <div className="mb-4">
-              <PageBreadcrumb dark items={[{ label: "Lawyer Chamber" }]} />
+      <main className="flex-1">
+        {/* Serene Light Header */}
+        <section className="border-b border-slate-200/80 bg-white py-9 sm:py-11">
+          <div className="page-container max-w-4xl">
+            <div className="mb-3">
+              <PageBreadcrumb items={[{ label: "Lawyer Chamber" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-md">
-              <Award size={14} />
-              <span>KanoonKOSH Lawyer Marketplace &amp; Public Advocate Discovery</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
+              <Award size={13} className="text-[#0f766e]" />
+              <span>Neutral Advocate Directory &amp; Public Court Rolls</span>
             </div>
 
-            <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#0f2342]">
               {t.pages.marketplaceHeroTitle}
             </h1>
 
-            <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
-              Search both <strong>Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations, message securely, view client reviews) and <strong>Publicly Discovered Advocates</strong> from attributed public court &amp; bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
+            <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#475569]">
+              Browse <strong className="text-[#0f2342]">Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations &amp; message directly) separately from <strong className="text-[#0f2342]">Publicly Discovered Advocates</strong> sourced from attributed public bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
             </p>
           </div>
         </section>
 
-        {/* Search & Filter Bar */}
-        <section className="kanoon-card mt-6 space-y-4">
+        <div className="page-container py-7">
+        {/* Search & Filter Bar (Compact Mobile-First Disclosure) */}
+        <section className="kanoon-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Search size={18} className="text-[#3157d5]" />
-              <h2 className="text-sm font-black text-[#081a33]">Advanced Advocate Discovery</h2>
+              <Search size={18} className="text-[#1d4ed8]" />
+              <h2 className="text-base font-bold text-[#0f2342]">Advanced Advocate Discovery</h2>
             </div>
 
             {/* Dual-Directory Scope Switcher */}
-            <div className="inline-flex flex-wrap rounded-2xl border border-slate-200 bg-slate-50 p-1 gap-1">
+            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-[#faf9f6] p-1 gap-1">
               {(
                 [
                   { id: "all", label: "All Directories" },
@@ -293,10 +284,10 @@ export default function MarketplacePage() {
                   key={item.id}
                   type="button"
                   onClick={() => setScope(item.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     scope === item.id
-                      ? "bg-[#081a33] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-white"
+                      ? "bg-[#0f2342] text-white shadow-xs"
+                      : "text-[#475569] hover:bg-white hover:text-[#0f2342]"
                   }`}
                 >
                   {item.label}
@@ -307,17 +298,10 @@ export default function MarketplacePage() {
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input
-              className="input text-xs sm:text-sm"
+              className="input text-sm"
               placeholder="Search name, court, keywords..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-            />
-
-            <input
-              className="input text-xs sm:text-sm"
-              placeholder="State (e.g. Delhi, Rajasthan)"
-              value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
             />
 
             <div className="relative">
@@ -326,57 +310,76 @@ export default function MarketplacePage() {
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
-                className="input !pl-10 text-xs sm:text-sm"
+                className="input !pl-10 text-sm"
                 placeholder="City (e.g. Jaipur, Mumbai)"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
               />
             </div>
 
-            <input
-              className="input text-xs sm:text-sm"
-              placeholder="Court / Jurisdiction (e.g. High Court)"
-              value={courtFilter}
-              onChange={(e) => setCourtFilter(e.target.value)}
-            />
+            <div className="flex items-center gap-2 sm:col-span-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setShowMoreFilters((v) => !v)}
+                className="btn-outline w-full py-2 text-xs font-semibold"
+              >
+                {showMoreFilters ? "Hide Extra Filters" : "More Filters (State, Court, Enrolment, Experience)"}
+              </button>
+            </div>
 
-            <input
-              className="input text-xs sm:text-sm"
-              placeholder="Specialization (e.g. Property, Criminal)"
-              value={practiceArea}
-              onChange={(e) => setPracticeArea(e.target.value)}
-            />
+            <div className={`${showMoreFilters ? "grid" : "hidden"} lg:grid gap-3 sm:grid-cols-2 lg:contents`}>
+              <input
+                className="input text-sm"
+                placeholder="State (e.g. Delhi, Rajasthan)"
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value)}
+              />
 
-            <input
-              className="input text-xs sm:text-sm"
-              placeholder="Enrolment No. (e.g. R/1842/2014)"
-              value={enrolmentFilter}
-              onChange={(e) => setEnrolmentFilter(e.target.value)}
-            />
+              <input
+                className="input text-sm"
+                placeholder="Court / Jurisdiction (e.g. High Court)"
+                value={courtFilter}
+                onChange={(e) => setCourtFilter(e.target.value)}
+              />
 
-            <select
-              className="input text-xs sm:text-sm"
-              value={minExperience}
-              onChange={(e) => setMinExperience(Number(e.target.value))}
-              disabled={scope === "public"}
-            >
-              <option value={0}>Any Experience (Registered)</option>
-              <option value={3}>3+ Years Experience</option>
-              <option value={5}>5+ Years Experience</option>
-              <option value={10}>10+ Years Experience</option>
-            </select>
+              <input
+                className="input text-sm"
+                placeholder="Specialization (e.g. Property, Criminal)"
+                value={practiceArea}
+                onChange={(e) => setPracticeArea(e.target.value)}
+              />
 
-            <select
-              className="input text-xs sm:text-sm"
-              value={availabilityFilter}
-              onChange={(e) => setAvailabilityFilter(e.target.value as any)}
-              disabled={scope === "public"}
-            >
-              <option value="">Any Availability (Registered)</option>
-              <option value="available">Available Now</option>
-              <option value="limited">Limited Slots</option>
-              <option value="unavailable">Currently Unavailable</option>
-            </select>
+              <input
+                className="input text-sm"
+                placeholder="Enrolment No. (e.g. R/1842/2014)"
+                value={enrolmentFilter}
+                onChange={(e) => setEnrolmentFilter(e.target.value)}
+              />
+
+              <select
+                className="input text-sm"
+                value={minExperience}
+                onChange={(e) => setMinExperience(Number(e.target.value))}
+                disabled={scope === "public"}
+              >
+                <option value={0}>Any Experience (Registered)</option>
+                <option value={3}>3+ Years Experience</option>
+                <option value={5}>5+ Years Experience</option>
+                <option value={10}>10+ Years Experience</option>
+              </select>
+
+              <select
+                className="input text-sm"
+                value={availabilityFilter}
+                onChange={(e) => setAvailabilityFilter(e.target.value as any)}
+                disabled={scope === "public"}
+              >
+                <option value="">Any Availability (Registered)</option>
+                <option value="available">Available Now</option>
+                <option value="limited">Limited Slots</option>
+                <option value="unavailable">Currently Unavailable</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
@@ -418,10 +421,10 @@ export default function MarketplacePage() {
                   key={area}
                   type="button"
                   onClick={() => setPracticeArea(area === "All" ? "" : area)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all duration-150 ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
                     isSelected
-                      ? "bg-[#081a33] text-white shadow-sm"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      ? "bg-[#0f2342] text-white shadow-xs"
+                      : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8]"
                   }`}
                 >
                   {area}
@@ -816,9 +819,10 @@ export default function MarketplacePage() {
           </section>
         )}
 
-        <p className="mx-auto mt-10 max-w-2xl text-center text-[11px] text-slate-400 leading-relaxed">
+        <p className="mx-auto mt-10 max-w-2xl text-center text-xs text-slate-500 leading-relaxed">
           <strong>BCI Compliance &amp; Separation Notice:</strong> In accordance with Bar Council of India Rule 36, KanoonKOSH listings are neutral and non-promotional. Registered Verified Advocates undergo document + Bar roll verification; Publicly Discovered Advocates are strictly read-only informational references from attributed public directories with zero endorsement, booking, or ratings on KanoonKOSH.
         </p>
+        </div>
       </main>
 
       {/* Profile & Booking Modal */}

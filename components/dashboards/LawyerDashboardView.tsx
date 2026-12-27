@@ -174,59 +174,48 @@ export default function LawyerDashboardView() {
       onSelect={(id) => setActiveTab(id as LawyerTab)}
       quickActions={
         <div className="hidden md:flex items-center gap-2">
-          {me.role === "firm_admin" && (
-            <Link
-              href="/firm-admin"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
-            >
-              <Building2 size={13} aria-hidden="true" />
-              <span>{hi ? "लॉ फर्म एडमिन" : "Law Firm Admin"}</span>
-            </Link>
-          )}
           <Link
             href="/dashboard/leads"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#081a33] hover:bg-slate-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0f2342] hover:bg-[#f2f4f8] transition"
           >
-            <Users size={13} className="text-[#3157d5]" />
+            <Users size={13} className="text-[#1d4ed8]" />
             <span>{t.dashboards.consentedLeads}</span>
           </Link>
         </div>
       }
     >
       <div className="space-y-6">
-        {/* Practice Chambers Overview Banner */}
+        {/* Clean Light Practice Chambers Header */}
         {activeTab === "overview" && (
-          <section className="relative overflow-hidden rounded-3xl bg-[#081a33] p-6 text-white shadow-xl sm:p-7">
-            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
-
-            <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <section className="kanoon-card p-6 sm:p-7">
+            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-amber-300">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eff6ff] text-[#1d4ed8]">
                     <Briefcase size={15} />
                   </span>
-                  <p className="section-label text-amber-300">{t.dashboards.lawyerSuiteLabel}</p>
+                  <p className="section-label">{t.dashboards.lawyerSuiteLabel}</p>
                 </div>
 
-                <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">
+                <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0f2342]">
                   {me.firmName}
                 </h2>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                  <span>{me.name || me.email}</span>
-                  <span className="text-slate-500">•</span>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#475569]">
+                  <span className="font-medium text-[#0f2342]">{me.name || me.email}</span>
+                  <span className="text-slate-300">•</span>
                   {isVerified ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-emerald-300 font-semibold border border-emerald-400/30">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[#0f766e] font-semibold border border-emerald-200">
                       <ShieldCheck size={13} /> {t.dashboards.verifiedBadge}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300 font-semibold border border-amber-400/30">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[#b45309] font-semibold border border-amber-200">
                       <AlertCircle size={13} /> {t.dashboards.pendingBadge}
                     </span>
                   )}
                   {lawyerProfile?.bciEnrolmentNo && (
                     <>
-                      <span className="text-slate-500">•</span>
+                      <span className="text-slate-300">•</span>
                       <span>BCI: {lawyerProfile.bciEnrolmentNo}</span>
                     </>
                   )}
@@ -355,51 +344,51 @@ function LawyerOverview({
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="text-xs font-semibold text-[#475569]">
             {hi ? "प्राप्त शुल्क राजस्व" : "Collected Revenue"}
           </p>
-          <p className="mt-2 text-2xl font-black text-emerald-700">
+          <p className="mt-2 text-2xl font-bold tabular-nums text-[#0f766e]">
             ₹{(practiceStats?.collectedRevenueInr ?? 0).toLocaleString("en-IN")}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-xs text-[#475569] mt-1 tabular-nums">
             ₹{(practiceStats?.pendingRevenueInr ?? 0).toLocaleString("en-IN")}{" "}
             {hi ? "लंबित बिलिंग" : "pending billing"}
           </p>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="text-xs font-semibold text-[#475569]">
             {hi ? "लंबित मामले व क्लाइंट" : "Pending Matters & Clients"}
           </p>
-          <p className="mt-2 text-2xl font-black text-[#3157d5]">
+          <p className="mt-2 text-2xl font-bold tabular-nums text-[#1d4ed8]">
             {practiceStats?.pendingMatters ?? matters?.length ?? 0}
           </p>
-          <button type="button" onClick={() => onNavigate("practice")} className="mt-1 text-xs font-bold text-blue-600 hover:underline">
+          <button type="button" onClick={() => onNavigate("practice")} className="mt-1.5 text-xs font-semibold text-[#1d4ed8] hover:underline">
             {clients?.length ?? 0} {hi ? "क्लाइंट · CRM खोलें →" : "clients · Manage CRM →"}
           </button>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="text-xs font-semibold text-[#475569]">
             {hi ? "कार्यभार व समयसीमा" : "Workload & Deadlines"}
           </p>
-          <p className="mt-2 text-2xl font-black text-amber-600">
+          <p className="mt-2 text-2xl font-bold tabular-nums text-[#b45309]">
             {practiceStats?.openTasksCount ?? 0} {hi ? "कार्य" : "Tasks"}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-xs text-[#475569] mt-1 tabular-nums">
             {practiceStats?.urgentTasksCount ?? 0} {hi ? "अति आवश्यक" : "urgent"} ·{" "}
             {practiceStats?.totalBillableHours ?? 0}h {hi ? "दर्ज" : "logged"}
           </p>
         </div>
 
         <div className="kanoon-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="text-xs font-semibold text-[#475569]">
             {hi ? "अपॉइंटमेंट्स व ब्रीफ्स" : "Appointments & Docs"}
           </p>
-          <p className="mt-2 text-2xl font-black text-[#081a33]">
+          <p className="mt-2 text-2xl font-bold tabular-nums text-[#0f2342]">
             {pendingCount} {hi ? "लंबित" : "Pending"}
           </p>
-          <button type="button" onClick={() => onNavigate("requests")} className="mt-1 text-xs font-bold text-blue-600 hover:underline">
+          <button type="button" onClick={() => onNavigate("requests")} className="mt-1.5 text-xs font-semibold text-[#1d4ed8] hover:underline">
             {acceptedCount} {hi ? "तय" : "scheduled"} · {docsCount} {hi ? "सारांश →" : "briefs →"}
           </button>
         </div>

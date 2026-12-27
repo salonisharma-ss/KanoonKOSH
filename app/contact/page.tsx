@@ -63,22 +63,22 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
       <Nav />
 
       <main className="flex-1">
-        <section className="bg-[#0b1728] py-14 text-white">
+        <section className="border-b border-slate-200/80 bg-white py-10 sm:py-12">
           <div className="page-container text-center max-w-3xl">
             <div className="mb-4 flex justify-center">
-              <PageBreadcrumb dark items={[{ label: "Contact" }]} />
+              <PageBreadcrumb items={[{ label: "Contact" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300">
-              <MessageSquare size={14} />
-              <span>Contact KanoonKOSH Support</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3.5 py-1 text-xs font-semibold text-[#0f2342]">
+              <MessageSquare size={14} className="text-[#1d4ed8]" />
+              <span>Support & Verification Desk</span>
             </div>
-            <h1 className="mt-4 text-3xl sm:text-4xl font-black">{t.pages.contactHeroTitle}</h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-300">
-              Questions about lawyer verification, technical support, or academic major project inquiries? Send us a message directly.
+            <h1 className="font-editorial mt-3 text-3xl sm:text-4xl font-bold text-[#0f2342]">{t.pages.contactHeroTitle}</h1>
+            <p className="mt-2.5 text-sm sm:text-base text-[#475569]">
+              Questions about Bar Council verification, citizen support, or feedback? Send a message directly to our team.
             </p>
           </div>
         </section>
@@ -89,46 +89,46 @@ export default function ContactPage() {
             <div className="space-y-4 lg:col-span-5">
               <div className="kanoon-card space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#3157d5]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
                     <Scale size={20} />
                   </div>
                   <div>
-                    <h2 className="text-base font-black text-[#081a33]">KanoonKOSH</h2>
-                    <p className="text-xs text-slate-500">Intelligent Legal Analytics Platform</p>
+                    <h2 className="text-base font-bold text-[#0f2342]">KanoonKOSH</h2>
+                    <p className="text-xs text-[#475569]">Indian Legal Assistance & Chambers Platform</p>
                   </div>
                 </div>
 
-                <div className="space-y-3 border-t border-slate-100 pt-4 text-xs sm:text-sm text-slate-600">
+                <div className="space-y-3 border-t border-slate-100 pt-4 text-sm text-[#475569]">
                   <div className="flex items-start gap-3">
-                    <Mail size={16} className="mt-0.5 text-blue-600 shrink-0" />
+                    <Mail size={16} className="mt-1 text-[#1d4ed8] shrink-0" />
                     <div>
-                      <p className="font-bold text-slate-800">Support & Bar Verification</p>
-                      <p>support@kanoonkosh.in</p>
+                      <p className="font-semibold text-[#0f2342]">Support & Bar Verification</p>
+                      <p className="text-xs sm:text-sm">support@kanoonkosh.in</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Phone size={16} className="mt-0.5 text-blue-600 shrink-0" />
+                    <Phone size={16} className="mt-1 text-[#1d4ed8] shrink-0" />
                     <div>
-                      <p className="font-bold text-slate-800">Helpline Hours</p>
-                      <p>Mon–Sat, 10:00 AM – 6:00 PM IST</p>
+                      <p className="font-semibold text-[#0f2342]">Helpline Hours</p>
+                      <p className="text-xs sm:text-sm">Mon–Sat, 10:00 AM – 6:00 PM IST</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <MapPin size={16} className="mt-0.5 text-blue-600 shrink-0" />
+                    <MapPin size={16} className="mt-1 text-[#1d4ed8] shrink-0" />
                     <div>
-                      <p className="font-bold text-slate-800">Department of AI & Data Science</p>
-                      <p>New Delhi, India</p>
+                      <p className="font-semibold text-[#0f2342]">Location</p>
+                      <p className="text-xs sm:text-sm">New Delhi, India</p>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="kanoon-card bg-[#081a33] text-white space-y-2">
-                <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider">
+              <div className="kanoon-card-subtle space-y-2">
+                <div className="flex items-center gap-2 text-[#b45309] text-xs font-bold uppercase tracking-wider">
                   <ShieldCheck size={15} />
                   <span>Advocate Verification Desk</span>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-300">
+                <p className="text-xs sm:text-sm leading-relaxed text-[#475569]">
                   Lawyers awaiting Bar Council profile verification can reach out with their State Bar Council enrollment certificate reference for expedited review.
                 </p>
               </div>
@@ -137,8 +137,8 @@ export default function ContactPage() {
             {/* Form */}
             <div className="lg:col-span-7">
               <div className="kanoon-card">
-                <h2 className="text-xl font-black text-[#081a33]">Send Us a Message</h2>
-                <p className="mt-1 text-xs text-slate-500">
+                <h2 className="text-xl font-bold text-[#0f2342]">Send Us a Message</h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#475569]">
                   Your inquiry is logged securely and routed to the KanoonKOSH support team for follow-up.
                 </p>
 

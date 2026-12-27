@@ -66,26 +66,26 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
       <Nav />
 
       <main className="page-container flex-1 py-12 flex items-center justify-center">
         <div className="w-full max-w-md space-y-5">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
           >
             <ArrowLeft size={14} />
             <span>{t.pages.backToLogin}</span>
           </Link>
 
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-2xl">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5] mb-4">
-              <LockKeyhole size={24} />
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-lg shadow-slate-900/5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8] mb-4">
+              <LockKeyhole size={22} />
             </div>
 
-            <h1 className="text-2xl font-black text-[#081a33]">{t.pages.resetTitle}</h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
+            <h1 className="font-editorial text-2xl font-bold text-[#0f2342]">{t.pages.resetTitle}</h1>
+            <p className="mt-1.5 text-sm text-[#475569]">
               Enter your email, reset token, and your new password.
             </p>
 
