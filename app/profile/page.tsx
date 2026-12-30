@@ -255,6 +255,7 @@ function ProfileContent() {
 
   return (
     <WorkspaceShell
+      variant={isAdvocate ? "advocate" : "citizen"}
       roleLabel={isAdvocate ? "Advocate Chambers" : "Client Workspace"}
       workspaceTitle="Account Profile & Security"
       workspaceSubtitle="Manage your profile photo, personal particulars, and privacy controls"
@@ -272,8 +273,8 @@ function ProfileContent() {
         </Link>
 
       {/* Profile Header Hero Card */}
-      <section className="card overflow-hidden p-0 border-slate-200/90 shadow-lg">
-        <div className="h-28 sm:h-36 bg-gradient-to-r from-[#06101e] via-[#0b1728] to-[#1d4ed8]" />
+      <section className="card overflow-hidden p-0 border-[#e5dfd4] shadow-lg">
+        <div className="h-28 sm:h-36 bg-gradient-to-r from-[#0a1322] via-[#101d32] to-[#315c82] border-b border-[#b99a62]/30" />
         <div className="px-6 pb-6 sm:px-8">
           <div className="-mt-12 sm:-mt-14 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="flex items-end gap-3">

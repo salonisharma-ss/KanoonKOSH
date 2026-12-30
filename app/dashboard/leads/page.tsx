@@ -34,6 +34,7 @@ export default function LeadsPage() {
   return (
     <RoleGuard requiredRole="advocate">
       <WorkspaceShell
+        variant="advocate"
         roleLabel="Advocate Chambers"
         workspaceTitle="Consented Citizen Leads"
         workspaceSubtitle="Citizens who explicitly requested legal guidance and consented to share their intake summary"

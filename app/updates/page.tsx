@@ -97,24 +97,27 @@ export default function UpdatesPage() {
   }, [items, search]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
       <Nav />
 
       <main className="flex-1">
-        {/* Serene Light Header */}
-        <section className="border-b border-slate-200/80 bg-white py-10 sm:py-12">
-          <div className="page-container max-w-4xl">
+        {/* Midnight Institutional Jurisprudence Header */}
+        <section className="relative overflow-hidden bg-[#101d32] py-10 sm:py-12 text-[#f3eee5]">
+          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
+          <div className="pointer-events-none absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-[#b99a62]/15 blur-[110px]" />
+
+          <div className="relative page-container max-w-4xl">
             <div className="mb-3">
-              <PageBreadcrumb items={[{ label: "Legal Updates" }]} />
+              <PageBreadcrumb dark items={[{ label: "Legal Updates" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
-              <Sparkles size={13} className="text-[#b45309]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-3 py-1 text-xs font-semibold text-[#e6cf9f]">
+              <Sparkles size={13} className="text-[#d4b47a]" />
               <span>{t.pages.updatesHeroBadge}</span>
             </div>
-            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight text-[#0f2342] sm:text-4xl">
+            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-4xl">
               {t.pages.updatesHeroTitle}
             </h1>
-            <p className="mt-2.5 max-w-2xl text-sm sm:text-base leading-relaxed text-[#475569]">
+            <p className="mt-2.5 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-300">
               {t.pages.updatesHeroSub}
             </p>
           </div>

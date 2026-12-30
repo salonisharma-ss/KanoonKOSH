@@ -492,6 +492,7 @@ function CitizenPortalContent() {
       {/* Authenticated Experience */}
       <Authenticated>
         <WorkspaceShell
+          variant={me?.accountType === "advocate" ? "advocate" : "citizen"}
           roleLabel={me?.accountType === "advocate" ? "Advocate Chambers" : "Client Workspace"}
           workspaceTitle={t.pages.citizenTitle}
           workspaceSubtitle="Clear Indian legal guidance · Automatic privacy protection · Saved in your secure vault"
@@ -502,16 +503,16 @@ function CitizenPortalContent() {
           }
           activeId="assistant"
         >
-        <div className="border-b border-slate-200/80 bg-white rounded-2xl mb-6">
+        <div className="border border-[#e5dfd4] bg-white rounded-2xl mb-6 shadow-xs">
           <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:px-6">
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-[#3157d5]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
                   <Scale size={17} />
                 </span>
-                <p className="section-label">LEGAL ASSISTANT &amp; SUMMARIZER</p>
+                <p className="section-label text-[#286c66]">LEGAL ASSISTANT &amp; SUMMARIZER</p>
               </div>
-              <h1 className="mt-1 text-2xl font-black text-[#081a33]">
+              <h1 className="font-editorial mt-1 text-2xl font-bold text-[#101d32]">
                 {t.pages.citizenTitle}
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -530,17 +531,17 @@ function CitizenPortalContent() {
                 </Link>
               )}
 
-              <div className="flex items-center gap-1 rounded-2xl bg-slate-100 p-1.5 border border-slate-200">
+              <div className="flex items-center gap-1 rounded-2xl bg-[#f3eee5] p-1.5 border border-[#e5dfd4]">
                 <button
                   type="button"
                   onClick={() => setActiveTab("chat")}
                   className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-150 ${
                     activeTab === "chat"
-                      ? "bg-white text-[#081a33] shadow-sm"
-                      : "text-slate-600 hover:text-[#081a33]"
+                      ? "bg-white text-[#101d32] shadow-sm"
+                      : "text-[#475569] hover:text-[#101d32]"
                   }`}
                 >
-                  <MessageSquare size={14} className={activeTab === "chat" ? "text-[#3157d5]" : ""} />
+                  <MessageSquare size={14} className={activeTab === "chat" ? "text-[#286c66]" : ""} />
                   <span>{t.pages.citizenChatTab}</span>
                 </button>
 
@@ -549,11 +550,11 @@ function CitizenPortalContent() {
                   onClick={() => setActiveTab("document")}
                   className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-150 ${
                     activeTab === "document"
-                      ? "bg-white text-[#081a33] shadow-sm"
-                      : "text-slate-600 hover:text-[#081a33]"
+                      ? "bg-white text-[#101d32] shadow-sm"
+                      : "text-[#475569] hover:text-[#101d32]"
                   }`}
                 >
-                  <FileSearch size={14} className={activeTab === "document" ? "text-amber-600" : ""} />
+                  <FileSearch size={14} className={activeTab === "document" ? "text-[#b99a62]" : ""} />
                   <span>{t.pages.citizenDocTab}</span>
                 </button>
               </div>

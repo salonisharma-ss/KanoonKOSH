@@ -237,33 +237,33 @@ export default function AdminVerificationPage() {
 
   if (!unlocked) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#faf9f6] px-4 py-12 text-[#111827]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#faf7f2] px-4 py-12 text-[#111827]">
         <div className="w-full max-w-md space-y-5">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 text-[#0f2342] shadow-sm text-center relative">
+          <div className="rounded-3xl border border-[#b99a62]/40 bg-[#101d32] p-6 text-[#f3eee5] shadow-xl shadow-[#101d32]/15 text-center relative">
             <button
               type="button"
               onClick={() => setLang(lang === "EN" ? "HI" : "EN")}
               aria-label={hi ? "भाषा बदलें (English / हिन्दी)" : "Switch Language (English / Hindi)"}
-              className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-[#faf9f6] px-2.5 py-1 text-[11px] font-semibold text-[#0f2342] hover:bg-[#f2f4f8] transition"
+              className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-xl border border-white/15 bg-[#0a1322] px-2.5 py-1 text-[11px] font-semibold text-[#f3eee5] hover:bg-white/10 transition"
             >
-              <Globe size={12} className="text-[#1d4ed8]" aria-hidden="true" />
+              <Globe size={12} className="text-[#d4b47a]" aria-hidden="true" />
               <span>{lang}</span>
             </button>
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
-              <ShieldCheck size={14} className="text-[#0f766e]" />
+            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#b99a62]/15 px-3 py-1 text-xs font-semibold text-[#e6cf9f]">
+              <ShieldCheck size={14} className="text-[#d4b47a]" />
               <span>{hi ? "कानूनकोश एडमिन पोर्टल" : "KanoonKOSH Admin Portal"}</span>
             </div>
-            <h1 className="font-editorial mt-3 text-2xl font-bold text-[#0f2342]">
+            <h1 className="font-editorial mt-3 text-2xl font-bold text-[#f3eee5]">
               {hi ? "वकील सत्यापन और संचालन" : "Bar Council Verification & Operations"}
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-[#475569]">
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-300">
               {hi
                 ? "अधिकृत प्लेटफ़ॉर्म प्रशासक के रूप में प्रवेश करें।"
                 : "Sign in as an authorized platform administrator to review advocate KYC and manage updates."}
             </p>
           </div>
 
-          <div className="kanoon-card space-y-4">
+          <div className="kanoon-card border-[#e5dfd4] space-y-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -271,8 +271,8 @@ export default function AdminVerificationPage() {
               }}
               className="space-y-4"
             >
-              <div className="flex items-center gap-2 text-sm font-black text-[#081a33]">
-                <KeyRound size={18} className="text-blue-600" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-sm font-black text-[#101d32]">
+                <KeyRound size={18} className="text-[#b99a62]" aria-hidden="true" />
                 <span>{hi ? "एडमिन सुरक्षा कुंजी दर्ज करें" : "Enter Administrator Security Key"}</span>
               </div>
               <p className="text-xs text-slate-500">
@@ -315,6 +315,7 @@ export default function AdminVerificationPage() {
 
   return (
     <WorkspaceShell
+      variant="admin"
       roleLabel={hi ? "प्लेटफ़ॉर्म एडमिन" : "Platform Admin"}
       workspaceTitle={hi ? "वकील सत्यापन और सहायता प्रबंधन" : "Lawyer Verification & Governance Console"}
       workspaceSubtitle={

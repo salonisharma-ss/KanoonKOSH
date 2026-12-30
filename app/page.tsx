@@ -377,210 +377,267 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#111827] selection:bg-blue-100 selection:text-blue-900">
-      {/* Top Scroll Reading Progress Indicator */}
+    <div className="min-h-screen bg-[#faf7f2] text-[#111827] selection:bg-[#b99a62]/25 selection:text-[#101d32]">
+      {/* Scroll Reading Progress Bar */}
       <div
-        className="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-blue-500 via-amber-400 to-amber-500 z-[120] transition-all duration-150 shadow-[0_0_10px_rgba(245,158,11,0.6)]"
+        className="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-[#b99a62] via-[#315c82] to-[#d4b47a] z-[120] transition-all duration-150"
         style={{ width: `${scrollProgress}%` }}
       />
 
       <Nav />
 
       <main>
-        {/* SERENE LIGHT-THEME HERO SECTION */}
-        <section className="relative overflow-hidden border-b border-slate-200/80 bg-[#faf9f6] pt-12 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
-          {/* Subtle architectural backdrop watermark preserving hero glide motion */}
+        {/* BAND 1: MIDNIGHT NAVY INSTITUTIONAL HERO WITH LAYERED SUPREME COURT SHOWCASE */}
+        <section className="relative overflow-hidden bg-[#101d32] pt-10 pb-16 text-[#f3eee5] sm:pt-14 lg:pt-16 lg:pb-20">
+          {/* Subtle Architectural Backdrop (Preserving .animate-hero-glide 3D motion) */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
             <Image
               src="/images/main.jpg"
               alt=""
               fill
               priority
-              className="animate-hero-glide object-cover object-center opacity-[0.06]"
+              quality={85}
+              className="animate-hero-glide object-cover object-center opacity-[0.14]"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#faf9f6]/90 via-[#faf9f6]/80 to-[#faf9f6]" />
+            <div className="bg-judicial-grid absolute inset-0 opacity-60" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0a1322]/90 via-[#101d32]/75 to-[#101d32]" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#101d32] via-[#101d32]/85 to-transparent" />
           </div>
 
-          {/* Subtle ambient radial highlights */}
-          <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-blue-500/8 blur-[110px]" />
-          <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-amber-500/10 blur-[110px]" />
+          {/* Layered Atmospheric Depth Blobs (Stripe / Legora style) */}
+          <div className="pointer-events-none absolute -top-28 -left-24 h-96 w-96 rounded-full bg-[#315c82]/30 blur-[120px]" />
+          <div className="pointer-events-none absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-[#b99a62]/15 blur-[110px]" />
 
-          <div className="relative z-10 mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-            <div
-              className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-[#0f2342] shadow-xs"
-              style={{ animationDelay: "40ms" }}
-            >
-              <span className="flex h-2 w-2 rounded-full bg-[#0f766e]" />
-              <span>{t.home.heroBadge}</span>
-            </div>
-
-            <h1
-              className="hero-reveal-up font-editorial mt-5 text-4xl font-bold tracking-tight text-[#0f2342] sm:text-5xl lg:text-[54px] leading-[1.12]"
-              style={{ animationDelay: "100ms" }}
-            >
-              {t.home.heroTitle1}{" "}
-              <span className="text-[#1d4ed8]">
-                {t.home.heroTitle2}
-              </span>
-            </h1>
-
-            <p
-              className="hero-reveal-up mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-[17px]"
-              style={{ animationDelay: "160ms" }}
-            >
-              {t.home.heroSubtitle}
-            </p>
-
-            {/* Clean Responsive Search Box */}
-            <div className="hero-reveal-up mx-auto mt-8 max-w-2xl" style={{ animationDelay: "220ms" }}>
-              <form
-                onSubmit={handleSearchSubmit}
-                className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-lg shadow-slate-900/5 focus-within:border-[#1d4ed8] focus-within:ring-4 focus-within:ring-blue-500/10 transition-all"
-              >
-                <div className="flex flex-1 items-center min-w-0">
-                  <Search size={19} className="ml-2.5 text-[#1d4ed8] shrink-0" aria-hidden="true" />
-                  <input
-                    type="text"
-                    className="w-full bg-transparent px-3 py-2.5 text-sm sm:text-[15px] text-[#111827] placeholder:text-slate-400 outline-none"
-                    placeholder={
-                      lang === "HI"
-                        ? "जैसे: किराया नोटिस या BNSS जमानत नियम पूछें"
-                        : SEARCH_PLACEHOLDERS[placeholderIdx]
-                    }
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="btn-primary shrink-0 rounded-xl px-5 py-2.5 text-sm font-semibold w-full sm:w-auto"
+          <div className="relative z-10 page-container">
+            <div className="grid items-center gap-10 lg:grid-cols-12">
+              {/* Left Editorial Copy & Live Legal Search (7 cols) */}
+              <div className="lg:col-span-7 text-left">
+                <div
+                  className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-[#b99a62]/35 bg-[#16253f]/90 px-3.5 py-1.5 text-xs font-semibold text-[#e6cf9f]"
+                  style={{ animationDelay: "40ms" }}
                 >
-                  <span>{t.home.researchBtn}</span>
-                  <ArrowRight size={15} />
-                </button>
-              </form>
+                  <span className="flex h-2 w-2 rounded-full bg-[#286c66]" />
+                  <span>{t.home.heroBadge}</span>
+                </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <span className="text-xs font-semibold text-[#475569]">
-                  {t.home.popular}
-                </span>
-                {localizedLawAreas.slice(0, 4).map((item) => (
-                  <button
-                    key={item.name}
-                    type="button"
-                    onClick={() => handlePillClick(item.query)}
-                    className="law-tag"
+                <h1
+                  className="hero-reveal-up font-editorial mt-5 text-4xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl lg:text-[54px] leading-[1.09]"
+                  style={{ animationDelay: "100ms" }}
+                >
+                  {t.home.heroTitle1}{" "}
+                  <span className="text-[#d4b47a]">
+                    {t.home.heroTitle2}
+                  </span>
+                </h1>
+
+                <p
+                  className="hero-reveal-up mt-4 max-w-xl text-[15px] leading-relaxed text-slate-300 sm:text-base"
+                  style={{ animationDelay: "150ms" }}
+                >
+                  {t.home.heroSubtitle}
+                </p>
+
+                {/* Primary Interactive Legal Query Search */}
+                <div className="hero-reveal-up mt-7 max-w-xl" style={{ animationDelay: "200ms" }}>
+                  <form
+                    onSubmit={handleSearchSubmit}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-white/20 bg-white p-1.5 shadow-2xl shadow-[#0a1322]/40 focus-within:border-[#b99a62] focus-within:ring-4 focus-within:ring-[#b99a62]/20 transition-all"
                   >
-                    {item.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Distinct User Journey Entry Points */}
-            <div
-              className="hero-reveal-up mt-7 flex flex-wrap items-center justify-center gap-3"
-              style={{ animationDelay: "280ms" }}
-            >
-              <Link
-                href={gatePortalHref("/citizen")}
-                className="btn-primary text-sm px-6 py-3 font-semibold"
-              >
-                <Users size={16} aria-hidden="true" />
-                <span>{t.nav.citizenPortal}</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-
-              <Link
-                href={gatePortalHref("/dashboard")}
-                className="btn-outline text-sm px-5 py-3 font-semibold border-slate-300 text-[#0f2342]"
-              >
-                <Briefcase size={16} className="text-[#1d4ed8]" aria-hidden="true" />
-                <span>{t.nav.advocatePortal}</span>
-              </Link>
-            </div>
-
-            <p className="mt-4 text-xs text-[#64748b]">
-              {t.home.disclaimerLine}
-            </p>
-
-            {/* Interactive 3D Workspace Preview Showcase (Light-Theme-First) */}
-            <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative mx-auto mt-10 max-w-4xl">
-              <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-2.5 shadow-xl shadow-slate-900/5">
-                <div className="relative h-64 sm:h-72 md:h-80 w-full overflow-hidden rounded-2xl bg-[#f2f4f8]">
-                  <Image
-                    src="/images/hero-legal-help.jpg.avif"
-                    alt="KanoonKOSH Guided Legal Workspace Preview"
-                    fill
-                    priority
-                    className="object-cover opacity-20 transition-transform duration-700 ease-out hover:scale-[1.02]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-white/35 to-[#faf9f6]/95" />
-
-                  <div className="animate-gentle-float absolute top-4 left-4 z-10 flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0f2342] shadow-sm backdrop-blur-md">
-                    <Scale size={14} className="text-[#1d4ed8] shrink-0" />
-                    <span>{lang === "HI" ? "भारतीय कानून मार्गदर्शन" : "Indian Law Guidance"}</span>
-                  </div>
-
-                  <div className="animate-gentle-float-slow absolute top-4 right-4 z-10 hidden sm:flex items-center gap-2 rounded-xl border border-emerald-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0f766e] shadow-sm backdrop-blur-md">
-                    <ShieldCheck size={14} className="shrink-0" />
-                    <span>{lang === "HI" ? "DPDP गोपनीयता सुरक्षित" : "Privacy Protected"}</span>
-                  </div>
-
-                  {/* Preserved 3D Glass Guidance Preview Card */}
-                  <div className="glass-panel-dark absolute bottom-4 inset-x-4 z-10 rounded-2xl p-4 sm:p-5 sm:flex sm:items-center sm:justify-between gap-4 text-left">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/25 text-[11px] font-bold text-blue-200">
-                          Q
-                        </span>
-                        <p className="text-xs sm:text-sm font-semibold text-white">
-                          {lang === "HI"
-                            ? "“क्या मकान मालिक बिना 15 दिन के नोटिस के किरायेदार को हटा सकता है?”"
-                            : "“Can a landlord evict a tenant without 15 days notice under TPA?”"}
-                        </p>
-                      </div>
-                      <p className="text-xs text-slate-200 pl-7 leading-relaxed">
-                        <strong className="text-emerald-300 font-semibold">
-                          {lang === "HI" ? "संदर्भ:" : "Statutory Reference:"}
-                        </strong>{" "}
-                        {lang === "HI"
-                          ? "संपत्ति अंतरण अधिनियम, 1882 की धारा 106 के तहत मासिक किरायेदारी समाप्त करने के लिए 15 दिन का लिखित नोटिस अनिवार्य है।"
-                          : "Under Section 106 of the Transfer of Property Act, 1882, terminating a month-to-month lease requires a 15-day notice. Self-help eviction is not permitted."}
-                      </p>
+                    <div className="flex flex-1 items-center min-w-0">
+                      <Search size={18} className="ml-2.5 text-[#315c82] shrink-0" aria-hidden="true" />
+                      <input
+                        type="text"
+                        className="w-full bg-transparent px-3 py-2.5 text-sm text-[#111827] placeholder:text-slate-400 outline-none"
+                        placeholder={
+                          lang === "HI"
+                            ? "जैसे: किराया नोटिस या BNSS जमानत नियम"
+                            : SEARCH_PLACEHOLDERS[placeholderIdx]
+                        }
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
                     </div>
-
-                    <Link
-                      href={gatePortalHref("/citizen")}
-                      className="mt-3 sm:mt-0 shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1e40af] transition shadow-sm"
+                    <button
+                      type="submit"
+                      className="btn-primary shrink-0 rounded-xl bg-[#101d32] hover:bg-[#16253f] px-5 py-2.5 text-sm font-semibold w-full sm:w-auto"
                     >
-                      <span>{t.home.tryCitizenAi}</span>
-                      <ArrowRight size={13} />
-                    </Link>
+                      <span>{t.home.researchBtn}</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </form>
+
+                  <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-400 mr-1">
+                      {t.home.popular}
+                    </span>
+                    {localizedLawAreas.slice(0, 4).map((item) => (
+                      <button
+                        key={item.name}
+                        type="button"
+                        onClick={() => handlePillClick(item.query)}
+                        className="law-tag-dark text-[11px]"
+                      >
+                        {item.name}
+                      </button>
+                    ))}
                   </div>
                 </div>
+
+                {/* Clear Citizen & Advocate Journey Entries */}
+                <div
+                  className="hero-reveal-up mt-7 flex flex-wrap items-center gap-3"
+                  style={{ animationDelay: "260ms" }}
+                >
+                  <Link
+                    href={gatePortalHref("/citizen")}
+                    className="btn-gold text-sm px-5 py-3"
+                  >
+                    <Users size={16} aria-hidden="true" />
+                    <span>{t.nav.citizenPortal}</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+
+                  <Link
+                    href={gatePortalHref("/dashboard")}
+                    className="btn-outline-dark text-sm px-5 py-3"
+                  >
+                    <Briefcase size={16} className="text-[#d4b47a]" aria-hidden="true" />
+                    <span>{t.nav.advocatePortal}</span>
+                  </Link>
+                </div>
+
+                <p className="mt-4 text-xs text-slate-400 max-w-xl">
+                  {t.home.disclaimerLine}
+                </p>
               </div>
-            </ScrollParallax>
+
+              {/* Right Interactive 3D Supreme Court Showcase + Live Guidance Card (5 cols) */}
+              <div className="lg:col-span-5">
+                <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative">
+                  <div className="pointer-events-none absolute -inset-1 rounded-3xl bg-gradient-to-tr from-[#315c82]/35 via-[#b99a62]/25 to-[#286c66]/30 blur-xl" />
+
+                  <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-[#b99a62]/30 bg-[#16253f] p-2 shadow-2xl">
+                    <div className="relative h-80 sm:h-96 lg:h-[430px] w-full overflow-hidden rounded-2xl bg-[#0a1322]">
+                      <Image
+                        src="/images/supreme-court-india.jpg"
+                        alt="Supreme Court of India — KanoonKOSH Institutional Reference"
+                        fill
+                        priority
+                        sizes="(max-width: 1024px) 100vw, 42vw"
+                        className="object-cover object-center opacity-85 transition-transform duration-700 ease-out hover:scale-[1.03]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/35 to-[#101d32]/25" />
+
+                      {/* Floating Statutory Tag */}
+                      <div className="animate-gentle-float absolute top-3.5 left-3.5 z-10 flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#101d32]/90 px-3 py-1.5 text-xs font-semibold text-[#f3eee5] shadow-lg backdrop-blur-md">
+                        <Scale size={14} className="text-[#d4b47a] shrink-0" />
+                        <span>{lang === "HI" ? "भारतीय कानून संदर्भ" : "Indian Law Grounded"}</span>
+                      </div>
+
+                      {/* Floating DPDP Security Pill */}
+                      <div className="animate-gentle-float-slow absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5 rounded-xl border border-[#286c66]/60 bg-[#0a1322]/90 px-3 py-1.5 text-xs font-semibold text-emerald-200 shadow-lg backdrop-blur-md">
+                        <ShieldCheck size={14} className="shrink-0" />
+                        <span>{lang === "HI" ? "DPDP सुरक्षित" : "Privacy Masked"}</span>
+                      </div>
+
+                      {/* Bottom Interactive Glass Product Snippet */}
+                      <div className="glass-panel-dark absolute bottom-3.5 inset-x-3.5 z-10 rounded-2xl p-4 text-left">
+                        <div className="flex items-start gap-2">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#b99a62]/25 text-[11px] font-bold text-[#e6cf9f]">
+                            Q
+                          </span>
+                          <p className="text-xs sm:text-[13px] font-semibold text-[#f3eee5] leading-snug">
+                            {lang === "HI"
+                              ? "“क्या मकान मालिक बिना 15 दिन के नोटिस के किरायेदार को हटा सकता है?”"
+                              : "“Can a landlord evict a tenant without 15 days notice under TPA?”"}
+                          </p>
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-slate-300 pl-7 leading-relaxed">
+                          <strong className="text-[#d4b47a] font-semibold">
+                            {lang === "HI" ? "धारा 106:" : "Sec. 106 TPA:"}
+                          </strong>{" "}
+                          {lang === "HI"
+                            ? "मासिक किरायेदारी समाप्त करने हेतु 15 दिन का लिखित नोटिस आवश्यक है।"
+                            : "Month-to-month lease termination requires 15 days written notice."}
+                        </p>
+                        <div className="mt-3 pl-7">
+                          <Link
+                            href={gatePortalHref("/citizen")}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b99a62] px-3 py-1.5 text-xs font-bold text-[#0a1322] hover:brightness-105 transition"
+                          >
+                            <span>{t.home.tryCitizenAi}</span>
+                            <ArrowRight size={12} />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </ScrollParallax>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* CLEAN CAPABILITIES OVERVIEW (NO DECORATIVE CARD PHOTOS) */}
-        <section className="page-container py-16 sm:py-20" id="features">
-          <RevealOnScroll className="mx-auto max-w-2xl text-center">
-            <p className="section-label">{t.home.suiteLabel}</p>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
-              {t.home.suiteTitle}
-            </h2>
-            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
-              {t.home.suiteSubtitle}
-            </p>
-          </RevealOnScroll>
+        {/* BAND 2: WARM IVORY INSTITUTIONAL CREDIBILITY RIBBON */}
+        <section className="border-y border-[#e2dacb] bg-[#f3eee5] py-5">
+          <div className="page-container">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs sm:text-[13px]">
+              {[
+                {
+                  icon: Scale,
+                  title: lang === "HI" ? "सुप्रीम व हाई कोर्ट संदर्भ" : "SC & High Court Statutes",
+                  sub: lang === "HI" ? "BNS, BNSS, BSA व केंद्रीय अधिनियम" : "Grounded in official Indian Acts",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: lang === "HI" ? "DPDP Act 2023 गोपनीयता" : "DPDP Act 2023 Privacy",
+                  sub: lang === "HI" ? "AI से पहले पहचान स्वचालित मास्किंग" : "Automatic PII masking before AI",
+                },
+                {
+                  icon: UserCheck,
+                  title: lang === "HI" ? "BCI नियम 36 तटस्थ डायरेक्टरी" : "BCI Rule 36 Neutrality",
+                  sub: lang === "HI" ? "कोई विज्ञापन या शुल्क कमीशन नहीं" : "Non-promotional Bar verification",
+                },
+                {
+                  icon: FileSearch,
+                  title: lang === "HI" ? "द्विभाषी EN / हिन्दी सहायता" : "Bilingual EN & Hindi",
+                  sub: lang === "HI" ? "नागरिकों व वकीलों के लिए स्पष्ट भाषा" : "Plain explanations & chambers export",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#d6ccb9] bg-white text-[#101d32]">
+                      <Icon size={17} className="text-[#315c82]" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[#101d32]">{item.title}</p>
+                      <p className="text-xs text-[#475569]">{item.sub}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
-          <RevealOnScroll delayMs={60}>
+        {/* BAND 3: ASYMMETRIC PRODUCT & SERVICES BENTO (WARM IVORY CANVAS) */}
+        <section className="page-container py-16 sm:py-20" id="features">
+          <RevealOnScroll className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className="section-label">{t.home.suiteLabel}</p>
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
+                {t.home.suiteTitle}
+              </h2>
+              <p className="mt-2.5 text-sm sm:text-[15px] text-[#475569]">
+                {t.home.suiteSubtitle}
+              </p>
+            </div>
+
             <div
               role="tablist"
               aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
-              className="mt-8 flex flex-wrap justify-center gap-2"
+              className="flex flex-wrap gap-2"
             >
               {(
                 [
@@ -596,10 +653,10 @@ export default function Home() {
                   role="tab"
                   aria-selected={pillarCategory === cat.id}
                   onClick={() => setPillarCategory(cat.id)}
-                  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                     pillarCategory === cat.id
-                      ? "bg-[#0f2342] text-white shadow-xs"
-                      : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
+                      ? "bg-[#101d32] text-[#f3eee5] shadow-xs"
+                      : "border border-[#d9d1c3] bg-white text-[#475569] hover:border-[#b99a62] hover:text-[#101d32]"
                   }`}
                 >
                   {cat.label}
@@ -608,51 +665,178 @@ export default function Home() {
             </div>
           </RevealOnScroll>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Varied Editorial Composition Grid: Visual Feature Cards + Structured Architectural Tiles */}
+          <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visiblePillars.map((pillar, idx) => {
               const Icon = pillar.icon;
-              const iconTone =
-                pillar.category === "citizen"
-                  ? "bg-[#eff6ff] text-[#1d4ed8]"
-                  : pillar.category === "advocate"
-                    ? "bg-[#f2f4f8] text-[#0f2342]"
-                    : "bg-emerald-50 text-[#0f766e]";
+              const isHeroFeature = idx === 0 && visiblePillars.length > 3;
+              const isImageFeature = idx === 2 && visiblePillars.length > 3;
+              const isWideClosureFeature =
+                visiblePillars.length === 9 && idx === visiblePillars.length - 1;
+              const featuredPhoto =
+                idx === 2 ? "/images/legal-signing.jpg" : "/images/advocate-consultation.jpg";
+
+              if (isHeroFeature) {
+                return (
+                  <RevealOnScroll
+                    key={pillar.title}
+                    delayMs={40}
+                    resetKey={pillarCategory}
+                    className="sm:col-span-2 h-full"
+                  >
+                    <Link
+                      href={gatePortalHref(pillar.link)}
+                      className="kanoon-card-dark card-3d-tilt group grid h-full overflow-hidden !p-0 md:grid-cols-12"
+                    >
+                      <div className="flex flex-col justify-between p-6 sm:p-8 md:col-span-7">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b99a62]/40 bg-[#b99a62]/15 px-2.5 py-1 text-[11px] font-semibold text-[#e6cf9f]">
+                            <Icon size={12} /> {pillar.tag}
+                          </span>
+                          <h3 className="font-editorial mt-4 text-2xl sm:text-[26px] font-bold text-[#f3eee5] group-hover:text-[#d4b47a] transition">
+                            {pillar.title}
+                          </h3>
+                          <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+                            {pillar.desc}
+                          </p>
+                        </div>
+
+                        <div className="mt-6 pt-4 border-t border-white/10">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d4b47a] group-hover:underline">
+                            <span>{t.home.exploreCapability}</span>
+                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="relative min-h-[210px] md:col-span-5 overflow-hidden bg-[#0a1322]">
+                        <Image
+                          src={featuredPhoto}
+                          alt={pillar.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 33vw"
+                          className="object-cover opacity-85 transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#101d32] via-[#101d32]/30 to-transparent" />
+                      </div>
+                    </Link>
+                  </RevealOnScroll>
+                );
+              }
 
               return (
                 <RevealOnScroll
                   key={pillar.title}
                   delayMs={(idx % 3) * 65}
                   resetKey={pillarCategory}
-                  className="h-full"
+                  className={isWideClosureFeature ? "lg:col-span-3 h-full" : "h-full"}
                 >
                   <Link
                     href={gatePortalHref(pillar.link)}
-                    className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between p-6"
+                    className={`kanoon-card card-3d-tilt group flex h-full overflow-hidden ${
+                      isImageFeature
+                        ? "flex-col justify-between !p-0"
+                        : isWideClosureFeature
+                          ? "flex-col lg:flex-row lg:items-center lg:justify-between gap-4 p-6 bg-[#f3eee5]/60 border-[#e2dacb]"
+                          : "flex-col justify-between p-6"
+                    }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconTone} transition group-hover:scale-105`}>
-                          <Icon size={20} aria-hidden="true" />
+                    {isImageFeature ? (
+                      <>
+                        <div>
+                          <div className="relative h-36 w-full overflow-hidden bg-[#101d32]">
+                            <Image
+                              src="/images/legal-signing.jpg"
+                              alt={pillar.title}
+                              fill
+                              sizes="(max-width: 768px) 100vw, 33vw"
+                              className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#101d32]/85 via-transparent to-transparent" />
+                            <span className="absolute bottom-3 left-4 rounded-full bg-[#101d32]/85 border border-[#b99a62]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#e6cf9f]">
+                              {pillar.tag}
+                            </span>
+                          </div>
+                          <div className="p-5 pb-2">
+                            <h3 className="text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
+                              {pillar.title}
+                            </h3>
+                            <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                              {pillar.desc}
+                            </p>
+                          </div>
                         </div>
-                        <span className="rounded-full border border-slate-200 bg-[#faf9f6] px-2.5 py-1 text-[11px] font-medium text-[#475569]">
-                          {pillar.tag}
-                        </span>
-                      </div>
+                        <div className="px-5 pb-5 pt-3">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#315c82] group-hover:underline">
+                            <span>{t.home.exploreCapability}</span>
+                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
+                          </span>
+                        </div>
+                      </>
+                    ) : isWideClosureFeature ? (
+                      <>
+                        <div className="flex items-start gap-4 min-w-0">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-[#286c66] border border-emerald-200/70">
+                            <Icon size={22} aria-hidden="true" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full border border-[#e2dacb] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#286c66]">
+                                {pillar.tag}
+                              </span>
+                            </div>
+                            <h3 className="mt-2 text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
+                              {pillar.title}
+                            </h3>
+                            <p className="mt-1 text-sm leading-relaxed text-[#475569] max-w-3xl">
+                              {pillar.desc}
+                            </p>
+                          </div>
+                        </div>
 
-                      <h3 className="mt-4 text-[18px] font-bold text-[#0f2342] group-hover:text-[#1d4ed8] transition">
-                        {pillar.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                        {pillar.desc}
-                      </p>
-                    </div>
+                        <div className="shrink-0 lg:pl-4">
+                          <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e2dacb] bg-white px-4 py-2 text-xs font-semibold text-[#101d32] group-hover:border-[#b99a62] transition">
+                            <span>{t.home.exploreCapability}</span>
+                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <div className="flex items-center justify-between gap-3">
+                            <div
+                              className={`flex h-11 w-11 items-center justify-center rounded-xl transition group-hover:scale-105 ${
+                                pillar.category === "citizen"
+                                  ? "bg-[#eff6ff] text-[#1d4ed8]"
+                                  : pillar.category === "advocate"
+                                    ? "bg-[#f3eee5] text-[#101d32]"
+                                    : "bg-emerald-50 text-[#286c66]"
+                              }`}
+                            >
+                              <Icon size={20} aria-hidden="true" />
+                            </div>
+                            <span className="rounded-full border border-[#e2dacb] bg-[#faf7f2] px-2.5 py-1 text-[11px] font-medium text-[#475569]">
+                              {pillar.tag}
+                            </span>
+                          </div>
 
-                    <div className="mt-5 pt-3 border-t border-slate-100">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8] group-hover:underline">
-                        <span>{t.home.exploreCapability}</span>
-                        <ArrowRight size={13} className="transition group-hover:translate-x-1" />
-                      </span>
-                    </div>
+                          <h3 className="mt-4 text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
+                            {pillar.title}
+                          </h3>
+                          <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                            {pillar.desc}
+                          </p>
+                        </div>
+
+                        <div className="mt-5 pt-3 border-t border-slate-100">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#315c82] group-hover:underline">
+                            <span>{t.home.exploreCapability}</span>
+                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </Link>
                 </RevealOnScroll>
               );
@@ -660,12 +844,12 @@ export default function Home() {
           </div>
         </section>
 
-        {/* WORKFLOW SWITCHER (CITIZEN VS ADVOCATE VS FIRMS) */}
-        <section className="border-y border-slate-200/80 bg-white py-16 sm:py-20">
+        {/* BAND 4: DISTINCT CITIZEN & ADVOCATE JOURNEYS (WHITE SURFACE + EDITORIAL PHOTOS) */}
+        <section className="border-y border-[#e2dacb] bg-white py-16 sm:py-20">
           <div className="page-container">
             <RevealOnScroll className="mx-auto max-w-2xl text-center">
               <p className="section-label">{t.home.workflowLabel}</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
                 {t.home.workflowTitle}
               </h2>
               <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
@@ -684,34 +868,34 @@ export default function Home() {
                     onClick={() => setActivePersona(idx)}
                     className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition ${
                       isSelected
-                        ? "bg-[#0f2342] text-white shadow-xs"
-                        : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
+                        ? "bg-[#101d32] text-[#f3eee5] shadow-xs"
+                        : "border border-slate-200 bg-[#faf7f2] text-[#475569] hover:border-[#b99a62] hover:text-[#101d32]"
                     }`}
                   >
-                    <Icon size={16} className={isSelected ? "text-amber-300" : "text-slate-400"} />
+                    <Icon size={16} className={isSelected ? "text-[#d4b47a]" : "text-slate-400"} />
                     <span>{p.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-8 rounded-3xl border border-slate-200 bg-[#faf9f6] p-6 sm:p-10">
+            <div className="mt-8 rounded-3xl border border-[#e2dacb] bg-[#f3eee5]/65 p-6 sm:p-10">
               <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-7">
-                  <span className="inline-flex rounded-md bg-[#eff6ff] px-2.5 py-1 text-xs font-semibold text-[#1d4ed8]">
+                <div className="lg:col-span-6">
+                  <span className="inline-flex rounded-md border border-[#d6ccb9] bg-white px-2.5 py-1 text-xs font-semibold text-[#315c82]">
                     {localizedPersonas[activePersona].label}
                   </span>
-                  <h3 className="mt-3 text-2xl font-bold text-[#0f2342]">
+                  <h3 className="font-editorial mt-3 text-2xl sm:text-3xl font-bold text-[#101d32]">
                     {localizedPersonas[activePersona].headline}
                   </h3>
-                  <p className="mt-2 text-sm sm:text-[15px] leading-relaxed text-[#475569]">
+                  <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#475569]">
                     {localizedPersonas[activePersona].subtext}
                   </p>
 
                   <ul className="mt-6 space-y-3 text-sm text-[#111827]">
                     {localizedPersonas[activePersona].points.map((pt, i) => (
                       <li key={i} className="flex items-start gap-2.5">
-                        <CheckCircle2 size={17} className="mt-0.5 text-[#0f766e] shrink-0" />
+                        <CheckCircle2 size={17} className="mt-0.5 text-[#286c66] shrink-0" />
                         <span>{pt}</span>
                       </li>
                     ))}
@@ -720,7 +904,7 @@ export default function Home() {
                   <div className="mt-8">
                     <Link
                       href={gatePortalHref(localizedPersonas[activePersona].actionLink)}
-                      className="btn-primary text-sm px-6 py-3 font-semibold"
+                      className="btn-primary bg-[#101d32] hover:bg-[#16253f] text-sm px-6 py-3 font-semibold"
                     >
                       <span>{localizedPersonas[activePersona].actionText}</span>
                       <ArrowRight size={15} />
@@ -728,27 +912,27 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 perspective-stage">
+                <div className="lg:col-span-6 perspective-stage">
                   <ScrollParallax maxShift={8}>
-                    <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg aspect-[4/3] flex flex-col justify-between p-5 group">
+                    <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-[#d6ccb9] bg-[#101d32] shadow-2xl aspect-[16/11] flex flex-col justify-between p-5 group">
                       <Image
                         src={localizedPersonas[activePersona].image}
                         alt={localizedPersonas[activePersona].label}
                         fill
-                        unoptimized={localizedPersonas[activePersona].image.endsWith(".svg")}
-                        className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
+                        sizes="(max-width: 1024px) 100vw, 45vw"
+                        className="object-cover opacity-85 transition-transform duration-700 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0f2342]/90 via-[#0f2342]/25 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/35 to-transparent" />
 
                       <div className="relative z-10 flex items-center justify-between">
-                        <span className="animate-gentle-float inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/95 px-3 py-1 text-xs font-semibold text-[#0f2342] shadow-xs">
-                          <Sparkles size={13} className="text-[#1d4ed8]" />
+                        <span className="animate-gentle-float inline-flex items-center gap-1.5 rounded-full border border-[#b99a62]/40 bg-[#101d32]/90 px-3 py-1 text-xs font-semibold text-[#f3eee5] backdrop-blur-md">
+                          <Sparkles size={13} className="text-[#d4b47a]" />
                           {localizedPersonas[activePersona].label}
                         </span>
                       </div>
 
-                      <div className="relative z-10 rounded-2xl border border-white/15 bg-[#0f2342]/90 p-4 backdrop-blur-md">
-                        <p className="text-sm font-bold text-white">
+                      <div className="relative z-10 rounded-2xl border border-white/15 bg-[#101d32]/90 p-4 backdrop-blur-md">
+                        <p className="text-sm font-bold text-[#f3eee5]">
                           {localizedPersonas[activePersona].headline}
                         </p>
                       </div>
@@ -760,11 +944,45 @@ export default function Home() {
           </div>
         </section>
 
-        {/* INDIAN LEGAL TOPICS GRID */}
+        {/* BAND 5: MIDNIGHT NAVY 4-STEP LEGAL ARCHITECTURE (STRIPE / LEGORA DEPTH) */}
+        <section className="relative overflow-hidden bg-[#101d32] py-16 text-[#f3eee5] sm:py-20">
+          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
+          <div className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-[#315c82]/25 blur-[110px]" />
+
+          <div className="relative z-10 page-container">
+            <RevealOnScroll className="mx-auto max-w-2xl text-center">
+              <p className="section-label text-[#d4b47a]">{t.home.archLabel}</p>
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#f3eee5] sm:text-4xl">
+                {t.home.archTitle}
+              </h2>
+              <p className="mt-3 text-sm sm:text-[15px] text-slate-300">
+                {t.home.archSubtitle}
+              </p>
+            </RevealOnScroll>
+
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {localizedSteps.map((step, idx) => (
+                <RevealOnScroll key={step.num} delayMs={idx * 75} className="h-full">
+                  <div className="kanoon-card-dark card-3d-tilt h-full group p-6">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#b99a62]/20 text-xs font-bold text-[#e6cf9f] border border-[#b99a62]/40 transition group-hover:bg-[#b99a62] group-hover:text-[#0a1322]">
+                      {step.num}
+                    </span>
+                    <h3 className="mt-4 text-[17px] font-bold text-[#f3eee5]">
+                      {step.title}
+                    </h3>
+                    <p className="mt-2 text-[13px] leading-relaxed text-slate-300">{step.desc}</p>
+                  </div>
+                </RevealOnScroll>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* BAND 6: INDIAN LEGAL TOPICS GRID (WARM IVORY CANVAS) */}
         <section className="page-container py-16 sm:py-20">
           <RevealOnScroll className="mx-auto max-w-2xl text-center">
             <p className="section-label">{t.home.statutesLabel}</p>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
+            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
               {t.home.statutesTitle}
             </h2>
             <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
@@ -778,18 +996,18 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => handlePillClick(area.query)}
-                  className="kanoon-card h-full w-full text-left group hover:border-[#1d4ed8]/60"
+                  className="kanoon-card h-full w-full text-left group"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[17px] font-bold text-[#0f2342] group-hover:text-[#1d4ed8] transition">
+                    <h3 className="text-[17px] font-bold text-[#101d32] group-hover:text-[#315c82] transition">
                       {area.name}
                     </h3>
-                    <span className="text-xs text-[#1d4ed8] font-semibold group-hover:translate-x-0.5 transition shrink-0">
+                    <span className="text-xs text-[#315c82] font-semibold group-hover:translate-x-0.5 transition shrink-0">
                       {t.home.exploreArrow}
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-xs font-semibold text-[#b45309]">
+                  <p className="mt-1.5 text-xs font-semibold text-[#9a7b44]">
                     {area.statutes}
                   </p>
 
@@ -802,98 +1020,68 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 4-STEP HOW IT WORKS (LIGHT SUBTLE SECTION) */}
-        <section className="border-t border-slate-200 bg-[#f2f4f8] py-16 sm:py-20">
-          <div className="page-container">
-            <RevealOnScroll className="mx-auto max-w-2xl text-center">
-              <p className="section-label">{t.home.archLabel}</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
-                {t.home.archTitle}
+        {/* BAND 7: FAQ + WARM IVORY WORKSPACE CONVERSION (#auth) */}
+        <section className="border-t border-[#e2dacb] bg-white py-16 sm:py-20">
+          <div className="page-container max-w-3xl">
+            <RevealOnScroll className="text-center">
+              <p className="section-label">{t.home.faqLabel}</p>
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
+                {t.home.faqTitle}
               </h2>
               <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
-                {t.home.archSubtitle}
+                {t.home.faqSubtitle}
               </p>
             </RevealOnScroll>
 
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {localizedSteps.map((step, idx) => (
-                <RevealOnScroll key={step.num} delayMs={idx * 75} className="h-full">
-                  <div className="kanoon-card card-3d-tilt h-full group p-6">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#eff6ff] text-xs font-bold text-[#1d4ed8] border border-blue-200/70 transition group-hover:bg-[#0f2342] group-hover:text-white">
-                      {step.num}
-                    </span>
-                    <h3 className="mt-4 text-[17px] font-bold text-[#0f2342]">
-                      {step.title}
-                    </h3>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">{step.desc}</p>
+            <RevealOnScroll delayMs={70} className="mt-10 space-y-3">
+              {localizedFaqs.map((faq, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-[#e5dfd4] bg-[#faf7f2] transition-all overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      className="flex w-full items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-[#101d32]"
+                    >
+                      <span>{faq.q}</span>
+                      <span className="ml-3 shrink-0 text-slate-500">
+                        {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                      </span>
+                    </button>
+
+                    {isOpen && (
+                      <div className="border-t border-[#e5dfd4] bg-white p-5 text-sm leading-relaxed text-[#475569]">
+                        {faq.a}
+                      </div>
+                    )}
                   </div>
-                </RevealOnScroll>
-              ))}
-            </div>
+                );
+              })}
+            </RevealOnScroll>
           </div>
         </section>
 
-        {/* FREQUENTLY ASKED QUESTIONS */}
-        <section className="page-container py-16 sm:py-20">
-          <RevealOnScroll className="mx-auto max-w-2xl text-center">
-            <p className="section-label">{t.home.faqLabel}</p>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#0f2342] sm:text-4xl">
-              {t.home.faqTitle}
-            </h2>
-            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
-              {t.home.faqSubtitle}
-            </p>
-          </RevealOnScroll>
-
-          <RevealOnScroll delayMs={70} className="mx-auto mt-10 max-w-3xl space-y-3">
-            {localizedFaqs.map((faq, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={idx}
-                  className="rounded-2xl border border-slate-200 bg-white transition-all overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-[#0f2342]"
-                  >
-                    <span>{faq.q}</span>
-                    <span className="ml-3 shrink-0 text-slate-400">
-                      {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    </span>
-                  </button>
-
-                  {isOpen && (
-                    <div className="border-t border-slate-100 bg-[#faf9f6] p-5 text-sm leading-relaxed text-[#475569]">
-                      {faq.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </RevealOnScroll>
-        </section>
-
-        {/* WORKSPACE ENTRY & REGISTRATION (#auth) */}
-        <section id="auth" className="border-t border-slate-200/80 bg-white py-16 sm:py-20">
+        <section id="auth" className="border-t border-[#e2dacb] bg-[#f3eee5] py-16 sm:py-20">
           <div className="page-container">
             <div className="grid items-center gap-10 lg:grid-cols-12">
               <RevealOnScroll className="lg:col-span-6">
-                <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#0f766e] border border-emerald-200">
+                <span className="inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#286c66] border border-[#286c66]/30">
                   {t.home.startFreeBadge}
                 </span>
-                <h2 className="font-editorial mt-4 text-3xl font-bold tracking-tight text-[#0f2342] sm:text-4xl">
+                <h2 className="font-editorial mt-4 text-3xl font-bold tracking-tight text-[#101d32] sm:text-4xl">
                   {t.home.startTitle}
                 </h2>
                 <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#475569] max-w-lg">
                   {t.home.startSubtitle}
                 </p>
 
-                <div className="mt-7 space-y-3 max-w-md text-sm text-[#111827]">
+                <div className="mt-7 space-y-3 max-w-md text-sm text-[#101d32]">
                   {homeData.authBullets.map((bullet, idx) => (
                     <div key={idx} className="flex items-start gap-2.5">
-                      <CheckCircle2 size={18} className="mt-0.5 text-[#0f766e] shrink-0" />
+                      <CheckCircle2 size={18} className="mt-0.5 text-[#286c66] shrink-0" />
                       <span>{bullet}</span>
                     </div>
                   ))}
@@ -908,13 +1096,13 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Light Frosted Back to Top Pill */}
+      {/* Hybrid Back to Top Pill */}
       {showScrollTop && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-4 py-2.5 text-xs font-semibold text-[#0f2342] shadow-lg backdrop-blur-md transition-all duration-200 hover:border-[#1d4ed8] hover:text-[#1d4ed8]"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#101d32]/95 px-4 py-2.5 text-xs font-semibold text-[#e6cf9f] shadow-xl backdrop-blur-md transition-all duration-200 hover:bg-[#16253f]"
         >
           <ArrowUp size={14} />
           <span>{t.home.topBtn}</span>

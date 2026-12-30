@@ -63,21 +63,22 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
       <Nav />
 
       <main className="flex-1">
-        <section className="border-b border-slate-200/80 bg-white py-10 sm:py-12">
-          <div className="page-container text-center max-w-3xl">
+        <section className="relative overflow-hidden bg-[#101d32] py-12 text-[#f3eee5]">
+          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
+          <div className="relative page-container text-center max-w-3xl">
             <div className="mb-4 flex justify-center">
-              <PageBreadcrumb items={[{ label: "Contact" }]} />
+              <PageBreadcrumb dark items={[{ label: "Contact" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3.5 py-1 text-xs font-semibold text-[#0f2342]">
-              <MessageSquare size={14} className="text-[#1d4ed8]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-3.5 py-1 text-xs font-semibold text-[#e6cf9f]">
+              <MessageSquare size={14} className="text-[#d4b47a]" />
               <span>Support & Verification Desk</span>
             </div>
-            <h1 className="font-editorial mt-3 text-3xl sm:text-4xl font-bold text-[#0f2342]">{t.pages.contactHeroTitle}</h1>
-            <p className="mt-2.5 text-sm sm:text-base text-[#475569]">
+            <h1 className="font-editorial mt-3 text-3xl sm:text-4xl font-bold text-[#f3eee5]">{t.pages.contactHeroTitle}</h1>
+            <p className="mt-2.5 text-sm sm:text-base text-slate-300">
               Questions about Bar Council verification, citizen support, or feedback? Send a message directly to our team.
             </p>
           </div>

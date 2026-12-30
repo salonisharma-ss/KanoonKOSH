@@ -657,19 +657,19 @@ export default function AuthForm({
   }
 
   return (
-    <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-900/5 sm:p-8">
+    <div className="w-full max-w-xl rounded-3xl border border-[#e5dfd4] bg-white p-6 shadow-xl shadow-[#101d32]/10 sm:p-8">
       {/* Header */}
       <div className="mb-5">
         <div className="flex items-center justify-between">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
             <Scale size={22} />
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#0f766e] border border-emerald-200">
-            <ShieldCheck size={14} /> {t.auth.badge}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3eee5] px-3 py-1 text-xs font-semibold text-[#101d32] border border-[#e5dfd4]">
+            <ShieldCheck size={14} className="text-[#286c66]" /> {t.auth.badge}
           </span>
         </div>
 
-        <h2 className="font-editorial mt-4 text-2xl sm:text-[26px] font-bold tracking-tight text-[#0f2342]">
+        <h2 className="font-editorial mt-4 text-2xl sm:text-[26px] font-bold tracking-tight text-[#101d32]">
           {needsProfileCompletion
             ? t.auth.finishSetupTitle
             : isSignUp
@@ -720,7 +720,7 @@ export default function AuthForm({
         <label className="label text-xs font-semibold text-[#334155]">
           {isSignUp || needsProfileCompletion ? t.auth.registerAs : t.auth.loginPortal}
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl bg-[#f2f4f8] p-1.5 border border-slate-200">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl bg-[#f3eee5] p-1.5 border border-[#e5dfd4]">
           <button
             type="button"
             onClick={() => {
@@ -729,8 +729,8 @@ export default function AuthForm({
             }}
             className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
               roleSelection === "citizen"
-                ? "bg-white text-[#0f2342] shadow-xs border border-slate-200"
-                : "text-[#475569] hover:text-[#0f2342]"
+                ? "bg-white text-[#101d32] shadow-xs border border-[#e5dfd4]"
+                : "text-[#475569] hover:text-[#101d32]"
             }`}
           >
             <UserCheck size={15} className={roleSelection === "citizen" ? "text-[#1d4ed8]" : ""} />
@@ -744,11 +744,11 @@ export default function AuthForm({
             }}
             className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
               roleSelection === "advocate"
-                ? "bg-white text-[#0f2342] shadow-xs border border-slate-200"
-                : "text-[#475569] hover:text-[#0f2342]"
+                ? "bg-white text-[#101d32] shadow-xs border border-[#e5dfd4]"
+                : "text-[#475569] hover:text-[#101d32]"
             }`}
           >
-            <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#b45309]" : ""} />
+            <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#b99a62]" : ""} />
             <span className="truncate">{t.auth.lawyerTab}</span>
           </button>
         </div>
@@ -1090,8 +1090,8 @@ export default function AuthForm({
                       onClick={() => toggleSpecialization(area)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                         active
-                          ? "bg-[#081a33] text-white"
-                          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          ? "bg-[#101d32] text-[#f3eee5]"
+                          : "border border-[#e5dfd4] bg-white text-[#475569] hover:bg-[#faf7f2]"
                       }`}
                     >
                       {active ? "✓ " : ""}

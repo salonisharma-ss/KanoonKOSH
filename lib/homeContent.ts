@@ -192,7 +192,7 @@ export const HOME_CONTENT: Record<
         label: "Lawyers & Advocates",
         headline: "Research faster, draft smarter, and manage chambers with ease.",
         subtext: "Designed specifically for independent advocates and legal chambers handling daily civil, criminal, and motor accident matters.",
-        image: "/images/persona-advocates.svg",
+        image: "/images/law-library-books.jpg",
         points: [
           "Grounded Indian Kanoon precedent research with direct citation verification",
           "Assisted drafting studio for legal demand notices and claim petitions",
@@ -207,7 +207,7 @@ export const HOME_CONTENT: Record<
         label: "Citizens & Individuals",
         headline: "Plain-language answers for everyday legal issues.",
         subtext: "Navigate rent notices, consumer defect claims, and motor accident compensation without paying for a consultation just to understand a letter.",
-        image: "/images/citizen-help.jpg.avif",
+        image: "/images/legal-signing.jpg",
         points: [
           "Ask any legal question in plain English or Hindi and get simple step-by-step guidance",
           "Notice & Document Summarizer highlighting your rights, deadlines, and action items",
@@ -222,7 +222,7 @@ export const HOME_CONTENT: Record<
         label: "Law Firms",
         headline: "Standardize research, drafting, and client intake across your practice.",
         subtext: "Empower associates, legal researchers, and partners with unified matter briefs, grounded case citations, and centralized CRM records.",
-        image: "/images/persona-firms.svg",
+        image: "/images/main.jpg",
         points: [
           "Consistent research briefs grounded in verified Supreme Court & High Court cases",
           "Template-assisted notice and pleading generation across dispute practice groups",
@@ -446,7 +446,7 @@ export const HOME_CONTENT: Record<
         label: "वकील और अधिवक्ता",
         headline: "तेज़ रिसर्च, स्मार्ट ड्राफ्टिंग और आसान चैंबर प्रबंधन।",
         subtext: "स्वतंत्र अधिवक्ताओं और कानूनी चैंबरों के दैनिक दीवानी, आपराधिक और MACT मामलों के लिए विशेष रूप से डिज़ाइन किया गया।",
-        image: "/images/persona-advocates.svg",
+        image: "/images/law-library-books.jpg",
         points: [
           "सत्यापित केस उद्धरणों के साथ ग्राउंडेड भारतीय कानून रिसर्च",
           "कानूनी डिमांड नोटिस और क्लेम याचिकाओं के लिए असिस्टेड ड्राफ्टिंग",
@@ -461,7 +461,7 @@ export const HOME_CONTENT: Record<
         label: "नागरिक और आम उपयोगकर्ता",
         headline: "रोज़मर्रा की कानूनी समस्याओं के लिए सरल भाषा में उत्तर।",
         subtext: "किरायेदारी नोटिस, उपभोक्ता शिकायत और दुर्घटना मुआवज़े को बिना उलझन के आसानी से समझें।",
-        image: "/images/citizen-help.jpg.avif",
+        image: "/images/legal-signing.jpg",
         points: [
           "हिंदी या अंग्रेज़ी में सवाल पूछें और स्पष्ट कदम-दर-कदम मार्गदर्शन पाएं",
           "नोटिस व दस्तावेज़ सारांश जिससे अधिकार, समयसीमा और जरूरी कदम पता चलें",
@@ -476,7 +476,7 @@ export const HOME_CONTENT: Record<
         label: "लॉ फर्म्स (Law Firms)",
         headline: "अपनी प्रैक्टिस में रिसर्च, ड्राफ्टिंग और क्लाइंट प्रबंधन को एकीकृत करें।",
         subtext: "एसोसिएट्स और पार्टनर्स को एक साझा केस वर्कस्पेस, सत्यापित फैसलों और केंद्रीकृत CRM से सशक्त बनाएं।",
-        image: "/images/persona-firms.svg",
+        image: "/images/main.jpg",
         points: [
           "सुप्रीम कोर्ट और हाई कोर्ट के फैसलों पर आधारित सुसंगत रिसर्च ब्रीफ",
           "विवादों के लिए नोटिस और प्लीडिंग टेम्पलेट व PDF एक्सपोर्ट",

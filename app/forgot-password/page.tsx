@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useAction } from "convex/react";
 import { useState } from "react";
-import { Mail, ArrowLeft, ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
+import { Mail, ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
 import { api } from "@/convex/_generated/api";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
+import AuthPortalShell from "@/components/AuthPortalShell";
 import FriendlyErrorBanner from "@/components/FriendlyErrorBanner";
 import { useLanguage } from "@/components/LanguageProvider";
 import { FriendlyErrorInfo, toStructuredFriendlyError } from "@/lib/errorMessage";
@@ -52,30 +51,19 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
-      <Nav />
-
-      <main className="page-container flex-1 py-12 flex items-center justify-center">
-        <div className="w-full max-w-md space-y-5">
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
-          >
-            <ArrowLeft size={14} />
-            <span>{t.pages.backToLogin}</span>
-          </Link>
-
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-lg shadow-slate-900/5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
-                <KeyRound size={22} />
-              </div>
-              <span className="badge text-[11px] font-semibold">
-                <ShieldCheck size={12} className="mr-1" /> {hi ? "सुरक्षित रिकवरी" : "Secure Recovery"}
-              </span>
+    <AuthPortalShell backHref="/login" backLabel={t.pages.backToLogin}>
+      <div className="w-full max-w-md">
+        <div className="rounded-3xl border border-[#e5dfd4] bg-white p-6 sm:p-8 shadow-xl shadow-[#101d32]/10">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
+              <KeyRound size={22} />
             </div>
+            <span className="inline-flex items-center rounded-full border border-[#e5dfd4] bg-[#f3eee5] px-3 py-1 text-[11px] font-semibold text-[#101d32]">
+              <ShieldCheck size={12} className="mr-1 text-[#286c66]" /> {hi ? "सुरक्षित रिकवरी" : "Secure Recovery"}
+            </span>
+          </div>
 
-            <h1 className="font-editorial text-2xl font-bold text-[#0f2342]">{t.pages.forgotTitle}</h1>
+          <h1 className="font-editorial text-2xl font-bold text-[#101d32]">{t.pages.forgotTitle}</h1>
             <p className="mt-1.5 text-sm text-[#475569]">
               {t.pages.forgotSub}
             </p>
@@ -149,9 +137,6 @@ export default function ForgotPasswordPage() {
             )}
           </div>
         </div>
-      </main>
-
-      <Footer />
-    </div>
+    </AuthPortalShell>
   );
 }

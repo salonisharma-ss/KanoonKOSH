@@ -5,15 +5,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: "#0f2342",
-        blue: "#1d4ed8",
-        gold: "#b45309",
-        ink: "#111827",
-        canvas: "#faf9f6",
+        navy: "#101d32",
+        midnight: "#0a1322",
+        ivory: "#f3eee5",
+        canvas: "#faf7f2",
         surface: "#ffffff",
         subtle: "#f2f4f8",
+        gold: "#b99a62",
+        steel: "#315c82",
+        jade: "#286c66",
+        royal: "#1d4ed8",
+        ink: "#111827",
         muted: "#475569",
-        success: "#0f766e",
+        success: "#286c66",
       },
       fontFamily: {
         sans: [

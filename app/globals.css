@@ -8,20 +8,24 @@
   color-scheme: light;
   --font-ui: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
   --font-editorial: "Newsreader", Georgia, "Times New Roman", serif;
-  --navy-dark: #0b1930;
-  --navy: #0f2342;
-  --navy-card: #13294b;
+  --navy-dark: #0a1322;
+  --navy: #101d32;
+  --navy-card: #16253f;
+  --steel: #315c82;
+  --teal: #286c66;
+  --gold: #b99a62;
+  --gold-bright: #d4b47a;
+  --gold-soft: #f7f0e2;
   --blue: #1d4ed8;
   --blue-hover: #1e40af;
   --blue-soft: #eff6ff;
-  --gold: #b45309;
-  --gold-soft: #fef3c7;
-  --canvas: #faf9f6;
+  --ivory: #f3eee5;
+  --canvas: #faf7f2;
   --surface: #ffffff;
   --surface-subtle: #f2f4f8;
   --ink: #111827;
   --ink-secondary: #475569;
-  --border: #e2e8f0;
+  --border: #e2ddd3;
 }
 
 * {
@@ -78,39 +82,69 @@ textarea:focus-visible,
   background: #94a3b8;
 }
 
-/* Kanoon-AI Style Professional Cards */
+/* Primary Hybrid Cards */
 .kanoon-card, .card {
   border-radius: 1rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e5dfd4;
   background-color: #ffffff;
   padding: 1.5rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
-  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 2px 8px -2px rgba(16, 29, 50, 0.06), 0 1px 2px -1px rgba(16, 29, 50, 0.04);
+  transition: border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 a.kanoon-card:hover,
 button.kanoon-card:hover,
 .card-interactive:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+  border-color: #b99a62;
+  box-shadow: 0 16px 34px -10px rgba(16, 29, 50, 0.14), 0 4px 12px -4px rgba(185, 154, 98, 0.14);
   transform: translateY(-2px);
 }
 
-/* Dark Section Cards */
+.kanoon-card-ivory {
+  border-radius: 1rem;
+  border: 1px solid #e2dacb;
+  background-color: #f3eee5;
+  padding: 1.5rem;
+  color: #101d32;
+}
+
+/* Midnight Navy Surface Cards (Stripe / Linear / Legora layered contrast) */
 .kanoon-card-dark {
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background-color: #0d1c32;
+  border: 1px solid rgba(185, 154, 98, 0.22);
+  background: linear-gradient(155deg, #16253f 0%, #101d32 100%);
   padding: 1.5rem;
-  color: #ffffff;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-  transition: all 0.2s ease;
+  color: #f3eee5;
+  box-shadow: 0 16px 36px -14px rgba(6, 12, 24, 0.55);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
 
 .kanoon-card-dark:hover {
-  border-color: rgba(147, 197, 253, 0.4);
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7);
+  border-color: rgba(185, 154, 98, 0.55);
+  box-shadow: 0 24px 48px -16px rgba(6, 12, 24, 0.75);
   transform: translateY(-2px);
+}
+
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #c6a86f 0%, #a8874c 100%);
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #0a1322;
+  transition: all 0.18s ease;
+  cursor: pointer;
+  box-shadow: 0 4px 14px -2px rgba(185, 154, 98, 0.35);
+}
+
+.btn-gold:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -4px rgba(185, 154, 98, 0.45);
 }
 
 /* Primary Button */
@@ -373,14 +407,21 @@ textarea:focus-visible {
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #b45309;
+  color: #9a7b44;
+}
+
+.bg-judicial-grid {
+  background-image:
+    linear-gradient(to right, rgba(185, 154, 98, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(185, 154, 98, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
 .glass-panel-light {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(250, 247, 242, 0.92);
   backdrop-filter: blur(14px);
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 12px 32px -12px rgba(15, 35, 66, 0.12);
+  border: 1px solid #e2dacb;
+  box-shadow: 0 14px 36px -12px rgba(16, 29, 50, 0.16);
 }
 
 /* 3D Hero Background Gliding Animation */
@@ -417,10 +458,10 @@ textarea:focus-visible {
 }
 
 .glass-panel-dark {
-  background: linear-gradient(145deg, rgba(15, 35, 66, 0.92), rgba(15, 35, 66, 0.97));
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(147, 197, 253, 0.25);
-  box-shadow: 0 18px 40px -16px rgba(15, 35, 66, 0.3);
+  background: linear-gradient(145deg, rgba(16, 29, 50, 0.92), rgba(10, 19, 34, 0.96));
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(185, 154, 98, 0.34);
+  box-shadow: 0 22px 48px -16px rgba(6, 12, 24, 0.55);
 }
 
 /* Subtle Hero Entrance & Scroll-Triggered Motion Utilities */

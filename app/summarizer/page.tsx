@@ -451,6 +451,7 @@ export default function SummarizerPage() {
 
   return (
     <WorkspaceShell
+      variant={mode === "advocate" ? "advocate" : "citizen"}
       roleLabel={
         mode === "advocate"
           ? hi ? "अधिवक्ता चैंबर्स" : "Advocate Chambers"
@@ -470,24 +471,44 @@ export default function SummarizerPage() {
       activeId="summarizer"
     >
       <div className="space-y-6">
-        {/* Clean Light Workspace Header */}
-        <section className="kanoon-card p-6 sm:p-7">
+        {/* Mode-Differentiated Summarizer Header (Midnight for Advocate, Warm Ivory for Citizen) */}
+        <section
+          className={
+            mode === "advocate"
+              ? "kanoon-card-dark p-6 sm:p-7"
+              : "kanoon-card-ivory border-[#e5dfd4] p-6 sm:p-7"
+          }
+        >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
-                <FileSearch size={14} className="text-[#1d4ed8]" />
+              <div
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  mode === "advocate"
+                    ? "border-[#b99a62]/40 bg-[#b99a62]/15 text-[#e6cf9f]"
+                    : "border-[#e5dfd4] bg-white text-[#101d32]"
+                }`}
+              >
+                <FileSearch size={14} className={mode === "advocate" ? "text-[#d4b47a]" : "text-[#286c66]"} />
                 <span>
                   {hi
                     ? "कानूनी दस्तावेज़ सारांशक · 1,000 पृष्ठों तक"
                     : "Legal Document Summarizer · Up to 1,000 Pages"}
                 </span>
               </div>
-              <h1 className="font-editorial mt-3 text-2xl sm:text-3xl font-bold text-[#0f2342]">
+              <h1
+                className={`font-editorial mt-3 text-2xl sm:text-3xl font-bold ${
+                  mode === "advocate" ? "text-[#f3eee5]" : "text-[#101d32]"
+                }`}
+              >
                 {mode === "advocate"
                   ? t.pages.summarizerTitleLawyer
                   : t.pages.summarizerTitleCitizen}
               </h1>
-              <p className="mt-1.5 text-sm text-[#475569] max-w-2xl leading-relaxed">
+              <p
+                className={`mt-1.5 text-sm max-w-2xl leading-relaxed ${
+                  mode === "advocate" ? "text-slate-300" : "text-[#475569]"
+                }`}
+              >
                 {mode === "advocate"
                   ? hi
                     ? "अधिवक्ता मोड: अधिनियम, धाराएं, BNS/BNSS/BSA प्रावधान, तथ्य, जोखिम और समय-सीमा निकालें — Word या PDF में डाउनलोड करें।"
@@ -497,13 +518,19 @@ export default function SummarizerPage() {
                     : "Client Simplified Mode: Upload legal notices or contracts (up to 1,000 pages) and get plain-language explanations in Hindi, English, or side-by-side."}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-[#faf9f6] px-4 py-2 text-xs font-semibold self-start">
+            <div
+              className={`rounded-xl border px-4 py-2 text-xs font-semibold self-start ${
+                mode === "advocate"
+                  ? "border-[#b99a62]/40 bg-[#0a1322] text-[#e6cf9f]"
+                  : "border-[#e5dfd4] bg-white text-[#286c66]"
+              }`}
+            >
               {mode === "advocate" ? (
-                <span className="text-[#b45309]">
+                <span>
                   {hi ? "अधिवक्ता मोड · धाराएं और केस तथ्य" : "Advocate Mode · Acts & Sections"}
                 </span>
               ) : (
-                <span className="text-[#0f766e]">
+                <span>
                   {hi ? "नागरिक मोड · सरल भाषा" : "Client Mode · Simple Terms"}
                 </span>
               )}

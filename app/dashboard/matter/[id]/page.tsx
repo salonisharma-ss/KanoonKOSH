@@ -34,6 +34,7 @@ export default function MatterPage() {
   return (
     <RoleGuard requiredRole="advocate">
       <WorkspaceShell
+        variant="advocate"
         roleLabel={hi ? "वकील चैंबर्स" : "Advocate Chambers"}
         workspaceTitle={hi ? "मामला शोध एवं केस फ़ाइल" : "Matter Research & Case File"}
         workspaceSubtitle={

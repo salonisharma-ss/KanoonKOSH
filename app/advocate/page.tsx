@@ -49,6 +49,7 @@ export default function AdvocatePortalPage() {
   return (
     <RoleGuard requiredRole="advocate">
       <WorkspaceShell
+        variant="advocate"
         roleLabel="Advocate Chambers"
         workspaceTitle="Public Chamber Profile Editor"
         workspaceSubtitle="Maintain your verified directory profile, consultation availability, and languages"

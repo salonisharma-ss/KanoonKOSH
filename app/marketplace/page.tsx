@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
 import { api } from "@/convex/_generated/api";
@@ -237,27 +238,37 @@ export default function MarketplacePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
       <Nav />
 
       <main className="flex-1">
-        {/* Serene Light Header */}
-        <section className="border-b border-slate-200/80 bg-white py-9 sm:py-11">
-          <div className="page-container max-w-4xl">
+        {/* Midnight Institutional Chambers Header with Consultation Visual */}
+        <section className="relative overflow-hidden bg-[#101d32] py-10 sm:py-12 text-[#f3eee5]">
+          <Image
+            src="/images/advocate-consultation.jpg"
+            alt="Advocate and Client Legal Consultation"
+            fill
+            priority
+            className="object-cover object-center opacity-20"
+          />
+          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-35" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#101d32] via-[#101d32]/90 to-[#101d32]/70" />
+
+          <div className="relative page-container max-w-4xl">
             <div className="mb-3">
-              <PageBreadcrumb items={[{ label: "Lawyer Chamber" }]} />
+              <PageBreadcrumb dark items={[{ label: "Lawyer Chamber" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#faf9f6] px-3 py-1 text-xs font-semibold text-[#0f2342]">
-              <Award size={13} className="text-[#0f766e]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-3 py-1 text-xs font-semibold text-[#e6cf9f]">
+              <Award size={13} className="text-[#d4b47a]" />
               <span>Neutral Advocate Directory &amp; Public Court Rolls</span>
             </div>
 
-            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#0f2342]">
+            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#f3eee5]">
               {t.pages.marketplaceHeroTitle}
             </h1>
 
-            <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#475569]">
-              Browse <strong className="text-[#0f2342]">Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations &amp; message directly) separately from <strong className="text-[#0f2342]">Publicly Discovered Advocates</strong> sourced from attributed public bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
+            <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-slate-300">
+              Browse <strong className="text-[#f3eee5]">Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations &amp; message directly) separately from <strong className="text-[#f3eee5]">Publicly Discovered Advocates</strong> sourced from attributed public bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
             </p>
           </div>
         </section>

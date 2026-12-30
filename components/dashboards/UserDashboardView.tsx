@@ -164,6 +164,7 @@ export default function UserDashboardView() {
 
   return (
     <WorkspaceShell
+      variant="citizen"
       roleLabel={t.dashboards.clientPortalLabel}
       workspaceTitle={activeTabMeta?.label || "Client Legal Workspace"}
       workspaceSubtitle={`${me?.name || "Client"}${me?.city ? ` · ${me.city}` : ""} · ${t.dashboards.clientActiveBadge}`}
@@ -192,12 +193,12 @@ export default function UserDashboardView() {
       }
     >
       <div className="space-y-6">
-        {/* Clean Light Personalized Client Header */}
+        {/* Warm Ivory Personalized Citizen Header */}
         {activeTab === "overview" && (
-          <section className="kanoon-card p-6 sm:p-7">
+          <section className="kanoon-card-ivory border-[#e5dfd4] p-6 sm:p-7">
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
               <div className="flex items-start gap-4">
-                <div className="h-14 w-14 rounded-2xl border border-slate-200 bg-[#eff6ff] flex items-center justify-center overflow-hidden shrink-0 font-bold text-base text-[#1d4ed8]">
+                <div className="h-14 w-14 rounded-2xl border border-[#b99a62]/45 bg-[#f3eee5] flex items-center justify-center overflow-hidden shrink-0 font-bold text-base text-[#101d32]">
                   {me?.photoUrl ? (
                     <img
                       src={me.photoUrl}
@@ -205,12 +206,12 @@ export default function UserDashboardView() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <UserCheck size={22} />
+                    <UserCheck size={22} className="text-[#286c66]" />
                   )}
                 </div>
                 <div>
-                  <p className="section-label">{t.dashboards.clientPortalLabel}</p>
-                  <h2 className="font-editorial mt-1 text-2xl sm:text-3xl font-bold text-[#0f2342]">
+                  <p className="section-label text-[#286c66]">{t.dashboards.clientPortalLabel}</p>
+                  <h2 className="font-editorial mt-1 text-2xl sm:text-3xl font-bold text-[#101d32]">
                     {t.dashboards.clientWelcomePrefix}, {me?.name || "KanoonKOSH Client"}
                   </h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#475569]">

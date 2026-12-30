@@ -158,6 +158,7 @@ export default function LawyerDashboardView() {
 
   return (
     <WorkspaceShell
+      variant="advocate"
       roleLabel={
         me.role === "firm_admin"
           ? hi
@@ -176,46 +177,48 @@ export default function LawyerDashboardView() {
         <div className="hidden md:flex items-center gap-2">
           <Link
             href="/dashboard/leads"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0f2342] hover:bg-[#f2f4f8] transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#e5dfd4] bg-white px-3 py-1.5 text-xs font-semibold text-[#101d32] hover:bg-[#f3eee5] transition"
           >
-            <Users size={13} className="text-[#1d4ed8]" />
+            <Users size={13} className="text-[#286c66]" />
             <span>{t.dashboards.consentedLeads}</span>
           </Link>
         </div>
       }
     >
       <div className="space-y-6">
-        {/* Clean Light Practice Chambers Header */}
+        {/* Authoritative Midnight Navy Advocate Chambers Header */}
         {activeTab === "overview" && (
-          <section className="kanoon-card p-6 sm:p-7">
+          <section className="kanoon-card-dark p-6 sm:p-7">
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eff6ff] text-[#1d4ed8]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#b99a62]/45 bg-[#1a2e4d] text-[#d4b47a]">
                     <Briefcase size={15} />
                   </span>
-                  <p className="section-label">{t.dashboards.lawyerSuiteLabel}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#d4b47a]">
+                    {t.dashboards.lawyerSuiteLabel}
+                  </p>
                 </div>
 
-                <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0f2342]">
+                <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#f3eee5]">
                   {me.firmName}
                 </h2>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#475569]">
-                  <span className="font-medium text-[#0f2342]">{me.name || me.email}</span>
-                  <span className="text-slate-300">•</span>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                  <span className="font-semibold text-[#f3eee5]">{me.name || me.email}</span>
+                  <span className="text-white/25">•</span>
                   {isVerified ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[#0f766e] font-semibold border border-emerald-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200 font-semibold border border-emerald-400/35">
                       <ShieldCheck size={13} /> {t.dashboards.verifiedBadge}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[#b45309] font-semibold border border-amber-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#b99a62]/20 px-2.5 py-0.5 text-[#e6cf9f] font-semibold border border-[#b99a62]/45">
                       <AlertCircle size={13} /> {t.dashboards.pendingBadge}
                     </span>
                   )}
                   {lawyerProfile?.bciEnrolmentNo && (
                     <>
-                      <span className="text-slate-300">•</span>
+                      <span className="text-white/25">•</span>
                       <span>BCI: {lawyerProfile.bciEnrolmentNo}</span>
                     </>
                   )}

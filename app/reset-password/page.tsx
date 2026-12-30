@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAction } from "convex/react";
 import {
-  ArrowLeft,
   CheckCircle2,
   AlertCircle,
   LockKeyhole,
@@ -15,8 +13,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
+import AuthPortalShell from "@/components/AuthPortalShell";
 import { useLanguage } from "@/components/LanguageProvider";
 import { toUserFriendlyError } from "@/lib/errorMessage";
 
@@ -66,25 +63,14 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#111827]">
-      <Nav />
+    <AuthPortalShell backHref="/login" backLabel={t.pages.backToLogin}>
+      <div className="w-full max-w-md">
+        <div className="rounded-3xl border border-[#e5dfd4] bg-white p-6 sm:p-8 shadow-xl shadow-[#101d32]/10">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a] mb-4">
+            <LockKeyhole size={22} />
+          </div>
 
-      <main className="page-container flex-1 py-12 flex items-center justify-center">
-        <div className="w-full max-w-md space-y-5">
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d4ed8] hover:underline"
-          >
-            <ArrowLeft size={14} />
-            <span>{t.pages.backToLogin}</span>
-          </Link>
-
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-lg shadow-slate-900/5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8] mb-4">
-              <LockKeyhole size={22} />
-            </div>
-
-            <h1 className="font-editorial text-2xl font-bold text-[#0f2342]">{t.pages.resetTitle}</h1>
+          <h1 className="font-editorial text-2xl font-bold text-[#101d32]">{t.pages.resetTitle}</h1>
             <p className="mt-1.5 text-sm text-[#475569]">
               Enter your email, reset token, and your new password.
             </p>
@@ -197,16 +183,13 @@ function ResetPasswordForm() {
             )}
           </div>
         </div>
-      </main>
-
-      <Footer />
-    </div>
+    </AuthPortalShell>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#f8fafc]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#faf7f2]" />}>
       <ResetPasswordForm />
     </Suspense>
   );

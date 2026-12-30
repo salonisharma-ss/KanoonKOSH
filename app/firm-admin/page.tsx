@@ -14,6 +14,7 @@ export default function FirmAdminPage() {
   return (
     <RoleGuard requiredRole="advocate">
       <WorkspaceShell
+        variant="advocate"
         roleLabel="Law Firm Admin"
         workspaceTitle="Law Firm Operations Console"
         workspaceSubtitle="Manage advocates, assign matters & tasks, govern firm documents, and audit compliance"
