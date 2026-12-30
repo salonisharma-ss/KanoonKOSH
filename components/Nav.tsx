@@ -177,7 +177,7 @@ export default function Nav() {
           : "border-b border-white/10 bg-[#101d32] backdrop-blur-sm"
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2.5 transition shrink-0">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#b99a62]/40 bg-white/10 text-[#d4b47a] shadow-xs">
@@ -191,11 +191,11 @@ export default function Nav() {
         {/* Judicial-Portal Inspired Primary Navigation */}
         <nav
           aria-label={lang === "HI" ? "मुख्य नेविगेशन" : "Primary Navigation"}
-          className="hidden items-center gap-1 lg:flex"
+          className="hidden items-center gap-0.5 xl:gap-1 lg:flex shrink-0"
         >
           <Link
             href="/"
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            className={`rounded-xl px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
               pathname === "/"
                 ? "text-[#f3eee5] bg-white/15 border border-white/10"
                 : "text-slate-300 hover:text-white hover:bg-white/10"
@@ -211,7 +211,7 @@ export default function Nav() {
               aria-expanded={openMenu === "services"}
               aria-haspopup="true"
               onClick={() => setOpenMenu((m) => (m === "services" ? null : "services"))}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+              className={`inline-flex items-center gap-1 rounded-xl px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                 isServicesActive || openMenu === "services"
                   ? "text-[#f3eee5] bg-white/15 border border-white/10"
                   : "text-slate-300 hover:text-white hover:bg-white/10"
@@ -259,7 +259,7 @@ export default function Nav() {
 
           <Link
             href="/marketplace"
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            className={`rounded-xl px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
               pathname === "/marketplace" || pathname.startsWith("/marketplace/")
                 ? "text-[#f3eee5] bg-white/15 border border-white/10"
                 : "text-slate-300 hover:text-white hover:bg-white/10"
@@ -275,7 +275,7 @@ export default function Nav() {
               aria-expanded={openMenu === "resources"}
               aria-haspopup="true"
               onClick={() => setOpenMenu((m) => (m === "resources" ? null : "resources"))}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+              className={`inline-flex items-center gap-1 rounded-xl px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                 isResourcesActive || openMenu === "resources"
                   ? "text-[#f3eee5] bg-white/15 border border-white/10"
                   : "text-slate-300 hover:text-white hover:bg-white/10"
@@ -323,7 +323,7 @@ export default function Nav() {
 
           <Link
             href="/pricing"
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            className={`rounded-xl px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
               pathname === "/pricing" || pathname.startsWith("/pricing/")
                 ? "text-[#f3eee5] bg-white/15 border border-white/10"
                 : "text-slate-300 hover:text-white hover:bg-white/10"

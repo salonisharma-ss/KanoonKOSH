@@ -110,11 +110,7 @@ export default function UpdatesPage() {
             <div className="mb-3">
               <PageBreadcrumb dark items={[{ label: "Legal Updates" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-3 py-1 text-xs font-semibold text-[#e6cf9f]">
-              <Sparkles size={13} className="text-[#d4b47a]" />
-              <span>{t.pages.updatesHeroBadge}</span>
-            </div>
-            <h1 className="font-editorial mt-3 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-4xl">
+            <h1 className="font-editorial mt-2 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-4xl">
               {t.pages.updatesHeroTitle}
             </h1>
             <p className="mt-2.5 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-300">

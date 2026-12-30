@@ -412,17 +412,9 @@ export default function Home() {
             <div className="grid items-center gap-10 lg:grid-cols-12">
               {/* Left Editorial Copy & Live Legal Search (7 cols) */}
               <div className="lg:col-span-7 text-left">
-                <div
-                  className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-[#b99a62]/35 bg-[#16253f]/90 px-3.5 py-1.5 text-xs font-semibold text-[#e6cf9f]"
-                  style={{ animationDelay: "40ms" }}
-                >
-                  <span className="flex h-2 w-2 rounded-full bg-[#286c66]" />
-                  <span>{t.home.heroBadge}</span>
-                </div>
-
                 <h1
-                  className="hero-reveal-up font-editorial mt-5 text-4xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl lg:text-[54px] leading-[1.09]"
-                  style={{ animationDelay: "100ms" }}
+                  className="hero-reveal-up font-editorial text-4xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl lg:text-[54px] leading-[1.09]"
+                  style={{ animationDelay: "60ms" }}
                 >
                   {t.home.heroTitle1}{" "}
                   <span className="text-[#d4b47a]">
@@ -524,46 +516,32 @@ export default function Home() {
                         fill
                         priority
                         sizes="(max-width: 1024px) 100vw, 42vw"
-                        className="object-cover object-center opacity-85 transition-transform duration-700 ease-out hover:scale-[1.03]"
+                        className="object-cover object-center opacity-90 transition-transform duration-700 ease-out hover:scale-[1.03]"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/35 to-[#101d32]/25" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/20 to-transparent" />
 
-                      {/* Floating Statutory Tag */}
-                      <div className="animate-gentle-float absolute top-3.5 left-3.5 z-10 flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#101d32]/90 px-3 py-1.5 text-xs font-semibold text-[#f3eee5] shadow-lg backdrop-blur-md">
-                        <Scale size={14} className="text-[#d4b47a] shrink-0" />
-                        <span>{lang === "HI" ? "भारतीय कानून संदर्भ" : "Indian Law Grounded"}</span>
-                      </div>
-
-                      {/* Floating DPDP Security Pill */}
-                      <div className="animate-gentle-float-slow absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5 rounded-xl border border-[#286c66]/60 bg-[#0a1322]/90 px-3 py-1.5 text-xs font-semibold text-emerald-200 shadow-lg backdrop-blur-md">
-                        <ShieldCheck size={14} className="shrink-0" />
-                        <span>{lang === "HI" ? "DPDP सुरक्षित" : "Privacy Masked"}</span>
-                      </div>
-
-                      {/* Bottom Interactive Glass Product Snippet */}
-                      <div className="glass-panel-dark absolute bottom-3.5 inset-x-3.5 z-10 rounded-2xl p-4 text-left">
-                        <div className="flex items-start gap-2">
-                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#b99a62]/25 text-[11px] font-bold text-[#e6cf9f]">
-                            Q
-                          </span>
-                          <p className="text-xs sm:text-[13px] font-semibold text-[#f3eee5] leading-snug">
-                            {lang === "HI"
-                              ? "“क्या मकान मालिक बिना 15 दिन के नोटिस के किरायेदार को हटा सकता है?”"
-                              : "“Can a landlord evict a tenant without 15 days notice under TPA?”"}
-                          </p>
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-slate-300 pl-7 leading-relaxed">
-                          <strong className="text-[#d4b47a] font-semibold">
-                            {lang === "HI" ? "धारा 106:" : "Sec. 106 TPA:"}
-                          </strong>{" "}
-                          {lang === "HI"
-                            ? "मासिक किरायेदारी समाप्त करने हेतु 15 दिन का लिखित नोटिस आवश्यक है।"
-                            : "Month-to-month lease termination requires 15 days written notice."}
+                      {/* Bottom Illustrative Workspace Search Preview (No Legal Conclusion) */}
+                      <div className="animate-gentle-float glass-panel-dark absolute bottom-3.5 inset-x-3.5 z-10 rounded-2xl p-4 text-left">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#d4b47a]">
+                          {lang === "HI" ? "कार्यक्षेत्र खोज पूर्वावलोकन" : "Workspace Search Preview"}
                         </p>
-                        <div className="mt-3 pl-7">
+                        <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/15 bg-[#0a1322]/75 px-3 py-2 text-xs text-[#f3eee5]">
+                          <Search size={13} className="text-[#d4b47a] shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {lang === "HI"
+                              ? "किराया अनुबंध, उपभोक्ता विवाद या दस्तावेज़ सारांश खोजें…"
+                              : "Explore statutory sections, notices, or case summaries…"}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-300 leading-snug">
+                            {lang === "HI"
+                              ? "केवल सामान्य कानूनी जानकारी हेतु"
+                              : "General statutory reference only"}
+                          </span>
                           <Link
                             href={gatePortalHref("/citizen")}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b99a62] px-3 py-1.5 text-xs font-bold text-[#0a1322] hover:brightness-105 transition"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b99a62] px-3 py-1.5 text-xs font-bold text-[#0a1322] hover:brightness-105 transition shrink-0"
                           >
                             <span>{t.home.tryCitizenAi}</span>
                             <ArrowRight size={12} />
@@ -574,49 +552,6 @@ export default function Home() {
                   </div>
                 </ScrollParallax>
               </div>
-            </div>
-          </div>
-        </section>
-
-        {/* BAND 2: WARM IVORY INSTITUTIONAL CREDIBILITY RIBBON */}
-        <section className="border-y border-[#e2dacb] bg-[#f3eee5] py-5">
-          <div className="page-container">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs sm:text-[13px]">
-              {[
-                {
-                  icon: Scale,
-                  title: lang === "HI" ? "सुप्रीम व हाई कोर्ट संदर्भ" : "SC & High Court Statutes",
-                  sub: lang === "HI" ? "BNS, BNSS, BSA व केंद्रीय अधिनियम" : "Grounded in official Indian Acts",
-                },
-                {
-                  icon: ShieldCheck,
-                  title: lang === "HI" ? "DPDP Act 2023 गोपनीयता" : "DPDP Act 2023 Privacy",
-                  sub: lang === "HI" ? "AI से पहले पहचान स्वचालित मास्किंग" : "Automatic PII masking before AI",
-                },
-                {
-                  icon: UserCheck,
-                  title: lang === "HI" ? "BCI नियम 36 तटस्थ डायरेक्टरी" : "BCI Rule 36 Neutrality",
-                  sub: lang === "HI" ? "कोई विज्ञापन या शुल्क कमीशन नहीं" : "Non-promotional Bar verification",
-                },
-                {
-                  icon: FileSearch,
-                  title: lang === "HI" ? "द्विभाषी EN / हिन्दी सहायता" : "Bilingual EN & Hindi",
-                  sub: lang === "HI" ? "नागरिकों व वकीलों के लिए स्पष्ट भाषा" : "Plain explanations & chambers export",
-                },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div key={item.title} className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#d6ccb9] bg-white text-[#101d32]">
-                      <Icon size={17} className="text-[#315c82]" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-[#101d32]">{item.title}</p>
-                      <p className="text-xs text-[#475569]">{item.sub}</p>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </div>
         </section>
@@ -750,15 +685,15 @@ export default function Home() {
                               alt={pillar.title}
                               fill
                               sizes="(max-width: 768px) 100vw, 33vw"
-                              className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
+                              className="object-cover opacity-95 transition-transform duration-700 group-hover:scale-105"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#101d32]/85 via-transparent to-transparent" />
-                            <span className="absolute bottom-3 left-4 rounded-full bg-[#101d32]/85 border border-[#b99a62]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#e6cf9f]">
-                              {pillar.tag}
-                            </span>
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#101d32]/35 via-transparent to-transparent" />
                           </div>
                           <div className="p-5 pb-2">
-                            <h3 className="text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#286c66]">
+                              {pillar.tag}
+                            </p>
+                            <h3 className="mt-1 text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
                               {pillar.title}
                             </h3>
                             <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
@@ -914,24 +849,17 @@ export default function Home() {
 
                 <div className="lg:col-span-6 perspective-stage">
                   <ScrollParallax maxShift={8}>
-                    <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-[#d6ccb9] bg-[#101d32] shadow-2xl aspect-[16/11] flex flex-col justify-between p-5 group">
+                    <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-[#d6ccb9] bg-[#101d32] shadow-2xl aspect-[16/11] flex flex-col justify-end p-5 group">
                       <Image
                         src={localizedPersonas[activePersona].image}
                         alt={localizedPersonas[activePersona].label}
                         fill
                         sizes="(max-width: 1024px) 100vw, 45vw"
-                        className="object-cover opacity-85 transition-transform duration-700 group-hover:scale-105"
+                        className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/35 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322]/90 via-[#101d32]/20 to-transparent" />
 
-                      <div className="relative z-10 flex items-center justify-between">
-                        <span className="animate-gentle-float inline-flex items-center gap-1.5 rounded-full border border-[#b99a62]/40 bg-[#101d32]/90 px-3 py-1 text-xs font-semibold text-[#f3eee5] backdrop-blur-md">
-                          <Sparkles size={13} className="text-[#d4b47a]" />
-                          {localizedPersonas[activePersona].label}
-                        </span>
-                      </div>
-
-                      <div className="relative z-10 rounded-2xl border border-white/15 bg-[#101d32]/90 p-4 backdrop-blur-md">
+                      <div className="relative z-10 rounded-2xl border border-white/15 bg-[#101d32]/85 p-4 backdrop-blur-md">
                         <p className="text-sm font-bold text-[#f3eee5]">
                           {localizedPersonas[activePersona].headline}
                         </p>
@@ -1064,34 +992,11 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="auth" className="border-t border-[#e2dacb] bg-[#f3eee5] py-16 sm:py-20">
+        <section id="auth" className="scroll-mt-20 border-t border-[#e2dacb] bg-[#f3eee5] py-16 sm:py-20">
           <div className="page-container">
-            <div className="grid items-center gap-10 lg:grid-cols-12">
-              <RevealOnScroll className="lg:col-span-6">
-                <span className="inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#286c66] border border-[#286c66]/30">
-                  {t.home.startFreeBadge}
-                </span>
-                <h2 className="font-editorial mt-4 text-3xl font-bold tracking-tight text-[#101d32] sm:text-4xl">
-                  {t.home.startTitle}
-                </h2>
-                <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#475569] max-w-lg">
-                  {t.home.startSubtitle}
-                </p>
-
-                <div className="mt-7 space-y-3 max-w-md text-sm text-[#101d32]">
-                  {homeData.authBullets.map((bullet, idx) => (
-                    <div key={idx} className="flex items-start gap-2.5">
-                      <CheckCircle2 size={18} className="mt-0.5 text-[#286c66] shrink-0" />
-                      <span>{bullet}</span>
-                    </div>
-                  ))}
-                </div>
-              </RevealOnScroll>
-
-              <RevealOnScroll delayMs={90} className="flex justify-center lg:col-span-6">
-                <AuthForm />
-              </RevealOnScroll>
-            </div>
+            <RevealOnScroll className="flex justify-center">
+              <AuthForm />
+            </RevealOnScroll>
           </div>
         </section>
       </main>

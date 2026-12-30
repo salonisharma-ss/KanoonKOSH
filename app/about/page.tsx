@@ -52,22 +52,22 @@ const CORE_VALUES = [
   {
     icon: Scale,
     title: "Source-Grounded Legal References",
-    desc: "Every legal explanation anchors directly in codified Indian statutes and Supreme Court / High Court precedents from Indian Kanoon and eCourts records.",
+    desc: "Designed to anchor legal explanations in codified Indian statutes and Supreme Court / High Court records where available.",
   },
   {
     icon: ShieldCheck,
     title: "DPDP Act 2023 Privacy Safeguards",
-    desc: "Automated PII scrubbing masks phone numbers, Aadhaar numbers, and names prior to AI inference, protecting citizen and chamber confidentiality.",
+    desc: "Includes identifier redaction rules for phone numbers, Aadhaar numbers, and email patterns prior to AI queries.",
   },
   {
     icon: Users,
-    title: "BCI Rule 36 Compliance",
-    desc: "Strict adherence to non-solicitation rules. KanoonKOSH operates purely as an informational technology platform and neutral advocate directory.",
+    title: "Non-Solicitation Directory Structure",
+    desc: "Structured as an informational technology platform and neutral directory without paid advocate rankings.",
   },
   {
     icon: BrainCircuit,
     title: "Plain-Language Clarity",
-    desc: "Translating dense statutory legalese into clear, actionable steps for everyday citizens while providing structured briefs for practitioners.",
+    desc: "Translating statutory provisions into readable steps for everyday citizens alongside structured briefs for practitioners.",
   },
 ];
 
@@ -87,12 +87,8 @@ export default function AboutPage() {
             <div className="mb-4 flex justify-center">
               <PageBreadcrumb dark items={[{ label: "About Us" }]} />
             </div>
-            <div className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-4 py-1.5 text-xs font-semibold text-[#e6cf9f]">
-              <Award size={14} className="text-[#d4b47a]" />
-              <span>About KanoonKOSH</span>
-            </div>
 
-            <h1 className="hero-reveal-up font-editorial mt-5 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl leading-[1.12]" style={{ animationDelay: "90ms" }}>
+            <h1 className="hero-reveal-up font-editorial mt-2 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl leading-[1.12]" style={{ animationDelay: "90ms" }}>
               {t.pages.aboutHeroTitle}{" "}
               <span className="text-[#d4b47a]">
                 Grounded Legal AI
@@ -188,11 +184,7 @@ export default function AboutPage() {
                     </div>
                     <h3 className="mt-4 text-base font-bold text-[#101d32]">{member.name}</h3>
                     <p className="mt-0.5 text-xs font-semibold text-[#315c82]">{member.role}</p>
-                    <div className="mt-4 pt-3 border-t border-slate-100">
-                      <span className="rounded-full border border-[#e2dacb] bg-[#faf7f2] px-2.5 py-0.5 text-[11px] font-medium text-[#475569]">
-                        {member.badge}
-                      </span>
-                    </div>
+                    <p className="mt-2 text-xs text-[#475569]">{member.badge}</p>
                   </div>
                 </RevealOnScroll>
               ))}

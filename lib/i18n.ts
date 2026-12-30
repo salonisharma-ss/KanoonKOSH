@@ -84,15 +84,15 @@ export const TRANSLATIONS = {
     },
     auth: {
       badge: "KanoonKOSH Secure Access",
-      clientRegTitle: "Client / User Registration",
-      lawyerRegTitle: "Lawyer / Advocate Registration",
+      createAccountTitle: "Create your account",
+      createAccountSub: "Get started with your legal workspace.",
+      clientRegTitle: "Create your account",
+      lawyerRegTitle: "Create your account",
       clientLoginTitle: "Client / User Login",
       lawyerLoginTitle: "Lawyer / Advocate Login",
       finishSetupTitle: "Finish Profile Setup",
-      clientRegSub:
-        "Create your client account for AI legal guidance, document summaries, and lawyer hiring.",
-      lawyerRegSub:
-        "Register your chambers profile with Bar Council details. Profiles undergo verification review.",
+      clientRegSub: "Get started with your legal workspace.",
+      lawyerRegSub: "Get started with your legal workspace.",
       clientLoginSub:
         "Sign in to access your Client Dashboard, saved lawyers, and legal summaries.",
       lawyerLoginSub:
@@ -406,15 +406,15 @@ export const TRANSLATIONS = {
     },
     auth: {
       badge: "सुरक्षित कानूनकोश प्रमाणीकरण",
-      clientRegTitle: "क्लाइंट / यूज़र पंजीकरण",
-      lawyerRegTitle: "वकील / अधिवक्ता पंजीकरण",
+      createAccountTitle: "अपना खाता बनाएं",
+      createAccountSub: "अपने कानूनी कार्यक्षेत्र की शुरुआत करें।",
+      clientRegTitle: "अपना खाता बनाएं",
+      lawyerRegTitle: "अपना खाता बनाएं",
       clientLoginTitle: "क्लाइंट / यूज़र लॉगिन",
       lawyerLoginTitle: "वकील / अधिवक्ता लॉगिन",
       finishSetupTitle: "प्रोफ़ाइल सेटअप पूरा करें",
-      clientRegSub:
-        "AI कानूनी मार्गदर्शन, दस्तावेज़ सारांश और वकील खोजने के लिए अपना क्लाइंट खाता बनाएं।",
-      lawyerRegSub:
-        "बार काउंसिल विवरण के साथ अपना चैंबर्स प्रोफ़ाइल दर्ज करें। प्रोफ़ाइल सत्यापन समीक्षा के बाद प्रमाणित होते हैं।",
+      clientRegSub: "अपने कानूनी कार्यक्षेत्र की शुरुआत करें।",
+      lawyerRegSub: "अपने कानूनी कार्यक्षेत्र की शुरुआत करें।",
       clientLoginSub:
         "अपने क्लाइंट डैशबोर्ड, सेव किए गए वकीलों और कानूनी सारांश तक पहुंचने के लिए लॉगिन करें।",
       lawyerLoginSub:

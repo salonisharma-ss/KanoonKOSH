@@ -99,12 +99,8 @@ export default function ServicesPage() {
             <div className="mb-4 flex justify-center">
               <PageBreadcrumb dark items={[{ label: "Services" }]} />
             </div>
-            <div className="hero-reveal-up inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-4 py-1.5 text-xs font-semibold text-[#e6cf9f]">
-              <Scale size={14} className="text-[#d4b47a]" />
-              <span>Legal Tools & Chambers Suite</span>
-            </div>
 
-            <h1 className="hero-reveal-up font-editorial mt-4 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl leading-tight" style={{ animationDelay: "80ms" }}>
+            <h1 className="hero-reveal-up font-editorial mt-2 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl leading-tight" style={{ animationDelay: "80ms" }}>
               {t.pages.servicesHeroTitle}
             </h1>
             <p className="hero-reveal-up mx-auto mt-4 max-w-2xl text-sm sm:text-base text-slate-300 leading-relaxed" style={{ animationDelay: "140ms" }}>
@@ -145,11 +141,8 @@ export default function ServicesPage() {
                     className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between p-6"
                   >
                     <div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3eee5] text-[#101d32] border border-[#e2dacb] transition group-hover:bg-[#101d32] group-hover:text-[#e6cf9f]">
-                          <Icon size={21} />
-                        </div>
-                        <span className="badge text-[11px]">{svc.badge}</span>
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3eee5] text-[#101d32] border border-[#e2dacb] transition group-hover:bg-[#101d32] group-hover:text-[#e6cf9f]">
+                        <Icon size={21} />
                       </div>
                       <h3 className="mt-4 text-lg font-bold text-[#101d32] group-hover:text-[#315c82] transition">
                         {svc.title}
@@ -192,11 +185,8 @@ export default function ServicesPage() {
                       className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between bg-white p-6"
                     >
                       <div>
-                        <div className="flex items-center justify-between">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#e6cf9f] transition group-hover:bg-[#315c82] group-hover:text-white">
-                            <Icon size={21} />
-                          </div>
-                          <span className="badge-gold text-[11px]">{svc.badge}</span>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#e6cf9f] transition group-hover:bg-[#315c82] group-hover:text-white">
+                          <Icon size={21} />
                         </div>
                         <h3 className="mt-4 text-lg font-bold text-[#101d32] group-hover:text-[#315c82] transition">
                           {svc.title}
@@ -225,9 +215,9 @@ export default function ServicesPage() {
                 <ShieldCheck size={22} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#f3eee5]">DPDP Act 2023 & BCI Rule 36 Compliant</h3>
+                <h3 className="text-base font-bold text-[#f3eee5]">Privacy Controls &amp; Directory Policy</h3>
                 <p className="mt-1 text-sm text-slate-300">
-                  Role-isolated authentication, automatic PII redaction for citizen queries, and non-solicitation directory governance.
+                  Review how role separation, identifier redaction, and neutral directory rules are structured across KanoonKOSH.
                 </p>
               </div>
             </div>

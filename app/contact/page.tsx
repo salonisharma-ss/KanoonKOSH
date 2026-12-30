@@ -73,11 +73,7 @@ export default function ContactPage() {
             <div className="mb-4 flex justify-center">
               <PageBreadcrumb dark items={[{ label: "Contact" }]} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-3.5 py-1 text-xs font-semibold text-[#e6cf9f]">
-              <MessageSquare size={14} className="text-[#d4b47a]" />
-              <span>Support & Verification Desk</span>
-            </div>
-            <h1 className="font-editorial mt-3 text-3xl sm:text-4xl font-bold text-[#f3eee5]">{t.pages.contactHeroTitle}</h1>
+            <h1 className="font-editorial mt-2 text-3xl sm:text-4xl font-bold text-[#f3eee5]">{t.pages.contactHeroTitle}</h1>
             <p className="mt-2.5 text-sm sm:text-base text-slate-300">
               Questions about Bar Council verification, citizen support, or feedback? Send a message directly to our team.
             </p>

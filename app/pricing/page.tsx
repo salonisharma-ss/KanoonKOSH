@@ -114,10 +114,6 @@ export default function PricingPage() {
             <div className="flex justify-center">
               <PageBreadcrumb dark items={[{ label: hi ? "मूल्य निर्धारण और प्लान" : "Plans & Pricing" }]} />
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b99a62]/40 bg-[#16253f] px-3.5 py-1 text-xs font-semibold text-[#e6cf9f]">
-              <Sparkles size={13} className="text-[#d4b47a]" aria-hidden="true" />{" "}
-              {hi ? "कानूनकोश प्लान्स" : "KanoonKOSH Plans"}
-            </span>
             <h1 className="font-editorial text-3xl sm:text-5xl font-bold tracking-tight text-[#f3eee5]">
               {hi
                 ? "नागरिकों, अधिवक्ताओं और लॉ फर्मों के लिए पारदर्शी प्लान"

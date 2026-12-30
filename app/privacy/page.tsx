@@ -30,16 +30,13 @@ export default function PrivacyPolicyPage() {
           </Link>
         </div>
 
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-10 shadow-xl space-y-8">
+        <div className="rounded-3xl border border-[#e5dfd4] bg-white p-6 sm:p-10 shadow-xl space-y-8">
           <div>
-            <span className="rounded-md bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
-              {t.pages.privacyBadge}
-            </span>
-            <h1 className="mt-4 text-3xl sm:text-4xl font-black text-[#081a33]">
+            <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#101d32]">
               {t.pages.privacyTitle}
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-slate-500">
-              Last updated: October 2026 · Built in compliance with Indian Information Technology and Data Protection Laws.
+              Built with role-isolated access controls, privacy safeguards, and clear informational disclaimers.
             </p>
           </div>
 
@@ -53,7 +50,7 @@ export default function PrivacyPolicyPage() {
                 KanoonKOSH is engineered with privacy-by-design principles. When citizens or legal professionals input legal notices, questions, or draft petitions:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                <li><strong>Automatic PII Redaction:</strong> Personal Identifiable Information (PII) including 12-digit Aadhaar numbers, 10-digit mobile numbers, and personal names are automatically masked or pseudonymized prior to AI legal analysis.</li>
+                <li><strong>Identifier Redaction Rules:</strong> Input handling includes pattern-based redaction for common identifiers such as Aadhaar numbers, mobile numbers, and emails prior to AI processing.</li>
                 <li><strong>Purpose Limitation:</strong> Uploaded documents and chat queries are processed strictly to generate statutory summaries and legal research answers. They are never sold to data brokers or third-party marketing entities.</li>
                 <li><strong>Right to Erasure:</strong> Registered users can request deletion of their consultation history and chamber intake notes at any time.</li>
               </ul>

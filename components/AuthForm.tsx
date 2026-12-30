@@ -657,36 +657,27 @@ export default function AuthForm({
   }
 
   return (
-    <div className="w-full max-w-xl rounded-3xl border border-[#e5dfd4] bg-white p-6 shadow-xl shadow-[#101d32]/10 sm:p-8">
+    <div className="w-full max-w-xl rounded-3xl border border-[#e5dfd4] bg-white p-6 shadow-xl shadow-[#101d32]/12 sm:p-8">
       {/* Header */}
       <div className="mb-5">
-        <div className="flex items-center justify-between">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
-            <Scale size={22} />
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3eee5] px-3 py-1 text-xs font-semibold text-[#101d32] border border-[#e5dfd4]">
-            <ShieldCheck size={14} className="text-[#286c66]" /> {t.auth.badge}
-          </span>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
+          <Scale size={20} />
         </div>
 
-        <h2 className="font-editorial mt-4 text-2xl sm:text-[26px] font-bold tracking-tight text-[#101d32]">
+        <h1 className="font-editorial mt-4 text-2xl sm:text-[28px] font-bold tracking-tight text-[#101d32]">
           {needsProfileCompletion
             ? t.auth.finishSetupTitle
             : isSignUp
-              ? roleSelection === "citizen"
-                ? t.auth.clientRegTitle
-                : t.auth.lawyerRegTitle
+              ? t.auth.createAccountTitle
               : roleSelection === "citizen"
                 ? t.auth.clientLoginTitle
                 : t.auth.lawyerLoginTitle}
-        </h2>
-        <p className="mt-1.5 text-sm text-[#475569]">
+        </h1>
+        <p className="mt-1 text-sm text-[#475569]">
           {needsProfileCompletion
-            ? "Your credentials are verified. Choose your role and complete your profile below."
+            ? "Choose your workspace role and complete your profile below."
             : isSignUp
-              ? roleSelection === "citizen"
-                ? t.auth.clientRegSub
-                : t.auth.lawyerRegSub
+              ? t.auth.createAccountSub
               : roleSelection === "citizen"
                 ? t.auth.clientLoginSub
                 : t.auth.lawyerLoginSub}
@@ -702,7 +693,7 @@ export default function AuthForm({
                 : "Active session found without a role profile."}
             </p>
             <p className="text-[11px] opacity-90">
-              Select Citizen or Advocate below to complete your KanoonKOSH onboarding.
+              Select Citizen or Advocate below to complete setup.
             </p>
           </div>
           <button
@@ -712,6 +703,46 @@ export default function AuthForm({
           >
             <LogOut size={13} /> {t.nav.signOut}
           </button>
+        </div>
+      )}
+
+      {/* Continue with Google OAuth 2.0 / OIDC (Top Priority) */}
+      {!needsProfileCompletion && (
+        <div className="mb-5 space-y-3">
+          <button
+            type="button"
+            onClick={() => void handleGoogleContinue()}
+            disabled={busy || oauthBusy}
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 hover:border-slate-400 disabled:opacity-60"
+          >
+            {oauthBusy ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+                <span>{hi ? "Google से जुड़ रहा है…" : "Connecting to Google…"}</span>
+              </>
+            ) : (
+              <>
+                <GoogleGlyph />
+                <span>
+                  {isSignUp
+                    ? hi
+                      ? "Google से साइन अप करें"
+                      : "Sign up with Google"
+                    : hi
+                      ? "Google से जारी रखें"
+                      : "Continue with Google"}
+                </span>
+              </>
+            )}
+          </button>
+
+          <div className="relative flex items-center py-0.5">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 shrink text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              {hi ? "या ईमेल से जारी रखें" : "Or continue with email"}
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
         </div>
       )}
 
@@ -753,46 +784,6 @@ export default function AuthForm({
           </button>
         </div>
       </div>
-
-      {/* Continue with Google OAuth 2.0 / OIDC */}
-      {!needsProfileCompletion && (
-        <div className="mb-5 space-y-3">
-          <button
-            type="button"
-            onClick={() => void handleGoogleContinue()}
-            disabled={busy || oauthBusy}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 hover:border-slate-400 disabled:opacity-60"
-          >
-            {oauthBusy ? (
-              <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
-                <span>{hi ? "Google से जुड़ रहा है…" : "Connecting to Google…"}</span>
-              </>
-            ) : (
-              <>
-                <GoogleGlyph />
-                <span>
-                  {isSignUp
-                    ? hi
-                      ? "Google से साइन अप करें"
-                      : "Sign up with Google"
-                    : hi
-                      ? "Google से जारी रखें"
-                      : "Continue with Google"}
-                </span>
-              </>
-            )}
-          </button>
-
-          <div className="relative flex items-center py-0.5">
-            <div className="flex-grow border-t border-slate-200" />
-            <span className="mx-3 shrink text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {hi ? "या ईमेल से जारी रखें" : "or continue with email"}
-            </span>
-            <div className="flex-grow border-t border-slate-200" />
-          </div>
-        </div>
-      )}
 
       {/* Email / Password & Onboarding Form */}
       <form onSubmit={submit} className="space-y-4">
@@ -1399,19 +1390,15 @@ export default function AuthForm({
         )}
       </form>
 
-      {/* Trust Cues */}
-      <div className="mt-5 border-t border-slate-100 pt-4">
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[11px] text-slate-400">
-          <span className="flex items-center gap-1">
-            <Check size={12} className="text-emerald-500" /> {t.auth.scryptBadge}
-          </span>
-          <span className="flex items-center gap-1">
-            <Check size={12} className="text-emerald-500" /> {t.auth.rbacBadge}
-          </span>
-          <span className="flex items-center gap-1">
-            <Check size={12} className="text-emerald-500" /> {t.auth.otpBadge}
-          </span>
-        </div>
+      {/* Terms, Privacy & Login Switch */}
+      <div className="mt-5 border-t border-slate-100 pt-4 text-center space-y-2">
+        <p className="text-[11px] text-slate-500">
+          {hi ? "आगे बढ़कर, आप कानूनकोश की " : "By continuing, you agree to KanoonKOSH "}
+          <Link href="/privacy" className="font-semibold text-[#101d32] underline hover:text-[#1d4ed8]">
+            {hi ? "गोपनीयता नीति और शर्तों" : "Terms & Privacy Policy"}
+          </Link>
+          {hi ? " से सहमत होते हैं।" : "."}
+        </p>
       </div>
     </div>
   );
