@@ -471,24 +471,24 @@ export default function SummarizerPage() {
       activeId="summarizer"
     >
       <div className="space-y-6">
-        {/* Mode-Differentiated Summarizer Header (Midnight for Advocate, Warm Ivory for Citizen) */}
+        {/* Concept A Mode-Differentiated Summarizer Header (Ink Charcoal for Advocate, Paper White for Citizen) */}
         <section
           className={
             mode === "advocate"
               ? "kanoon-card-dark p-6 sm:p-7"
-              : "kanoon-card-ivory border-[#e5dfd4] p-6 sm:p-7"
+              : "kanoon-card p-6 sm:p-7"
           }
         >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+                className={`inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold ${
                   mode === "advocate"
-                    ? "border-[#b99a62]/40 bg-[#b99a62]/15 text-[#e6cf9f]"
-                    : "border-[#e5dfd4] bg-white text-[#101d32]"
+                    ? "border-[#3a3a3a] bg-[#252525] text-[#f5f3ee]"
+                    : "border-[#d8d5ce] bg-[#f5f3ee] text-[#111111]"
                 }`}
               >
-                <FileSearch size={14} className={mode === "advocate" ? "text-[#d4b47a]" : "text-[#286c66]"} />
+                <FileSearch size={14} className={mode === "advocate" ? "text-[#d8d5ce]" : "text-[#762b3c]"} />
                 <span>
                   {hi
                     ? "कानूनी दस्तावेज़ सारांशक · 1,000 पृष्ठों तक"
@@ -497,7 +497,7 @@ export default function SummarizerPage() {
               </div>
               <h1
                 className={`font-editorial mt-3 text-2xl sm:text-3xl font-bold ${
-                  mode === "advocate" ? "text-[#f3eee5]" : "text-[#101d32]"
+                  mode === "advocate" ? "text-white" : "text-[#111111]"
                 }`}
               >
                 {mode === "advocate"
@@ -506,7 +506,7 @@ export default function SummarizerPage() {
               </h1>
               <p
                 className={`mt-1.5 text-sm max-w-2xl leading-relaxed ${
-                  mode === "advocate" ? "text-slate-300" : "text-[#475569]"
+                  mode === "advocate" ? "text-[#d8d5ce]" : "text-[#4a4945]"
                 }`}
               >
                 {mode === "advocate"
@@ -519,10 +519,10 @@ export default function SummarizerPage() {
               </p>
             </div>
             <div
-              className={`rounded-xl border px-4 py-2 text-xs font-semibold self-start ${
+              className={`rounded-md border px-4 py-2 text-xs font-semibold self-start ${
                 mode === "advocate"
-                  ? "border-[#b99a62]/40 bg-[#0a1322] text-[#e6cf9f]"
-                  : "border-[#e5dfd4] bg-white text-[#286c66]"
+                  ? "border-[#3a3a3a] bg-[#181818] text-[#f5f3ee]"
+                  : "border-[#d8d5ce] bg-[#f5f3ee] text-[#762b3c]"
               }`}
             >
               {mode === "advocate" ? (

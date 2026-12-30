@@ -10,7 +10,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 export default function PrivacyPolicyPage() {
   const { lang, t } = useLanguage();
   return (
-    <div className="min-h-screen bg-[#faf7f2] text-[#111827]">
+    <div className="min-h-screen bg-[#f5f3ee] text-[#111111]">
       <Nav />
 
       <main className="page-container py-12 sm:py-16 max-w-4xl">
@@ -23,16 +23,16 @@ export default function PrivacyPolicyPage() {
           />
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111111] hover:text-[#762b3c] transition"
           >
             <ArrowLeft size={14} />
             <span>{t.auth.backToHome}</span>
           </Link>
         </div>
 
-        <div className="rounded-3xl border border-[#e5dfd4] bg-white p-6 sm:p-10 shadow-xl space-y-8">
+        <div className="rounded-xl border border-[#d8d5ce] bg-white p-6 sm:p-10 shadow-sm space-y-8">
           <div>
-            <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#101d32]">
+            <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#111111]">
               {t.pages.privacyTitle}
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-slate-500">

@@ -266,19 +266,19 @@ function ProfileContent() {
         {/* Back Link */}
         <Link
           href={isAdvocate ? "/dashboard" : "/user-dashboard"}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111111] hover:text-[#762b3c] hover:underline"
         >
           <ArrowLeft size={14} />
           <span>{isAdvocate ? "Back to Advocate Chambers" : "Back to Client Workspace"}</span>
         </Link>
 
       {/* Profile Header Hero Card */}
-      <section className="card overflow-hidden p-0 border-[#e5dfd4] shadow-lg">
-        <div className="h-28 sm:h-36 bg-gradient-to-r from-[#0a1322] via-[#101d32] to-[#315c82] border-b border-[#b99a62]/30" />
+      <section className="card overflow-hidden p-0 border-[#d8d5ce] shadow-md">
+        <div className="h-28 sm:h-36 bg-gradient-to-r from-[#111111] via-[#252525] to-[#762b3c]" />
         <div className="px-6 pb-6 sm:px-8">
           <div className="-mt-12 sm:-mt-14 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="flex items-end gap-3">
-              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-3xl border-4 border-white bg-blue-50 text-blue-700 shadow-xl font-bold text-2xl overflow-hidden">
+              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-xl border-4 border-white bg-[#f5f3ee] text-[#111111] shadow-lg font-bold text-2xl overflow-hidden">
                 {photoPreview || account?.photoUrl ? (
                   <img
                     src={photoPreview || account?.photoUrl}

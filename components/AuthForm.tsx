@@ -32,6 +32,19 @@ import FriendlyErrorBanner from "@/components/FriendlyErrorBanner";
 import { getOAuthErrorMessage, toUserFriendlyError } from "@/lib/errorMessage";
 import { prepareAndUploadKycFile } from "@/lib/kycDocumentHelper";
 
+function sanitizeInternalRedirect(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return null;
+  }
+  const basePath = trimmed.split("?")[0];
+  if (["/login", "/signup", "/auth", "/onboarding"].includes(basePath)) {
+    return null;
+  }
+  return trimmed;
+}
+
 function GoogleGlyph() {
   return (
     <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -223,6 +236,7 @@ export default function AuthForm({
   const oauthErrorParam = searchParams.get("oauthError");
   const isOAuthCallbackLanding =
     searchParams.get("oauth") === "callback" && !oauthErrorParam;
+  const requestedRedirect = sanitizeInternalRedirect(searchParams.get("redirect"));
 
   useEffect(() => {
     const msg = getOAuthErrorMessage(oauthErrorParam, lang);
@@ -265,14 +279,21 @@ export default function AuthForm({
     handledOAuthCallbackRef.current = true;
     void (async () => {
       try {
+        let postLoginRedirect = requestedRedirect;
         try {
           window.sessionStorage.removeItem("kanoonkosh_oauth_role");
+          const storedRedir = sanitizeInternalRedirect(
+            window.sessionStorage.getItem("kanoonkosh_post_login_redirect"),
+          );
+          if (!postLoginRedirect && storedRedir) postLoginRedirect = storedRedir;
+          window.sessionStorage.removeItem("kanoonkosh_post_login_redirect");
         } catch {
           // ignore
         }
         await recordSignInActivity({ summary: "Google OIDC workspace sign-in" }).catch(() => undefined);
         setSuccess("Google sign-in verified! Opening your workspace...");
-        router.replace(me.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
+        const defaultDest = me.accountType === "advocate" ? "/dashboard" : "/user-dashboard";
+        router.replace(postLoginRedirect || defaultDest);
       } catch (err) {
         setError(getAuthErrorMessage(err, "signIn"));
       }
@@ -359,7 +380,7 @@ export default function AuthForm({
           await recordSignInActivity({ summary: "Email & password sign-in" }).catch(() => undefined);
           setSuccess("Sign in successful! Redirecting to your workspace...");
           setPendingStep(null);
-          router.push(verified.redirectTo);
+          router.push(requestedRedirect || verified.redirectTo);
         }
       } catch (caughtError) {
         setPendingStep(null);
@@ -643,12 +664,18 @@ export default function AuthForm({
     try {
       try {
         window.sessionStorage.setItem("kanoonkosh_oauth_role", roleSelection);
+        if (requestedRedirect) {
+          window.sessionStorage.setItem("kanoonkosh_post_login_redirect", requestedRedirect);
+        }
       } catch {
         // ignore storage errors
       }
       const originPrefix =
         typeof window !== "undefined" && window.location?.origin ? window.location.origin : "";
-      const redirectTo = `${originPrefix}/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleSelection}&oauth=callback`;
+      const redirectParam = requestedRedirect
+        ? `&redirect=${encodeURIComponent(requestedRedirect)}`
+        : "";
+      const redirectTo = `${originPrefix}/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleSelection}&oauth=callback${redirectParam}`;
       await signIn("google", { redirectTo });
     } catch (caughtError) {
       setOauthBusy(false);
@@ -657,14 +684,14 @@ export default function AuthForm({
   }
 
   return (
-    <div className="w-full max-w-xl rounded-3xl border border-[#e5dfd4] bg-white p-6 shadow-xl shadow-[#101d32]/12 sm:p-8">
+    <div className="w-full max-w-xl rounded-xl border border-[#d8d5ce] bg-white p-6 shadow-xl shadow-black/10 sm:p-8">
       {/* Header */}
       <div className="mb-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
+        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[#111111] text-white">
           <Scale size={20} />
         </div>
 
-        <h1 className="font-editorial mt-4 text-2xl sm:text-[28px] font-bold tracking-tight text-[#101d32]">
+        <h1 className="font-editorial mt-4 text-2xl sm:text-[28px] font-bold tracking-tight text-[#111111]">
           {needsProfileCompletion
             ? t.auth.finishSetupTitle
             : isSignUp
@@ -751,20 +778,20 @@ export default function AuthForm({
         <label className="label text-xs font-semibold text-[#334155]">
           {isSignUp || needsProfileCompletion ? t.auth.registerAs : t.auth.loginPortal}
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl bg-[#f3eee5] p-1.5 border border-[#e5dfd4]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg bg-[#f5f3ee] p-1.5 border border-[#d8d5ce]">
           <button
             type="button"
             onClick={() => {
               setRoleSelection("citizen");
               setError(null);
             }}
-            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition ${
               roleSelection === "citizen"
-                ? "bg-white text-[#101d32] shadow-xs border border-[#e5dfd4]"
-                : "text-[#475569] hover:text-[#101d32]"
+                ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
+                : "text-[#4a4945] hover:text-[#111111]"
             }`}
           >
-            <UserCheck size={15} className={roleSelection === "citizen" ? "text-[#1d4ed8]" : ""} />
+            <UserCheck size={15} className={roleSelection === "citizen" ? "text-[#762b3c]" : ""} />
             <span className="truncate">{t.auth.clientTab}</span>
           </button>
           <button
@@ -773,13 +800,13 @@ export default function AuthForm({
               setRoleSelection("advocate");
               setError(null);
             }}
-            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition ${
               roleSelection === "advocate"
-                ? "bg-white text-[#101d32] shadow-xs border border-[#e5dfd4]"
-                : "text-[#475569] hover:text-[#101d32]"
+                ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
+                : "text-[#4a4945] hover:text-[#111111]"
             }`}
           >
-            <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#b99a62]" : ""} />
+            <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#762b3c]" : ""} />
             <span className="truncate">{t.auth.lawyerTab}</span>
           </button>
         </div>

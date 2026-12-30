@@ -377,69 +377,68 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf7f2] text-[#111827] selection:bg-[#b99a62]/25 selection:text-[#101d32]">
+    <div className="min-h-screen bg-[#ffffff] text-[#111111] selection:bg-[#762b3c]/20 selection:text-[#111111]">
       {/* Scroll Reading Progress Bar */}
       <div
-        className="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-[#b99a62] via-[#315c82] to-[#d4b47a] z-[120] transition-all duration-150"
+        className="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-[#111111] via-[#762b3c] to-[#252525] z-[120] transition-all duration-150"
         style={{ width: `${scrollProgress}%` }}
       />
 
       <Nav />
 
       <main>
-        {/* BAND 1: MIDNIGHT NAVY INSTITUTIONAL HERO WITH LAYERED SUPREME COURT SHOWCASE */}
-        <section className="relative overflow-hidden bg-[#101d32] pt-10 pb-16 text-[#f3eee5] sm:pt-14 lg:pt-16 lg:pb-20">
-          {/* Subtle Architectural Backdrop (Preserving .animate-hero-glide 3D motion) */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
+        {/* BAND 1: CONCEPT A PAPER WHITE EDITORIAL HERO WITH FULL-COLOR ANIMATED SUPREME COURT VISUAL */}
+        <section className="relative overflow-hidden border-b border-[#d8d5ce] bg-[#ffffff] pt-10 pb-16 sm:pt-14 lg:pt-16 lg:pb-20">
+          {/* Subtle Natural-Color Architectural Backdrop (Preserving .animate-hero-glide) */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden select-none opacity-[0.06]">
             <Image
-              src="/images/main.jpg"
+              src="/images/supreme-court-india.jpg"
               alt=""
               fill
               priority
               quality={85}
-              className="animate-hero-glide object-cover object-center opacity-[0.14]"
+              className="animate-hero-glide object-cover object-center"
             />
-            <div className="bg-judicial-grid absolute inset-0 opacity-60" />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0a1322]/90 via-[#101d32]/75 to-[#101d32]" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#101d32] via-[#101d32]/85 to-transparent" />
           </div>
-
-          {/* Layered Atmospheric Depth Blobs (Stripe / Legora style) */}
-          <div className="pointer-events-none absolute -top-28 -left-24 h-96 w-96 rounded-full bg-[#315c82]/30 blur-[120px]" />
-          <div className="pointer-events-none absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-[#b99a62]/15 blur-[110px]" />
 
           <div className="relative z-10 page-container">
             <div className="grid items-center gap-10 lg:grid-cols-12">
-              {/* Left Editorial Copy & Live Legal Search (7 cols) */}
+              {/* Left Editorial Copy & Functional Legal Search (7 cols) */}
               <div className="lg:col-span-7 text-left">
-                <h1
-                  className="hero-reveal-up font-editorial text-4xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl lg:text-[54px] leading-[1.09]"
-                  style={{ animationDelay: "60ms" }}
+                <p
+                  className="hero-reveal-up text-[11px] font-bold uppercase tracking-[0.18em] text-[#762b3c]"
+                  style={{ animationDelay: "30ms" }}
                 >
-                  {t.home.heroTitle1}{" "}
-                  <span className="text-[#d4b47a]">
-                    {t.home.heroTitle2}
-                  </span>
+                  {lang === "HI" ? "भारतीय विधि एवं कार्यक्षेत्र" : "Indian Legal Intelligence & Practice"}
+                </p>
+
+                <h1
+                  className="hero-reveal-up font-editorial mt-3.5 text-4xl font-bold tracking-tight text-[#111111] sm:text-5xl lg:text-[54px] leading-[1.06]"
+                  style={{ animationDelay: "70ms" }}
+                >
+                  {lang === "HI"
+                    ? "कानून जटिल है। सही सहायता पाना जटिल नहीं होना चाहिए।"
+                    : "The law is complex. Finding the right help shouldn’t be."}
                 </h1>
 
                 <p
-                  className="hero-reveal-up mt-4 max-w-xl text-[15px] leading-relaxed text-slate-300 sm:text-base"
-                  style={{ animationDelay: "150ms" }}
+                  className="hero-reveal-up mt-4 max-w-xl text-[15px] leading-relaxed text-[#4a4945] sm:text-base"
+                  style={{ animationDelay: "130ms" }}
                 >
                   {t.home.heroSubtitle}
                 </p>
 
                 {/* Primary Interactive Legal Query Search */}
-                <div className="hero-reveal-up mt-7 max-w-xl" style={{ animationDelay: "200ms" }}>
+                <div className="hero-reveal-up mt-7 max-w-xl" style={{ animationDelay: "190ms" }}>
                   <form
                     onSubmit={handleSearchSubmit}
-                    className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-white/20 bg-white p-1.5 shadow-2xl shadow-[#0a1322]/40 focus-within:border-[#b99a62] focus-within:ring-4 focus-within:ring-[#b99a62]/20 transition-all"
+                    className="flex flex-col sm:flex-row sm:items-center gap-2 border border-[#111111] bg-white p-1.5 shadow-sm focus-within:ring-2 focus-within:ring-[#762b3c]/20 transition-all"
                   >
                     <div className="flex flex-1 items-center min-w-0">
-                      <Search size={18} className="ml-2.5 text-[#315c82] shrink-0" aria-hidden="true" />
+                      <Search size={18} className="ml-2.5 text-[#252525] shrink-0" aria-hidden="true" />
                       <input
                         type="text"
-                        className="w-full bg-transparent px-3 py-2.5 text-sm text-[#111827] placeholder:text-slate-400 outline-none"
+                        className="w-full bg-transparent px-3 py-2.5 text-sm text-[#111111] placeholder:text-[#7a7770] outline-none"
                         placeholder={
                           lang === "HI"
                             ? "जैसे: किराया नोटिस या BNSS जमानत नियम"
@@ -451,7 +450,7 @@ export default function Home() {
                     </div>
                     <button
                       type="submit"
-                      className="btn-primary shrink-0 rounded-xl bg-[#101d32] hover:bg-[#16253f] px-5 py-2.5 text-sm font-semibold w-full sm:w-auto"
+                      className="btn-primary shrink-0 px-5 py-2.5 text-xs sm:text-sm font-semibold w-full sm:w-auto"
                     >
                       <span>{t.home.researchBtn}</span>
                       <ArrowRight size={15} />
@@ -459,7 +458,7 @@ export default function Home() {
                   </form>
 
                   <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-slate-400 mr-1">
+                    <span className="text-xs font-semibold text-[#4a4945] mr-1">
                       {t.home.popular}
                     </span>
                     {localizedLawAreas.slice(0, 4).map((item) => (
@@ -467,7 +466,7 @@ export default function Home() {
                         key={item.name}
                         type="button"
                         onClick={() => handlePillClick(item.query)}
-                        className="law-tag-dark text-[11px]"
+                        className="law-tag text-[11px]"
                       >
                         {item.name}
                       </button>
@@ -478,11 +477,11 @@ export default function Home() {
                 {/* Clear Citizen & Advocate Journey Entries */}
                 <div
                   className="hero-reveal-up mt-7 flex flex-wrap items-center gap-3"
-                  style={{ animationDelay: "260ms" }}
+                  style={{ animationDelay: "250ms" }}
                 >
                   <Link
                     href={gatePortalHref("/citizen")}
-                    className="btn-gold text-sm px-5 py-3"
+                    className="btn-gold text-xs sm:text-sm px-5 py-3"
                   >
                     <Users size={16} aria-hidden="true" />
                     <span>{t.nav.citizenPortal}</span>
@@ -491,42 +490,47 @@ export default function Home() {
 
                   <Link
                     href={gatePortalHref("/dashboard")}
-                    className="btn-outline-dark text-sm px-5 py-3"
+                    className="btn-outline text-xs sm:text-sm px-5 py-3"
                   >
-                    <Briefcase size={16} className="text-[#d4b47a]" aria-hidden="true" />
+                    <Briefcase size={16} className="text-[#762b3c]" aria-hidden="true" />
                     <span>{t.nav.advocatePortal}</span>
+                  </Link>
+
+                  <Link
+                    href="/marketplace"
+                    className="text-xs font-semibold text-[#111111] underline underline-offset-4 hover:text-[#762b3c] px-1"
+                  >
+                    {lang === "HI" ? "वकील खोजें" : "Find an Advocate"}
                   </Link>
                 </div>
 
-                <p className="mt-4 text-xs text-slate-400 max-w-xl">
+                <p className="mt-4 text-xs text-[#5a5852] max-w-xl">
                   {t.home.disclaimerLine}
                 </p>
               </div>
 
-              {/* Right Interactive 3D Supreme Court Showcase + Live Guidance Card (5 cols) */}
+              {/* Right Interactive 3D Natural-Color Supreme Court Showcase */}
               <div className="lg:col-span-5">
                 <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative">
-                  <div className="pointer-events-none absolute -inset-1 rounded-3xl bg-gradient-to-tr from-[#315c82]/35 via-[#b99a62]/25 to-[#286c66]/30 blur-xl" />
-
-                  <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-[#b99a62]/30 bg-[#16253f] p-2 shadow-2xl">
-                    <div className="relative h-80 sm:h-96 lg:h-[430px] w-full overflow-hidden rounded-2xl bg-[#0a1322]">
+                  <div className="card-3d-tilt relative overflow-hidden border border-[#d8d5ce] bg-[#f5f3ee] p-3 shadow-xl">
+                    <div className="relative h-80 sm:h-96 lg:h-[420px] w-full overflow-hidden bg-[#111111]">
                       <Image
                         src="/images/supreme-court-india.jpg"
                         alt="Supreme Court of India — KanoonKOSH Institutional Reference"
                         fill
                         priority
                         sizes="(max-width: 1024px) 100vw, 42vw"
-                        className="object-cover object-center opacity-90 transition-transform duration-700 ease-out hover:scale-[1.03]"
+                        className="animate-hero-glide object-cover object-center transition-transform duration-700 ease-out hover:scale-[1.03]"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/20 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/85 via-[#111111]/15 to-transparent" />
 
-                      {/* Bottom Illustrative Workspace Search Preview (No Legal Conclusion) */}
-                      <div className="animate-gentle-float glass-panel-dark absolute bottom-3.5 inset-x-3.5 z-10 rounded-2xl p-4 text-left">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#d4b47a]">
+                      {/* Bottom Illustrative Workspace Search Preview (Preserving .glass-panel-dark & .animate-gentle-float) */}
+                      <div className="animate-gentle-float glass-panel-dark absolute bottom-3.5 inset-x-3.5 z-10 rounded-lg p-4 text-left">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#f5f3ee]/80">
                           {lang === "HI" ? "कार्यक्षेत्र खोज पूर्वावलोकन" : "Workspace Search Preview"}
                         </p>
-                        <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/15 bg-[#0a1322]/75 px-3 py-2 text-xs text-[#f3eee5]">
-                          <Search size={13} className="text-[#d4b47a] shrink-0" aria-hidden="true" />
+                        <div className="mt-1.5 flex items-center gap-2 rounded border border-white/15 bg-[#111111]/80 px-3 py-2 text-xs text-[#f5f3ee]">
+                          <Search size={13} className="text-[#d8d5ce] shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {lang === "HI"
                               ? "किराया अनुबंध, उपभोक्ता विवाद या दस्तावेज़ सारांश खोजें…"
@@ -534,14 +538,14 @@ export default function Home() {
                           </span>
                         </div>
                         <div className="mt-3 flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-300 leading-snug">
+                          <span className="text-[11px] text-[#d8d5ce] leading-snug">
                             {lang === "HI"
                               ? "केवल सामान्य कानूनी जानकारी हेतु"
                               : "General statutory reference only"}
                           </span>
                           <Link
                             href={gatePortalHref("/citizen")}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b99a62] px-3 py-1.5 text-xs font-bold text-[#0a1322] hover:brightness-105 transition shrink-0"
+                            className="inline-flex items-center gap-1.5 rounded bg-[#762b3c] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#5f2130] transition shrink-0"
                           >
                             <span>{t.home.tryCitizenAi}</span>
                             <ArrowRight size={12} />
@@ -556,407 +560,280 @@ export default function Home() {
           </div>
         </section>
 
-        {/* BAND 3: ASYMMETRIC PRODUCT & SERVICES BENTO (WARM IVORY CANVAS) */}
-        <section className="page-container py-16 sm:py-20" id="features">
-          <RevealOnScroll className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="max-w-2xl">
-              <p className="section-label">{t.home.suiteLabel}</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
-                {t.home.suiteTitle}
-              </h2>
-              <p className="mt-2.5 text-sm sm:text-[15px] text-[#475569]">
-                {t.home.suiteSubtitle}
-              </p>
-            </div>
+        {/* BAND 2: WARM IVORY NUMBERED EDITORIAL CAPABILITIES (#features) */}
+        <section className="border-b border-[#d8d5ce] bg-[#f5f3ee] py-16 sm:py-20" id="features">
+          <div className="page-container">
+            <RevealOnScroll className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="max-w-2xl">
+                <p className="section-label">{t.home.suiteLabel}</p>
+                <h2 className="font-editorial mt-2 text-3xl font-bold text-[#111111] sm:text-4xl">
+                  {t.home.suiteTitle}
+                </h2>
+                <p className="mt-2.5 text-sm sm:text-[15px] text-[#4a4945]">
+                  {t.home.suiteSubtitle}
+                </p>
+              </div>
 
-            <div
-              role="tablist"
-              aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
-              className="flex flex-wrap gap-2"
-            >
-              {(
-                [
-                  { id: "all", label: lang === "HI" ? `सभी सेवाएं (${localizedPillars.length})` : `All Capabilities (${localizedPillars.length})` },
-                  { id: "citizen", label: lang === "HI" ? "नागरिकों के लिए" : "For Citizens" },
-                  { id: "advocate", label: lang === "HI" ? "वकीलों और चैंबर्स के लिए" : "For Advocates & Chambers" },
-                  { id: "resources", label: lang === "HI" ? "संसाधन व गोपनीयता" : "Legal Resources & Privacy" },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={pillarCategory === cat.id}
-                  onClick={() => setPillarCategory(cat.id)}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                    pillarCategory === cat.id
-                      ? "bg-[#101d32] text-[#f3eee5] shadow-xs"
-                      : "border border-[#d9d1c3] bg-white text-[#475569] hover:border-[#b99a62] hover:text-[#101d32]"
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          </RevealOnScroll>
+              <div
+                role="tablist"
+                aria-label={lang === "HI" ? "सेवा श्रेणी फ़िल्टर" : "Service category filter"}
+                className="flex flex-wrap gap-2"
+              >
+                {(
+                  [
+                    { id: "all", label: lang === "HI" ? `सभी सेवाएं (${localizedPillars.length})` : `All Capabilities (${localizedPillars.length})` },
+                    { id: "citizen", label: lang === "HI" ? "नागरिकों के लिए" : "For Citizens" },
+                    { id: "advocate", label: lang === "HI" ? "वकीलों और चैंबर्स के लिए" : "For Advocates & Chambers" },
+                    { id: "resources", label: lang === "HI" ? "संसाधन व गोपनीयता" : "Legal Resources & Privacy" },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={pillarCategory === cat.id}
+                    onClick={() => setPillarCategory(cat.id)}
+                    className={`rounded-md px-3.5 py-2 text-xs font-semibold transition ${
+                      pillarCategory === cat.id
+                        ? "bg-[#111111] text-white"
+                        : "border border-[#d8d5ce] bg-white text-[#252525] hover:border-[#111111]"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            </RevealOnScroll>
 
-          {/* Varied Editorial Composition Grid: Visual Feature Cards + Structured Architectural Tiles */}
-          <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visiblePillars.map((pillar, idx) => {
-              const Icon = pillar.icon;
-              const isHeroFeature = idx === 0 && visiblePillars.length > 3;
-              const isImageFeature = idx === 2 && visiblePillars.length > 3;
-              const isWideClosureFeature =
-                visiblePillars.length === 9 && idx === visiblePillars.length - 1;
-              const featuredPhoto =
-                idx === 2 ? "/images/legal-signing.jpg" : "/images/advocate-consultation.jpg";
-
-              if (isHeroFeature) {
+            {/* Hairline-Divided Numbered Editorial Rows (Concept A Signature Composition) */}
+            <div className="mt-10 divide-y divide-[#d8d5ce] border-y border-[#d8d5ce]">
+              {visiblePillars.map((pillar, idx) => {
+                const Icon = pillar.icon;
+                const num = String(idx + 1).padStart(2, "0");
                 return (
                   <RevealOnScroll
                     key={pillar.title}
-                    delayMs={40}
+                    delayMs={(idx % 3) * 45}
                     resetKey={pillarCategory}
-                    className="sm:col-span-2 h-full"
                   >
                     <Link
                       href={gatePortalHref(pillar.link)}
-                      className="kanoon-card-dark card-3d-tilt group grid h-full overflow-hidden !p-0 md:grid-cols-12"
+                      className="group grid gap-4 py-6 sm:grid-cols-12 sm:items-center transition hover:bg-white/75 px-3"
                     >
-                      <div className="flex flex-col justify-between p-6 sm:p-8 md:col-span-7">
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b99a62]/40 bg-[#b99a62]/15 px-2.5 py-1 text-[11px] font-semibold text-[#e6cf9f]">
-                            <Icon size={12} /> {pillar.tag}
-                          </span>
-                          <h3 className="font-editorial mt-4 text-2xl sm:text-[26px] font-bold text-[#f3eee5] group-hover:text-[#d4b47a] transition">
-                            {pillar.title}
-                          </h3>
-                          <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
-                            {pillar.desc}
-                          </p>
-                        </div>
-
-                        <div className="mt-6 pt-4 border-t border-white/10">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d4b47a] group-hover:underline">
-                            <span>{t.home.exploreCapability}</span>
-                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-3 sm:col-span-1">
+                        <span className="font-editorial text-lg font-bold text-[#762b3c]">
+                          {num}
+                        </span>
                       </div>
 
-                      <div className="relative min-h-[210px] md:col-span-5 overflow-hidden bg-[#0a1322]">
-                        <Image
-                          src={featuredPhoto}
-                          alt={pillar.title}
-                          fill
-                          sizes="(max-width: 768px) 100vw, 33vw"
-                          className="object-cover opacity-85 transition-transform duration-700 group-hover:scale-105"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#101d32] via-[#101d32]/30 to-transparent" />
+                      <div className="flex items-center gap-3 sm:col-span-4">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d8d5ce] bg-white text-[#111111] group-hover:bg-[#111111] group-hover:text-white transition">
+                          <Icon size={17} aria-hidden="true" />
+                        </span>
+                        <h3 className="text-[17px] font-bold text-[#111111] group-hover:text-[#762b3c] transition">
+                          {pillar.title}
+                        </h3>
+                      </div>
+
+                      <p className="text-sm leading-relaxed text-[#4a4945] sm:col-span-6">
+                        {pillar.desc}
+                      </p>
+
+                      <div className="flex items-center justify-end sm:col-span-1">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#111111] group-hover:text-[#762b3c]">
+                          <ArrowRight size={15} className="transition group-hover:translate-x-1" />
+                        </span>
                       </div>
                     </Link>
                   </RevealOnScroll>
                 );
-              }
-
-              return (
-                <RevealOnScroll
-                  key={pillar.title}
-                  delayMs={(idx % 3) * 65}
-                  resetKey={pillarCategory}
-                  className={isWideClosureFeature ? "lg:col-span-3 h-full" : "h-full"}
-                >
-                  <Link
-                    href={gatePortalHref(pillar.link)}
-                    className={`kanoon-card card-3d-tilt group flex h-full overflow-hidden ${
-                      isImageFeature
-                        ? "flex-col justify-between !p-0"
-                        : isWideClosureFeature
-                          ? "flex-col lg:flex-row lg:items-center lg:justify-between gap-4 p-6 bg-[#f3eee5]/60 border-[#e2dacb]"
-                          : "flex-col justify-between p-6"
-                    }`}
-                  >
-                    {isImageFeature ? (
-                      <>
-                        <div>
-                          <div className="relative h-36 w-full overflow-hidden bg-[#101d32]">
-                            <Image
-                              src="/images/legal-signing.jpg"
-                              alt={pillar.title}
-                              fill
-                              sizes="(max-width: 768px) 100vw, 33vw"
-                              className="object-cover opacity-95 transition-transform duration-700 group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#101d32]/35 via-transparent to-transparent" />
-                          </div>
-                          <div className="p-5 pb-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#286c66]">
-                              {pillar.tag}
-                            </p>
-                            <h3 className="mt-1 text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
-                              {pillar.title}
-                            </h3>
-                            <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
-                              {pillar.desc}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="px-5 pb-5 pt-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#315c82] group-hover:underline">
-                            <span>{t.home.exploreCapability}</span>
-                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
-                          </span>
-                        </div>
-                      </>
-                    ) : isWideClosureFeature ? (
-                      <>
-                        <div className="flex items-start gap-4 min-w-0">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-[#286c66] border border-emerald-200/70">
-                            <Icon size={22} aria-hidden="true" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full border border-[#e2dacb] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#286c66]">
-                                {pillar.tag}
-                              </span>
-                            </div>
-                            <h3 className="mt-2 text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
-                              {pillar.title}
-                            </h3>
-                            <p className="mt-1 text-sm leading-relaxed text-[#475569] max-w-3xl">
-                              {pillar.desc}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 lg:pl-4">
-                          <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e2dacb] bg-white px-4 py-2 text-xs font-semibold text-[#101d32] group-hover:border-[#b99a62] transition">
-                            <span>{t.home.exploreCapability}</span>
-                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <div className="flex items-center justify-between gap-3">
-                            <div
-                              className={`flex h-11 w-11 items-center justify-center rounded-xl transition group-hover:scale-105 ${
-                                pillar.category === "citizen"
-                                  ? "bg-[#eff6ff] text-[#1d4ed8]"
-                                  : pillar.category === "advocate"
-                                    ? "bg-[#f3eee5] text-[#101d32]"
-                                    : "bg-emerald-50 text-[#286c66]"
-                              }`}
-                            >
-                              <Icon size={20} aria-hidden="true" />
-                            </div>
-                            <span className="rounded-full border border-[#e2dacb] bg-[#faf7f2] px-2.5 py-1 text-[11px] font-medium text-[#475569]">
-                              {pillar.tag}
-                            </span>
-                          </div>
-
-                          <h3 className="mt-4 text-[18px] font-bold text-[#101d32] group-hover:text-[#1d4ed8] transition">
-                            {pillar.title}
-                          </h3>
-                          <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                            {pillar.desc}
-                          </p>
-                        </div>
-
-                        <div className="mt-5 pt-3 border-t border-slate-100">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#315c82] group-hover:underline">
-                            <span>{t.home.exploreCapability}</span>
-                            <ArrowRight size={13} className="transition group-hover:translate-x-1" />
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </Link>
-                </RevealOnScroll>
-              );
-            })}
+              })}
+            </div>
           </div>
         </section>
 
-        {/* BAND 4: DISTINCT CITIZEN & ADVOCATE JOURNEYS (WHITE SURFACE + EDITORIAL PHOTOS) */}
-        <section className="border-y border-[#e2dacb] bg-white py-16 sm:py-20">
+        {/* BAND 3: CHARCOAL CITIZEN & ADVOCATE JOURNEYS + NATURAL-COLOR SHOWCASE */}
+        <section className="bg-[#252525] py-16 sm:py-20 text-[#f5f3ee]">
           <div className="page-container">
-            <RevealOnScroll className="mx-auto max-w-2xl text-center">
-              <p className="section-label">{t.home.workflowLabel}</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
-                {t.home.workflowTitle}
-              </h2>
-              <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
-                {t.home.workflowSubtitle}
-              </p>
+            <RevealOnScroll className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/10 pb-8">
+              <div className="max-w-2xl">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#d8d5ce]">
+                  {t.home.workflowLabel}
+                </p>
+                <h2 className="font-editorial mt-2 text-3xl font-bold text-white sm:text-4xl">
+                  {t.home.workflowTitle}
+                </h2>
+                <p className="mt-2.5 text-sm sm:text-[15px] text-[#d8d5ce]">
+                  {t.home.workflowSubtitle}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {localizedPersonas.map((p, idx) => {
+                  const Icon = p.icon;
+                  const isSelected = activePersona === idx;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setActivePersona(idx)}
+                      className={`flex items-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition ${
+                        isSelected
+                          ? "bg-white text-[#111111]"
+                          : "border border-white/15 bg-[#1b1b1b] text-[#d8d5ce] hover:border-white/40 hover:text-white"
+                      }`}
+                    >
+                      <Icon size={14} className={isSelected ? "text-[#762b3c]" : "text-[#a3a098]"} />
+                      <span>{p.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </RevealOnScroll>
 
-            <div className="mt-9 flex flex-wrap justify-center gap-2 border-b border-slate-200 pb-4">
-              {localizedPersonas.map((p, idx) => {
-                const Icon = p.icon;
-                const isSelected = activePersona === idx;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setActivePersona(idx)}
-                    className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition ${
-                      isSelected
-                        ? "bg-[#101d32] text-[#f3eee5] shadow-xs"
-                        : "border border-slate-200 bg-[#faf7f2] text-[#475569] hover:border-[#b99a62] hover:text-[#101d32]"
-                    }`}
-                  >
-                    <Icon size={16} className={isSelected ? "text-[#d4b47a]" : "text-slate-400"} />
-                    <span>{p.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-8 rounded-3xl border border-[#e2dacb] bg-[#f3eee5]/65 p-6 sm:p-10">
-              <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-6">
-                  <span className="inline-flex rounded-md border border-[#d6ccb9] bg-white px-2.5 py-1 text-xs font-semibold text-[#315c82]">
+            <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:items-center">
+              <RevealOnScroll className="lg:col-span-6 space-y-5">
+                <div className="border-l-2 border-[#762b3c] pl-5 space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#d8d5ce]">
                     {localizedPersonas[activePersona].label}
-                  </span>
-                  <h3 className="font-editorial mt-3 text-2xl sm:text-3xl font-bold text-[#101d32]">
+                  </p>
+                  <h3 className="font-editorial text-2xl sm:text-3xl font-bold text-white leading-snug">
                     {localizedPersonas[activePersona].headline}
                   </h3>
-                  <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#475569]">
+                  <p className="text-sm sm:text-[15px] leading-relaxed text-[#d8d5ce]">
                     {localizedPersonas[activePersona].subtext}
                   </p>
-
-                  <ul className="mt-6 space-y-3 text-sm text-[#111827]">
-                    {localizedPersonas[activePersona].points.map((pt, i) => (
-                      <li key={i} className="flex items-start gap-2.5">
-                        <CheckCircle2 size={17} className="mt-0.5 text-[#286c66] shrink-0" />
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-8">
-                    <Link
-                      href={gatePortalHref(localizedPersonas[activePersona].actionLink)}
-                      className="btn-primary bg-[#101d32] hover:bg-[#16253f] text-sm px-6 py-3 font-semibold"
-                    >
-                      <span>{localizedPersonas[activePersona].actionText}</span>
-                      <ArrowRight size={15} />
-                    </Link>
-                  </div>
                 </div>
 
-                <div className="lg:col-span-6 perspective-stage">
-                  <ScrollParallax maxShift={8}>
-                    <div className="card-3d-tilt relative overflow-hidden rounded-3xl border border-[#d6ccb9] bg-[#101d32] shadow-2xl aspect-[16/11] flex flex-col justify-end p-5 group">
+                <ul className="space-y-3 text-sm text-[#f5f3ee]">
+                  {localizedPersonas[activePersona].points.map((pt, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <CheckCircle2 size={17} className="mt-0.5 text-[#d8d5ce] shrink-0" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="pt-2">
+                  <Link
+                    href={gatePortalHref(localizedPersonas[activePersona].actionLink)}
+                    className="btn-gold text-xs sm:text-sm px-6 py-3 font-semibold"
+                  >
+                    <span>{localizedPersonas[activePersona].actionText}</span>
+                    <ArrowRight size={15} />
+                  </Link>
+                </div>
+              </RevealOnScroll>
+
+              <div className="lg:col-span-6 perspective-stage">
+                <ScrollParallax maxShift={8}>
+                  <div className="card-3d-tilt overflow-hidden border border-[#3e3e3e] bg-[#111111] p-3 shadow-2xl">
+                    <div className="relative aspect-[16/11] w-full overflow-hidden bg-[#181818]">
                       <Image
                         src={localizedPersonas[activePersona].image}
                         alt={localizedPersonas[activePersona].label}
                         fill
                         sizes="(max-width: 1024px) 100vw, 45vw"
-                        className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
+                        className="object-cover transition-transform duration-700 hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322]/90 via-[#101d32]/20 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/85 via-[#111111]/15 to-transparent" />
 
-                      <div className="relative z-10 rounded-2xl border border-white/15 bg-[#101d32]/85 p-4 backdrop-blur-md">
-                        <p className="text-sm font-bold text-[#f3eee5]">
+                      <div className="animate-gentle-float-slow glass-panel-dark absolute bottom-3.5 inset-x-3.5 z-10 rounded-lg p-4">
+                        <p className="text-sm font-bold text-white">
                           {localizedPersonas[activePersona].headline}
                         </p>
                       </div>
                     </div>
-                  </ScrollParallax>
-                </div>
+                  </div>
+                </ScrollParallax>
               </div>
             </div>
           </div>
         </section>
 
-        {/* BAND 5: MIDNIGHT NAVY 4-STEP LEGAL ARCHITECTURE (STRIPE / LEGORA DEPTH) */}
-        <section className="relative overflow-hidden bg-[#101d32] py-16 text-[#f3eee5] sm:py-20">
-          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
-          <div className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-[#315c82]/25 blur-[110px]" />
-
-          <div className="relative z-10 page-container">
-            <RevealOnScroll className="mx-auto max-w-2xl text-center">
-              <p className="section-label text-[#d4b47a]">{t.home.archLabel}</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#f3eee5] sm:text-4xl">
+        {/* BAND 4: PAPER WHITE 4-STEP LEGAL WORKFLOW + INTERACTIVE STATUTE TOPICS */}
+        <section className="border-b border-[#d8d5ce] bg-[#ffffff] py-16 sm:py-20">
+          <div className="page-container">
+            <RevealOnScroll className="max-w-2xl">
+              <p className="section-label">{t.home.archLabel}</p>
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#111111] sm:text-4xl">
                 {t.home.archTitle}
               </h2>
-              <p className="mt-3 text-sm sm:text-[15px] text-slate-300">
+              <p className="mt-2.5 text-sm sm:text-[15px] text-[#4a4945]">
                 {t.home.archSubtitle}
               </p>
             </RevealOnScroll>
 
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {localizedSteps.map((step, idx) => (
-                <RevealOnScroll key={step.num} delayMs={idx * 75} className="h-full">
-                  <div className="kanoon-card-dark card-3d-tilt h-full group p-6">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#b99a62]/20 text-xs font-bold text-[#e6cf9f] border border-[#b99a62]/40 transition group-hover:bg-[#b99a62] group-hover:text-[#0a1322]">
+                <RevealOnScroll key={step.num} delayMs={idx * 70} className="h-full">
+                  <div className="kanoon-card card-3d-tilt h-full p-6 bg-[#f5f3ee]/60">
+                    <span className="font-editorial inline-flex h-8 w-8 items-center justify-center rounded border border-[#d8d5ce] bg-white text-xs font-bold text-[#762b3c]">
                       {step.num}
                     </span>
-                    <h3 className="mt-4 text-[17px] font-bold text-[#f3eee5]">
+                    <h3 className="mt-4 text-[17px] font-bold text-[#111111]">
                       {step.title}
                     </h3>
-                    <p className="mt-2 text-[13px] leading-relaxed text-slate-300">{step.desc}</p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-[#4a4945]">{step.desc}</p>
                   </div>
                 </RevealOnScroll>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* BAND 6: INDIAN LEGAL TOPICS GRID (WARM IVORY CANVAS) */}
-        <section className="page-container py-16 sm:py-20">
-          <RevealOnScroll className="mx-auto max-w-2xl text-center">
-            <p className="section-label">{t.home.statutesLabel}</p>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
-              {t.home.statutesTitle}
-            </h2>
-            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
-              {t.home.statutesSubtitle}
-            </p>
-          </RevealOnScroll>
-
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {localizedLawAreas.map((area, idx) => (
-              <RevealOnScroll key={area.name} delayMs={(idx % 3) * 60} className="h-full">
-                <button
-                  type="button"
-                  onClick={() => handlePillClick(area.query)}
-                  className="kanoon-card h-full w-full text-left group"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[17px] font-bold text-[#101d32] group-hover:text-[#315c82] transition">
-                      {area.name}
-                    </h3>
-                    <span className="text-xs text-[#315c82] font-semibold group-hover:translate-x-0.5 transition shrink-0">
-                      {t.home.exploreArrow}
-                    </span>
-                  </div>
-
-                  <p className="mt-1.5 text-xs font-semibold text-[#9a7b44]">
-                    {area.statutes}
+            <div className="mt-16 pt-14 border-t border-[#d8d5ce]">
+              <RevealOnScroll className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="max-w-2xl">
+                  <p className="section-label">{t.home.statutesLabel}</p>
+                  <h2 className="font-editorial mt-2 text-3xl font-bold text-[#111111] sm:text-4xl">
+                    {t.home.statutesTitle}
+                  </h2>
+                  <p className="mt-2 text-sm text-[#4a4945]">
+                    {t.home.statutesSubtitle}
                   </p>
-
-                  <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">
-                    {area.desc}
-                  </p>
-                </button>
+                </div>
               </RevealOnScroll>
-            ))}
+
+              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {localizedLawAreas.map((area, idx) => (
+                  <RevealOnScroll key={area.name} delayMs={(idx % 3) * 55} className="h-full">
+                    <button
+                      type="button"
+                      onClick={() => handlePillClick(area.query)}
+                      className="kanoon-card h-full w-full text-left group"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-[16px] font-bold text-[#111111] group-hover:text-[#762b3c] transition">
+                          {area.name}
+                        </h3>
+                        <span className="text-xs text-[#762b3c] font-semibold group-hover:translate-x-0.5 transition shrink-0">
+                          {t.home.exploreArrow}
+                        </span>
+                      </div>
+
+                      <p className="mt-1.5 text-xs font-semibold text-[#5a5852]">
+                        {area.statutes}
+                      </p>
+
+                      <p className="mt-2 text-[13px] leading-relaxed text-[#4a4945]">
+                        {area.desc}
+                      </p>
+                    </button>
+                  </RevealOnScroll>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* BAND 7: FAQ + WARM IVORY WORKSPACE CONVERSION (#auth) */}
-        <section className="border-t border-[#e2dacb] bg-white py-16 sm:py-20">
+        {/* BAND 5: WARM IVORY FAQ + CENTERED WORKSPACE CONVERSION (#auth) */}
+        <section className="bg-[#f5f3ee] py-16 sm:py-20">
           <div className="page-container max-w-3xl">
             <RevealOnScroll className="text-center">
               <p className="section-label">{t.home.faqLabel}</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#111111] sm:text-4xl">
                 {t.home.faqTitle}
               </h2>
-              <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
+              <p className="mt-3 text-sm sm:text-[15px] text-[#4a4945]">
                 {t.home.faqSubtitle}
               </p>
             </RevealOnScroll>
@@ -967,21 +844,21 @@ export default function Home() {
                 return (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-[#e5dfd4] bg-[#faf7f2] transition-all overflow-hidden"
+                    className="rounded-lg border border-[#d8d5ce] bg-white transition-all overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      className="flex w-full items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-[#101d32]"
+                      className="flex w-full items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-[#111111]"
                     >
                       <span>{faq.q}</span>
-                      <span className="ml-3 shrink-0 text-slate-500">
+                      <span className="ml-3 shrink-0 text-[#4a4945]">
                         {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                       </span>
                     </button>
 
                     {isOpen && (
-                      <div className="border-t border-[#e5dfd4] bg-white p-5 text-sm leading-relaxed text-[#475569]">
+                      <div className="border-t border-[#d8d5ce] bg-[#f5f3ee]/50 p-5 text-sm leading-relaxed text-[#4a4945]">
                         {faq.a}
                       </div>
                     )}
@@ -992,7 +869,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="auth" className="scroll-mt-20 border-t border-[#e2dacb] bg-[#f3eee5] py-16 sm:py-20">
+        <section id="auth" className="scroll-mt-24 border-t border-[#d8d5ce] bg-[#ffffff] py-16 sm:py-20">
           <div className="page-container">
             <RevealOnScroll className="flex justify-center">
               <AuthForm />
@@ -1001,13 +878,13 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Hybrid Back to Top Pill */}
+      {/* Concept A Back to Top Pill */}
       {showScrollTop && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-[#b99a62]/40 bg-[#101d32]/95 px-4 py-2.5 text-xs font-semibold text-[#e6cf9f] shadow-xl backdrop-blur-md transition-all duration-200 hover:bg-[#16253f]"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-[#3a3a3a] bg-[#111111]/95 px-4 py-2.5 text-xs font-semibold text-[#f5f3ee] shadow-xl backdrop-blur-md transition-all duration-200 hover:bg-[#762b3c]"
         >
           <ArrowUp size={14} />
           <span>{t.home.topBtn}</span>

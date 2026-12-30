@@ -238,33 +238,32 @@ export default function MarketplacePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#f5f3ee] text-[#111111]">
       <Nav />
 
       <main className="flex-1">
-        {/* Midnight Institutional Chambers Header with Consultation Visual */}
-        <section className="relative overflow-hidden bg-[#101d32] py-10 sm:py-12 text-[#f3eee5]">
+        {/* Concept A Charcoal Header with Natural-Color Consultation Photography */}
+        <section className="relative overflow-hidden border-b border-[#252525] bg-[#111111] py-10 sm:py-12 text-[#f5f3ee]">
           <Image
             src="/images/advocate-consultation.jpg"
             alt="Advocate and Client Legal Consultation"
             fill
             priority
-            className="object-cover object-center opacity-20"
+            className="object-cover object-center opacity-25"
           />
-          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-35" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#101d32] via-[#101d32]/90 to-[#101d32]/70" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#111111] via-[#111111]/90 to-[#111111]/65" />
 
           <div className="relative page-container max-w-4xl">
             <div className="mb-3">
               <PageBreadcrumb dark items={[{ label: "Lawyer Chamber" }]} />
             </div>
 
-            <h1 className="font-editorial mt-2 text-3xl font-bold tracking-tight sm:text-4xl text-[#f3eee5]">
+            <h1 className="font-editorial mt-2 text-3xl font-bold tracking-tight sm:text-4xl text-white">
               {t.pages.marketplaceHeroTitle}
             </h1>
 
-            <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-slate-300">
-              Browse <strong className="text-[#f3eee5]">Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations &amp; message directly) separately from <strong className="text-[#f3eee5]">Publicly Discovered Advocates</strong> sourced from attributed public bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
+            <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#d8d5ce]">
+              Browse <strong className="text-white">Registered Bar Council–Verified KanoonKOSH Advocates</strong> (book consultations &amp; message directly) separately from <strong className="text-white">Publicly Discovered Advocates</strong> sourced from attributed public bar rolls (informational contact details only — strictly unaffiliated and non-bookable on KanoonKOSH).
             </p>
           </div>
         </section>
@@ -274,12 +273,12 @@ export default function MarketplacePage() {
         <section className="kanoon-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Search size={18} className="text-[#1d4ed8]" />
-              <h2 className="text-base font-bold text-[#0f2342]">Advanced Advocate Discovery</h2>
+              <Search size={18} className="text-[#762b3c]" />
+              <h2 className="text-base font-bold text-[#111111]">Advanced Advocate Discovery</h2>
             </div>
 
             {/* Dual-Directory Scope Switcher */}
-            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-[#faf9f6] p-1 gap-1">
+            <div className="inline-flex flex-wrap rounded-md border border-[#d8d5ce] bg-[#f5f3ee] p-1 gap-1">
               {(
                 [
                   { id: "all", label: "All Directories" },
@@ -291,10 +290,10 @@ export default function MarketplacePage() {
                   key={item.id}
                   type="button"
                   onClick={() => setScope(item.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
                     scope === item.id
-                      ? "bg-[#0f2342] text-white shadow-xs"
-                      : "text-[#475569] hover:bg-white hover:text-[#0f2342]"
+                      ? "bg-[#111111] text-white"
+                      : "text-[#252525] hover:bg-white hover:text-[#111111]"
                   }`}
                 >
                   {item.label}

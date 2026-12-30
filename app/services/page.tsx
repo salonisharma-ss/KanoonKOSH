@@ -86,24 +86,21 @@ const LAWYER_SERVICES = [
 export default function ServicesPage() {
   const { t } = useLanguage();
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#f5f3ee] text-[#111111]">
       <Nav />
 
       <main className="flex-1">
-        {/* Midnight Navy Editorial Header */}
-        <section className="relative overflow-hidden bg-[#101d32] py-12 text-[#f3eee5] sm:py-16">
-          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
-          <div className="pointer-events-none absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-[#315c82]/25 blur-[110px]" />
-
+        {/* Concept A Paper White Editorial Header */}
+        <section className="relative overflow-hidden border-b border-[#d8d5ce] bg-[#ffffff] py-12 sm:py-16">
           <div className="relative page-container text-center max-w-3xl">
             <div className="mb-4 flex justify-center">
-              <PageBreadcrumb dark items={[{ label: "Services" }]} />
+              <PageBreadcrumb items={[{ label: "Services" }]} />
             </div>
 
-            <h1 className="hero-reveal-up font-editorial mt-2 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl leading-tight" style={{ animationDelay: "80ms" }}>
+            <h1 className="hero-reveal-up font-editorial mt-2 text-3xl font-bold tracking-tight text-[#111111] sm:text-5xl leading-tight" style={{ animationDelay: "80ms" }}>
               {t.pages.servicesHeroTitle}
             </h1>
-            <p className="hero-reveal-up mx-auto mt-4 max-w-2xl text-sm sm:text-base text-slate-300 leading-relaxed" style={{ animationDelay: "140ms" }}>
+            <p className="hero-reveal-up mx-auto mt-4 max-w-2xl text-sm sm:text-base text-[#4a4945] leading-relaxed" style={{ animationDelay: "140ms" }}>
               Separate workspaces built around plain-language clarity for everyday citizens and practice workflows for advocates.
             </p>
 
@@ -112,7 +109,7 @@ export default function ServicesPage() {
                 <span>Join as Client / User</span>
                 <ArrowRight size={15} />
               </Link>
-              <Link href="/signup?role=advocate" className="btn-outline-dark px-6 py-3 text-sm">
+              <Link href="/signup?role=advocate" className="btn-outline px-6 py-3 text-sm">
                 <span>Register as Lawyer</span>
               </Link>
             </div>
@@ -123,10 +120,10 @@ export default function ServicesPage() {
         <section className="page-container py-14 sm:py-16">
           <RevealOnScroll className="max-w-2xl">
             <p className="section-label">FOR GENERAL USERS & CLIENTS</p>
-            <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold text-[#101d32]">
+            <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold text-[#111111]">
               Accessible Legal Assistance & Lawyer Hiring
             </h2>
-            <p className="mt-2 text-sm text-[#475569]">
+            <p className="mt-2 text-sm text-[#4a4945]">
               Understand your rights, summarize legal notices, and connect with verified advocates.
             </p>
           </RevealOnScroll>
@@ -141,17 +138,17 @@ export default function ServicesPage() {
                     className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between p-6"
                   >
                     <div>
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3eee5] text-[#101d32] border border-[#e2dacb] transition group-hover:bg-[#101d32] group-hover:text-[#e6cf9f]">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#f5f3ee] text-[#111111] border border-[#d8d5ce] transition group-hover:bg-[#111111] group-hover:text-white">
                         <Icon size={21} />
                       </div>
-                      <h3 className="mt-4 text-lg font-bold text-[#101d32] group-hover:text-[#315c82] transition">
+                      <h3 className="mt-4 text-lg font-bold text-[#111111] group-hover:text-[#762b3c] transition">
                         {svc.title}
                       </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                      <p className="mt-2 text-sm leading-relaxed text-[#4a4945]">
                         {svc.desc}
                       </p>
                     </div>
-                    <div className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs font-semibold text-[#315c82]">
+                    <div className="mt-5 pt-3 border-t border-[#efede7] flex items-center gap-1.5 text-xs font-semibold text-[#111111] group-hover:text-[#762b3c]">
                       <span>Open Service</span>
                       <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                     </div>
@@ -163,14 +160,14 @@ export default function ServicesPage() {
         </section>
 
         {/* Lawyer Services */}
-        <section className="border-t border-[#e2dacb] bg-[#f3eee5] py-14 sm:py-16">
+        <section className="border-t border-[#d8d5ce] bg-[#ffffff] py-14 sm:py-16">
           <div className="page-container">
             <RevealOnScroll className="max-w-2xl">
               <p className="section-label">FOR LAWYERS & CHAMBERS</p>
-              <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold text-[#101d32]">
+              <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold text-[#111111]">
                 Legal Practice Management & Precedent Research
               </h2>
-              <p className="mt-2 text-sm text-[#475569]">
+              <p className="mt-2 text-sm text-[#4a4945]">
                 Focused tools for advocates to manage clients, review appointments, research cases, and draft notices.
               </p>
             </RevealOnScroll>
@@ -182,20 +179,20 @@ export default function ServicesPage() {
                   <RevealOnScroll key={svc.title} delayMs={(idx % 2) * 80} className="h-full">
                     <Link
                       href={svc.href}
-                      className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between bg-white p-6"
+                      className="kanoon-card card-3d-tilt group flex h-full flex-col justify-between bg-[#f5f3ee]/60 p-6"
                     >
                       <div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#101d32] text-[#e6cf9f] transition group-hover:bg-[#315c82] group-hover:text-white">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#111111] text-white transition group-hover:bg-[#762b3c]">
                           <Icon size={21} />
                         </div>
-                        <h3 className="mt-4 text-lg font-bold text-[#101d32] group-hover:text-[#315c82] transition">
+                        <h3 className="mt-4 text-lg font-bold text-[#111111] group-hover:text-[#762b3c] transition">
                           {svc.title}
                         </h3>
-                        <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                        <p className="mt-2 text-sm leading-relaxed text-[#4a4945]">
                           {svc.desc}
                         </p>
                       </div>
-                      <div className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs font-semibold text-[#101d32] group-hover:text-[#315c82]">
+                      <div className="mt-5 pt-3 border-t border-[#d8d5ce] flex items-center gap-1.5 text-xs font-semibold text-[#111111] group-hover:text-[#762b3c]">
                         <span>Access Chambers Tool</span>
                         <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                       </div>
@@ -207,16 +204,16 @@ export default function ServicesPage() {
           </div>
         </section>
 
-        {/* Midnight Privacy & Compliance Strip */}
-        <section className="border-t border-[#b99a62]/20 bg-[#101d32] py-10 text-[#f3eee5]">
+        {/* Charcoal Privacy & Policy Strip */}
+        <section className="border-t border-[#252525] bg-[#252525] py-10 text-[#f5f3ee]">
           <RevealOnScroll className="page-container flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-start gap-4 max-w-2xl">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#286c66]/25 border border-[#286c66]/50 text-emerald-200">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#3a3a3a] bg-[#111111] text-white">
                 <ShieldCheck size={22} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#f3eee5]">Privacy Controls &amp; Directory Policy</h3>
-                <p className="mt-1 text-sm text-slate-300">
+                <h3 className="text-base font-bold text-white">Privacy Controls &amp; Directory Policy</h3>
+                <p className="mt-1 text-sm text-[#d8d5ce]">
                   Review how role separation, identifier redaction, and neutral directory rules are structured across KanoonKOSH.
                 </p>
               </div>

@@ -103,35 +103,34 @@ export default function PricingPage() {
   const taxSettings = catalogue?.taxSettings;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#f5f3ee] text-[#111111]">
       <Nav />
 
       <main className="flex-1">
-        {/* Midnight Header Band */}
-        <section className="relative overflow-hidden bg-[#101d32] py-12 text-[#f3eee5]">
-          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
+        {/* Concept A Paper White Editorial Header */}
+        <section className="relative overflow-hidden border-b border-[#d8d5ce] bg-[#ffffff] py-12">
           <div className="relative mx-auto max-w-3xl px-4 text-center space-y-4">
             <div className="flex justify-center">
-              <PageBreadcrumb dark items={[{ label: hi ? "मूल्य निर्धारण और प्लान" : "Plans & Pricing" }]} />
+              <PageBreadcrumb items={[{ label: hi ? "मूल्य निर्धारण और प्लान" : "Plans & Pricing" }]} />
             </div>
-            <h1 className="font-editorial text-3xl sm:text-5xl font-bold tracking-tight text-[#f3eee5]">
+            <h1 className="font-editorial text-3xl sm:text-5xl font-bold tracking-tight text-[#111111]">
               {hi
                 ? "नागरिकों, अधिवक्ताओं और लॉ फर्मों के लिए पारदर्शी प्लान"
                 : "Transparent Plans for Citizens, Advocates & Law Firms"}
             </h1>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#4a4945] leading-relaxed">
               {hi
                 ? "व्यक्तिगत कानूनी दस्तावेज़ सारांश से लेकर पूर्ण मल्टी-सीट चैंबर्स संचालन तक स्पष्ट विकल्प।"
                 : "Choose from free everyday citizen legal guidance to multi-seat advocate chambers workflows."}
             </p>
 
             {/* Monthly / Annual Switch */}
-            <div className="inline-flex items-center rounded-2xl border border-white/15 bg-[#16253f] p-1.5">
+            <div className="inline-flex items-center rounded-md border border-[#d8d5ce] bg-[#f5f3ee] p-1">
               <button
                 type="button"
                 onClick={() => setInterval("monthly")}
-                className={`rounded-xl px-5 py-2 text-xs font-semibold transition ${
-                  interval === "monthly" ? "bg-[#b99a62] text-[#0a1322] font-bold" : "text-slate-300 hover:text-white"
+                className={`rounded px-5 py-2 text-xs font-semibold transition ${
+                  interval === "monthly" ? "bg-[#111111] text-white" : "text-[#4a4945] hover:text-[#111111]"
                 }`}
               >
                 {hi ? "मासिक बिलिंग" : "Monthly Billing"}
@@ -139,8 +138,8 @@ export default function PricingPage() {
               <button
                 type="button"
                 onClick={() => setInterval("annual")}
-                className={`rounded-xl px-5 py-2 text-xs font-semibold transition ${
-                  interval === "annual" ? "bg-[#b99a62] text-[#0a1322] font-bold" : "text-slate-300 hover:text-white"
+                className={`rounded px-5 py-2 text-xs font-semibold transition ${
+                  interval === "annual" ? "bg-[#111111] text-white" : "text-[#4a4945] hover:text-[#111111]"
                 }`}
               >
                 {hi ? "वार्षिक बिलिंग (20% बचत)" : "Annual Billing (20% Indicative Savings)"}
@@ -161,23 +160,23 @@ export default function PricingPage() {
               return (
                 <div
                   key={plan.id}
-                  className={`rounded-3xl border p-6 sm:p-8 flex flex-col justify-between transition ${
+                  className={`rounded-xl border p-6 sm:p-8 flex flex-col justify-between transition ${
                     isHighlighted
-                      ? "border-[#b99a62] bg-[#101d32] text-[#f3eee5] shadow-2xl"
-                      : "border-[#e5dfd4] bg-white text-[#101d32] shadow-xs"
+                      ? "border-[#111111] bg-[#111111] text-[#f5f3ee] shadow-2xl"
+                      : "border-[#d8d5ce] bg-white text-[#111111] shadow-xs"
                   }`}
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className={`text-xl font-bold ${isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}`}>
+                      <h2 className={`text-xl font-bold ${isHighlighted ? "text-white" : "text-[#111111]"}`}>
                         {plan.name}
                       </h2>
                       {plan.badge && (
                         <span
-                          className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                          className={`rounded px-2.5 py-1 text-[11px] font-bold ${
                             isHighlighted
-                              ? "bg-[#b99a62] text-[#0a1322]"
-                              : "bg-[#f3eee5] text-[#9a7b44]"
+                              ? "bg-[#762b3c] text-white"
+                              : "bg-[#f5f3ee] text-[#762b3c] border border-[#d8d5ce]"
                           }`}
                         >
                           {plan.badge}
@@ -187,10 +186,10 @@ export default function PricingPage() {
 
                     <div>
                       <div className="flex items-baseline gap-1.5">
-                        <span className={`text-3xl sm:text-4xl font-extrabold tabular-nums ${isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}`}>
+                        <span className={`text-3xl sm:text-4xl font-extrabold tabular-nums ${isHighlighted ? "text-white" : "text-[#111111]"}`}>
                           {pricePaise === 0 ? "₹0" : formatInr(pricePaise)}
                         </span>
-                        <span className={`text-xs font-semibold ${isHighlighted ? "text-slate-300" : "text-slate-500"}`}>
+                        <span className={`text-xs font-semibold ${isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}`}>
                           {pricePaise === 0
                             ? hi
                               ? "आजीवन"
@@ -205,7 +204,7 @@ export default function PricingPage() {
                         </span>
                       </div>
                       {plan.trialDays > 0 && (
-                        <p className={`mt-1 text-xs font-semibold ${isHighlighted ? "text-[#d4b47a]" : "text-[#286c66]"}`}>
+                        <p className={`mt-1 text-xs font-semibold ${isHighlighted ? "text-[#d8d5ce]" : "text-[#762b3c]"}`}>
                           {hi
                             ? `समायोज्य ${plan.trialDays}-दिन ट्रायल पात्रता`
                             : `Configurable ${plan.trialDays}-day trial eligibility`}
@@ -213,34 +212,34 @@ export default function PricingPage() {
                       )}
                     </div>
 
-                    <p className={`text-xs leading-relaxed ${isHighlighted ? "text-slate-300" : "text-slate-600"}`}>{plan.tagline}</p>
+                    <p className={`text-xs leading-relaxed ${isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}`}>{plan.tagline}</p>
 
                     <div
-                      className={`rounded-2xl border p-3.5 text-xs space-y-1.5 ${
+                      className={`rounded-lg border p-3.5 text-xs space-y-1.5 ${
                         isHighlighted
-                          ? "border-white/10 bg-[#16253f]"
-                          : "border-[#e5dfd4] bg-[#faf7f2]"
+                          ? "border-[#3a3a3a] bg-[#252525]"
+                          : "border-[#d8d5ce] bg-[#f5f3ee]"
                       }`}
                     >
                       <div className="flex justify-between">
-                        <span className={isHighlighted ? "text-slate-300" : "text-slate-600"}>{hi ? "AI सहायक प्रश्न / माह" : "AI Assistant Queries / mo"}</span>
-                        <strong className={isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}>{plan.quotas.aiQueriesPerMonth}</strong>
+                        <span className={isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}>{hi ? "AI सहायक प्रश्न / माह" : "AI Assistant Queries / mo"}</span>
+                        <strong className={isHighlighted ? "text-white" : "text-[#111111]"}>{plan.quotas.aiQueriesPerMonth}</strong>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isHighlighted ? "text-slate-300" : "text-slate-600"}>{hi ? "दस्तावेज़ सारांश / माह" : "Document Summaries / mo"}</span>
-                        <strong className={isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}>{plan.quotas.docAnalysesPerMonth}</strong>
+                        <span className={isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}>{hi ? "दस्तावेज़ सारांश / माह" : "Document Summaries / mo"}</span>
+                        <strong className={isHighlighted ? "text-white" : "text-[#111111]"}>{plan.quotas.docAnalysesPerMonth}</strong>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isHighlighted ? "text-slate-300" : "text-slate-600"}>{hi ? "उद्धरण शोध / माह" : "Citation Research / mo"}</span>
-                        <strong className={isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}>{plan.quotas.researchOpsPerMonth}</strong>
+                        <span className={isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}>{hi ? "उद्धरण शोध / माह" : "Citation Research / mo"}</span>
+                        <strong className={isHighlighted ? "text-white" : "text-[#111111]"}>{plan.quotas.researchOpsPerMonth}</strong>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isHighlighted ? "text-slate-300" : "text-slate-600"}>{hi ? "OCR स्कैन पृष्ठ / माह" : "OCR Scanned Pages / mo"}</span>
-                        <strong className={isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}>{plan.quotas.ocrPagesPerMonth}</strong>
+                        <span className={isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}>{hi ? "OCR स्कैन पृष्ठ / माह" : "OCR Scanned Pages / mo"}</span>
+                        <strong className={isHighlighted ? "text-white" : "text-[#111111]"}>{plan.quotas.ocrPagesPerMonth}</strong>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isHighlighted ? "text-slate-300" : "text-slate-600"}>{hi ? "लॉ फर्म सीट सीमा" : "Law Firm Seat Cap"}</span>
-                        <strong className={isHighlighted ? "text-[#f3eee5]" : "text-[#101d32]"}>
+                        <span className={isHighlighted ? "text-[#d8d5ce]" : "text-[#4a4945]"}>{hi ? "लॉ फर्म सीट सीमा" : "Law Firm Seat Cap"}</span>
+                        <strong className={isHighlighted ? "text-white" : "text-[#111111]"}>
                           {plan.quotas.seatLimit} {hi ? "सीटें" : "seat(s)"}
                         </strong>
                       </div>
@@ -248,21 +247,21 @@ export default function PricingPage() {
 
                     <ul className="space-y-2 pt-2">
                       {plan.highlights.map((h: string, i: number) => (
-                        <li key={i} className={`flex items-start gap-2 text-xs ${isHighlighted ? "text-slate-200" : "text-slate-700"}`}>
-                          <CheckCircle2 size={15} className={`shrink-0 mt-0.5 ${isHighlighted ? "text-[#d4b47a]" : "text-[#286c66]"}`} />
+                        <li key={i} className={`flex items-start gap-2 text-xs ${isHighlighted ? "text-[#f5f3ee]" : "text-[#252525]"}`}>
+                          <CheckCircle2 size={15} className={`shrink-0 mt-0.5 ${isHighlighted ? "text-[#d8d5ce]" : "text-[#762b3c]"}`} />
                           <span>{h}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className={`mt-6 pt-4 border-t ${isHighlighted ? "border-white/10" : "border-slate-100"}`}>
+                  <div className={`mt-6 pt-4 border-t ${isHighlighted ? "border-[#3a3a3a]" : "border-[#efede7]"}`}>
                     <Link
                       href={plan.id === "free" ? "/signup" : "/user-dashboard?tab=settings"}
-                      className={`block w-full rounded-xl py-3 text-center text-xs font-semibold transition ${
+                      className={`block w-full rounded-md py-3 text-center text-xs font-semibold transition ${
                         isHighlighted
-                          ? "bg-[#b99a62] text-[#0a1322] font-bold hover:brightness-105"
-                          : "border border-[#d6ccb9] bg-[#faf7f2] text-[#101d32] hover:border-[#b99a62]"
+                          ? "bg-[#762b3c] text-white hover:bg-[#5f2130]"
+                          : "border border-[#d8d5ce] bg-[#f5f3ee] text-[#111111] hover:border-[#111111]"
                       }`}
                     >
                       {plan.id === "free"
@@ -280,10 +279,10 @@ export default function PricingPage() {
           </div>
 
           {/* Quiet Tariff & GST Footnote */}
-          <div className="rounded-2xl border border-[#e5dfd4] bg-[#f3eee5] px-4 py-3 text-xs text-[#475569] flex items-start gap-2.5">
-            <Info size={15} className="shrink-0 mt-0.5 text-[#101d32]" aria-hidden="true" />
+          <div className="rounded-lg border border-[#d8d5ce] bg-white px-4 py-3 text-xs text-[#4a4945] flex items-start gap-2.5">
+            <Info size={15} className="shrink-0 mt-0.5 text-[#762b3c]" aria-hidden="true" />
             <span>
-              <strong className="text-[#101d32]">{hi ? "समायोज्य शुल्क सूचना:" : "Configurable Tariff Notice:"}</strong>{" "}
+              <strong className="text-[#111111]">{hi ? "समायोज्य शुल्क सूचना:" : "Configurable Tariff Notice:"}</strong>{" "}
               {hi
                 ? `प्लान मूल्य, ट्रायल अवधि और सीमाएं कानूनकोश प्रशासकों द्वारा समायोज्य हैं (${taxSettings?.gstEnabled !== false ? `${taxSettings?.gstRatePercent ?? 18}% GST SAC ${taxSettings?.sacCode ?? "998314"} लागू` : "कर-समायोज्य"})। वकील डायरेक्टरी BCI नियम 36 के अनुरूप तटस्थ रहती है।`
                 : `Plan prices, trial windows, and quota limits shown above are configurable (${taxSettings?.gstEnabled !== false ? `subject to ${taxSettings?.gstRatePercent ?? 18}% GST SAC ${taxSettings?.sacCode ?? "998314"} where applicable` : "tax-configurable"}). Advocate directory discovery remains neutral and BCI Rule 36 compliant.`}
@@ -292,31 +291,31 @@ export default function PricingPage() {
 
           {/* Comparison + FAQ */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="kanoon-card-ivory border-[#e5dfd4] space-y-3">
-              <div className="flex items-center gap-2 text-sm font-black text-[#101d32]">
-                <Scale size={16} className="text-[#b99a62]" aria-hidden="true" />
+            <div className="kanoon-card space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#111111]">
+                <Scale size={16} className="text-[#762b3c]" aria-hidden="true" />
                 <span>
                   {hi
                     ? "कोटा सीमा के बाद भी क्या हमेशा उपलब्ध रहता है"
                     : "What Always Stays Accessible (Even at Quota Limit)"}
                 </span>
               </div>
-              <p className="text-xs text-[#475569] leading-relaxed">
+              <p className="text-xs text-[#4a4945] leading-relaxed">
                 {hi
                   ? "कानूनकोश केवल मीटर्ड AI और OCR कार्यों पर मासिक सीमा लागू करता है। आपके सहेजे गए कानूनी दस्तावेज़, केस इतिहास, सुनवाई कैलेंडर, GST कर चालान, क्लाइंट रिकॉर्ड और DPDP डेटा निर्यात हमेशा बिना किसी रुकावट के सुलभ रहते हैं।"
                   : "KanoonKOSH enforces allowances only on metered AI and OCR operations. Your saved legal documents, case history, hearing calendars, GST tax invoices, client records, and DPDP data exports always remain accessible without interruption."}
               </p>
             </div>
-            <div className="kanoon-card-ivory border-[#e5dfd4] space-y-3">
-              <div className="flex items-center gap-2 text-sm font-black text-[#101d32]">
-                <ShieldCheck size={16} className="text-[#286c66]" aria-hidden="true" />
+            <div className="kanoon-card space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#111111]">
+                <ShieldCheck size={16} className="text-[#111111]" aria-hidden="true" />
                 <span>
                   {hi
                     ? "GST बिलिंग, Razorpay सुरक्षा और फर्म शासन"
                     : "GST Billing, Razorpay Security & Firm Governance"}
                 </span>
               </div>
-              <p className="text-xs text-[#475569] leading-relaxed">
+              <p className="text-xs text-[#4a4945] leading-relaxed">
                 {hi
                   ? "प्रत्येक सत्यापित अपग्रेड क्रिप्टोग्राफ़िक HMAC-SHA256 Razorpay हस्ताक्षर जांचता है, नवीनीकरण व रिफंड के लिए इडेम्पोटेंट वेबहुक प्रोसेस करता है, और डाउनलोड करने योग्य टैक्स चालान PDF तैयार करता है।"
                   : "Every verified upgrade checks cryptographic HMAC-SHA256 Razorpay signatures, processes idempotent webhooks for renewals and refunds, computes intra-state CGST/SGST vs. inter-state IGST, and generates downloadable Tax Invoice PDFs."}

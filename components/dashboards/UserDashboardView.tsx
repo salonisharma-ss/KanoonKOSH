@@ -193,12 +193,12 @@ export default function UserDashboardView() {
       }
     >
       <div className="space-y-6">
-        {/* Warm Ivory Personalized Citizen Header */}
+        {/* Concept A Paper White Personalized Citizen Header */}
         {activeTab === "overview" && (
-          <section className="kanoon-card-ivory border-[#e5dfd4] p-6 sm:p-7">
+          <section className="kanoon-card p-6 sm:p-7">
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
               <div className="flex items-start gap-4">
-                <div className="h-14 w-14 rounded-2xl border border-[#b99a62]/45 bg-[#f3eee5] flex items-center justify-center overflow-hidden shrink-0 font-bold text-base text-[#101d32]">
+                <div className="h-14 w-14 rounded-lg border border-[#d8d5ce] bg-[#f5f3ee] flex items-center justify-center overflow-hidden shrink-0 font-bold text-base text-[#111111]">
                   {me?.photoUrl ? (
                     <img
                       src={me.photoUrl}
@@ -206,33 +206,33 @@ export default function UserDashboardView() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <UserCheck size={22} className="text-[#286c66]" />
+                    <UserCheck size={22} className="text-[#762b3c]" />
                   )}
                 </div>
                 <div>
-                  <p className="section-label text-[#286c66]">{t.dashboards.clientPortalLabel}</p>
-                  <h2 className="font-editorial mt-1 text-2xl sm:text-3xl font-bold text-[#101d32]">
+                  <p className="section-label">{t.dashboards.clientPortalLabel}</p>
+                  <h2 className="font-editorial mt-1 text-2xl sm:text-3xl font-bold text-[#111111]">
                     {t.dashboards.clientWelcomePrefix}, {me?.name || "KanoonKOSH Client"}
                   </h2>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#475569]">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#4a4945]">
                     <span>{me?.email}</span>
                     {me?.city && (
                       <>
-                        <span className="text-slate-300">•</span>
+                        <span className="text-[#d8d5ce]">•</span>
                         <span className="flex items-center gap-1">
-                          <MapPin size={12} className="text-[#1d4ed8]" /> {me.city}
+                          <MapPin size={12} className="text-[#762b3c]" /> {me.city}
                         </span>
                       </>
                     )}
-                    <span className="text-slate-300">•</span>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[#0f766e] font-semibold border border-emerald-200">
+                    <span className="text-[#d8d5ce]">•</span>
+                    <span className="rounded bg-[#f5f3ee] px-2.5 py-0.5 text-[#111111] font-semibold border border-[#d8d5ce]">
                       {t.dashboards.clientActiveBadge}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <p className="max-w-xs text-xs sm:text-[13px] text-[#475569] leading-relaxed lg:text-right">
+              <p className="max-w-xs text-xs sm:text-[13px] text-[#4a4945] leading-relaxed lg:text-right">
                 {hi
                   ? "बाईं ओर मेनू से अपने मामले, दस्तावेज़ वॉल्ट और कानूनी सहायक चुनें।"
                   : "Everything you need is organized on the left — ask a question, summarize a notice, or track your cases."}

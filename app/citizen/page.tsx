@@ -503,20 +503,20 @@ function CitizenPortalContent() {
           }
           activeId="assistant"
         >
-        <div className="border border-[#e5dfd4] bg-white rounded-2xl mb-6 shadow-xs">
+        <div className="border border-[#d8d5ce] bg-white rounded-xl mb-6 shadow-xs">
           <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:px-6">
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#101d32] text-[#d4b47a]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#111111] text-white">
                   <Scale size={17} />
                 </span>
-                <p className="section-label text-[#286c66]">LEGAL ASSISTANT &amp; SUMMARIZER</p>
+                <p className="section-label">LEGAL ASSISTANT &amp; SUMMARIZER</p>
               </div>
-              <h1 className="font-editorial mt-1 text-2xl font-bold text-[#101d32]">
+              <h1 className="font-editorial mt-1 text-2xl font-bold text-[#111111]">
                 {t.pages.citizenTitle}
               </h1>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Clear Indian legal rights · Automatic privacy protection · Saved in KanoonKOSH Secure Vault.
+              <p className="mt-0.5 text-xs text-[#4a4945]">
+                Clear Indian legal rights · Identifier redaction · Saved in your workspace vault.
               </p>
             </div>
 
@@ -531,27 +531,27 @@ function CitizenPortalContent() {
                 </Link>
               )}
 
-              <div className="flex items-center gap-1 rounded-2xl bg-[#f3eee5] p-1.5 border border-[#e5dfd4]">
+              <div className="flex items-center gap-1 rounded-lg bg-[#f5f3ee] p-1 border border-[#d8d5ce]">
                 <button
                   type="button"
                   onClick={() => setActiveTab("chat")}
-                  className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-150 ${
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-xs font-bold transition-all duration-150 ${
                     activeTab === "chat"
-                      ? "bg-white text-[#101d32] shadow-sm"
-                      : "text-[#475569] hover:text-[#101d32]"
+                      ? "bg-[#111111] text-white"
+                      : "text-[#4a4945] hover:text-[#111111]"
                   }`}
                 >
-                  <MessageSquare size={14} className={activeTab === "chat" ? "text-[#286c66]" : ""} />
+                  <MessageSquare size={14} />
                   <span>{t.pages.citizenChatTab}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab("document")}
-                  className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-150 ${
+                  className={`flex items-center gap-2 rounded-md px-4 py-2 text-xs font-bold transition-all duration-150 ${
                     activeTab === "document"
-                      ? "bg-white text-[#101d32] shadow-sm"
-                      : "text-[#475569] hover:text-[#101d32]"
+                      ? "bg-[#111111] text-white"
+                      : "text-[#4a4945] hover:text-[#111111]"
                   }`}
                 >
                   <FileSearch size={14} className={activeTab === "document" ? "text-[#b99a62]" : ""} />

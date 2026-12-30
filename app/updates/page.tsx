@@ -15,12 +15,14 @@ import {
   Landmark,
   X,
 } from "lucide-react";
-import { useQuery } from "convex/react";
-import { useMemo, useState } from "react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
+import AuthLoadingState from "@/components/ui/AuthLoadingState";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const KINDS = [
@@ -58,29 +60,50 @@ function kindIcon(kind: string) {
 }
 
 export default function UpdatesPage() {
+  const router = useRouter();
+  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
   const { t } = useLanguage();
   const [kind, setKind] = useState("");
   const [area, setArea] = useState("");
   const [jurisdiction, setJurisdiction] = useState("");
+  const [dateWindow, setDateWindow] = useState<"all" | "7d" | "30d">("all");
+  const [mountNow] = useState(() => Date.now());
   const [search, setSearch] = useState("");
   const [selectedUpdate, setSelectedUpdate] = useState<any | null>(null);
 
-  const items = useQuery(api.updates.feed, {
-    kind: (kind || undefined) as any,
-    practiceArea: area || undefined,
-    jurisdiction: jurisdiction || undefined,
-  });
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.replace(`/login?redirect=${encodeURIComponent("/updates")}`);
+    }
+  }, [authLoading, isAuthenticated, router]);
 
-  const areas = useQuery(api.updates.practiceAreas);
+  const items = useQuery(
+    api.updates.feed,
+    isAuthenticated
+      ? {
+          kind: (kind || undefined) as any,
+          practiceArea: area || undefined,
+          jurisdiction: jurisdiction || undefined,
+        }
+      : "skip",
+  );
+
+  const areas = useQuery(api.updates.practiceAreas, isAuthenticated ? {} : "skip");
 
   const filteredItems = useMemo(() => {
     if (!items) return undefined;
 
     const query = search.trim().toLowerCase();
-
-    if (!query) return items;
+    const cutoff =
+      dateWindow === "7d"
+        ? mountNow - 7 * 86400000
+        : dateWindow === "30d"
+          ? mountNow - 30 * 86400000
+          : 0;
 
     return items.filter((item: any) => {
+      if (cutoff && item.publishedAt < cutoff) return false;
+      if (!query) return true;
       const searchableText = [
         item.title,
         item.summary,
@@ -94,26 +117,27 @@ export default function UpdatesPage() {
 
       return searchableText.includes(query);
     });
-  }, [items, search]);
+  }, [items, search, dateWindow, mountNow]);
+
+  if (authLoading || !isAuthenticated) {
+    return <AuthLoadingState label="Checking workspace session for Legal Updates..." />;
+  }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
+    <div className="flex min-h-screen flex-col bg-[#f5f3ee] text-[#111111]">
       <Nav />
 
       <main className="flex-1">
-        {/* Midnight Institutional Jurisprudence Header */}
-        <section className="relative overflow-hidden bg-[#101d32] py-10 sm:py-12 text-[#f3eee5]">
-          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
-          <div className="pointer-events-none absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-[#b99a62]/15 blur-[110px]" />
-
-          <div className="relative page-container max-w-4xl">
+        {/* Concept A Monochrome Editorial Header */}
+        <section className="relative overflow-hidden border-b border-[#252525] bg-[#111111] py-10 sm:py-12 text-[#f5f3ee]">
+          <div className="relative page-container max-w-5xl">
             <div className="mb-3">
               <PageBreadcrumb dark items={[{ label: "Legal Updates" }]} />
             </div>
-            <h1 className="font-editorial mt-2 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-4xl">
+            <h1 className="font-editorial mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
               {t.pages.updatesHeroTitle}
             </h1>
-            <p className="mt-2.5 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-300">
+            <p className="mt-2.5 max-w-2xl text-sm sm:text-[15px] leading-relaxed text-[#d8d5ce]">
               {t.pages.updatesHeroSub}
             </p>
           </div>
@@ -121,24 +145,24 @@ export default function UpdatesPage() {
 
         <div className="page-container py-8">
         {/* Search & Filters */}
-        <section className="card space-y-4">
+        <section className="kanoon-card space-y-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d8d5ce] bg-[#f5f3ee] text-[#762b3c]">
               <Search size={19} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#0f2342]">Filter Updates & Precedents</h2>
-              <p className="text-xs text-[#475569]">
+              <h2 className="text-base font-bold text-[#111111]">Filter Updates & Precedents</h2>
+              <p className="text-xs text-[#4a4945]">
                 Explore Supreme Court &amp; High Court rulings, statutory amendments, and official notifications
               </p>
             </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_200px_200px]">
+          <div className="grid gap-3 lg:grid-cols-[1fr_180px_180px_170px]">
             <div className="relative">
               <Search
                 size={17}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4a4945]"
               />
               <input
                 className="input !pl-10 text-sm"
@@ -170,10 +194,20 @@ export default function UpdatesPage() {
                 </option>
               ))}
             </select>
+
+            <select
+              className="input text-sm"
+              value={dateWindow}
+              onChange={(e) => setDateWindow(e.target.value as "all" | "7d" | "30d")}
+            >
+              <option value="all">All Dates</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+            </select>
           </div>
 
           {/* Kind Selector Tabs */}
-          <div className="flex gap-2 overflow-x-auto pb-1 border-t border-slate-100 pt-3">
+          <div className="flex gap-2 overflow-x-auto pb-1 border-t border-[#d8d5ce] pt-3">
             {KINDS.map((item) => {
               const Icon = item.icon;
               const selected = kind === item.key;
@@ -183,13 +217,13 @@ export default function UpdatesPage() {
                   key={item.key}
                   type="button"
                   onClick={() => setKind(item.key)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition ${
                     selected
-                      ? "bg-[#0f2342] text-white shadow-xs"
-                      : "border border-slate-200 bg-white text-[#475569] hover:bg-[#f2f4f8] hover:text-[#0f2342]"
+                      ? "bg-[#111111] text-white"
+                      : "border border-[#d8d5ce] bg-white text-[#252525] hover:border-[#111111]"
                   }`}
                 >
-                  <Icon size={14} className={selected ? "text-amber-300" : "text-slate-400"} />
+                  <Icon size={14} className={selected ? "text-white" : "text-[#762b3c]"} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -201,12 +235,12 @@ export default function UpdatesPage() {
         <div className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
             <p className="section-label">CURATED UPDATES</p>
-            <h2 className="font-editorial mt-1 text-2xl font-bold text-[#0f2342]">
+            <h2 className="font-editorial mt-1 text-2xl font-bold text-[#111111]">
               Precedents & Statutory Bulletins
             </h2>
           </div>
 
-          <p className="text-xs sm:text-sm font-semibold text-slate-500">
+          <p className="text-xs sm:text-sm font-semibold text-[#4a4945]">
             {filteredItems === undefined
               ? "Scanning legal repository..."
               : `${filteredItems.length} record${filteredItems.length === 1 ? "" : "s"} indexed`}
@@ -228,17 +262,19 @@ export default function UpdatesPage() {
 
         {/* Empty State */}
         {filteredItems && filteredItems.length === 0 && (
-          <div className="card mt-6 text-center py-16">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-[#3157d5]">
-              <BookOpen size={30} />
+          <div className="card mt-6 text-center py-14">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-[#d8d5ce] bg-[#f5f3ee] text-[#762b3c]">
+              <BookOpen size={26} />
             </div>
 
-            <h3 className="mt-4 text-xl font-black text-[#081a33]">
-              No Updates Matching Your Query
+            <h3 className="mt-4 text-lg font-bold text-[#111111]">
+              No new verified updates today. Showing the latest available updates.
             </h3>
 
-            <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm leading-relaxed text-slate-500">
-              Try resetting your search terms or clearing jurisdiction and practice area filters.
+            <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm leading-relaxed text-[#4a4945]">
+              {search || kind || area || jurisdiction || dateWindow !== "all"
+                ? "Try resetting your search terms or clearing date, jurisdiction, and practice area filters."
+                : "New judgments and statutory notices appear automatically after feed synchronization runs."}
             </p>
           </div>
         )}
@@ -252,12 +288,12 @@ export default function UpdatesPage() {
               return (
                 <article
                   key={item._id}
-                  className="card group border-slate-200/90 shadow-sm transition hover:shadow-md hover:border-blue-300"
+                  className="card group transition hover:border-[#762b3c]"
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex items-start gap-4">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#3157d5] transition group-hover:bg-[#081a33] group-hover:text-amber-300">
-                        <Icon size={22} />
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#d8d5ce] bg-[#f5f3ee] text-[#111111] transition group-hover:bg-[#111111] group-hover:text-white">
+                        <Icon size={20} />
                       </div>
 
                       <div>
@@ -273,19 +309,19 @@ export default function UpdatesPage() {
                             </span>
                           )}
 
-                          <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                          <span className="flex items-center gap-1 text-[11px] text-[#5a5852]">
                             <CalendarDays size={12} />
                             {timeAgo(item.publishedAt)}
                           </span>
                         </div>
 
                         {/* Title */}
-                        <h3 className="mt-2.5 text-base sm:text-lg font-bold text-[#081a33] transition group-hover:text-[#3157d5]">
+                        <h3 className="mt-2.5 text-base sm:text-lg font-bold text-[#111111] transition group-hover:text-[#762b3c]">
                           {item.title}
                         </h3>
 
                         {/* Summary */}
-                        <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">
+                        <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#4a4945]">
                           {item.summary}
                         </p>
                       </div>
@@ -304,7 +340,7 @@ export default function UpdatesPage() {
                           href={item.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-[#3157d5] hover:underline rounded-xl bg-blue-50 px-3 py-1.5 transition hover:bg-blue-100"
+                          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#111111] hover:text-[#762b3c] rounded-md border border-[#d8d5ce] bg-[#f5f3ee] px-3 py-1.5 transition"
                         >
                           <span>Official Source</span>
                           <ArrowUpRight size={14} />

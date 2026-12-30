@@ -21,13 +21,13 @@ export default function AuthPortalShell({
   const { t } = useLanguage();
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#faf7f2] text-[#111827]">
+    <div className="relative flex min-h-screen flex-col bg-[#f5f3ee] text-[#111111]">
       <Nav />
 
-      {/* Subtle Midnight Navy Accent Backdrop Ribbon */}
+      {/* Subtle Concept A Charcoal Accent Band */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-16 h-48 bg-gradient-to-b from-[#101d32] via-[#101d32]/90 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-24 h-44 bg-gradient-to-b from-[#111111] via-[#252525]/85 to-transparent"
       />
 
       <main className="relative z-10 flex-1 py-8 sm:py-12">
@@ -35,7 +35,7 @@ export default function AuthPortalShell({
           <div>
             <Link
               href={backHref}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f3eee5] hover:text-[#d4b47a] transition"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f5f3ee] hover:text-white transition"
             >
               <ArrowLeft size={14} aria-hidden="true" />
               <span>{backLabel ?? t.auth.backToHome}</span>

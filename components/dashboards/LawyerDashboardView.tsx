@@ -177,42 +177,42 @@ export default function LawyerDashboardView() {
         <div className="hidden md:flex items-center gap-2">
           <Link
             href="/dashboard/leads"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#e5dfd4] bg-white px-3 py-1.5 text-xs font-semibold text-[#101d32] hover:bg-[#f3eee5] transition"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d8d5ce] bg-white px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#f5f3ee] transition"
           >
-            <Users size={13} className="text-[#286c66]" />
+            <Users size={13} className="text-[#762b3c]" />
             <span>{t.dashboards.consentedLeads}</span>
           </Link>
         </div>
       }
     >
       <div className="space-y-6">
-        {/* Authoritative Midnight Navy Advocate Chambers Header */}
+        {/* Concept A Ink & Charcoal Advocate Chambers Header */}
         {activeTab === "overview" && (
           <section className="kanoon-card-dark p-6 sm:p-7">
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#b99a62]/45 bg-[#1a2e4d] text-[#d4b47a]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded border border-[#3a3a3a] bg-[#252525] text-white">
                     <Briefcase size={15} />
                   </span>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#d4b47a]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#d8d5ce]">
                     {t.dashboards.lawyerSuiteLabel}
                   </p>
                 </div>
 
-                <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#f3eee5]">
+                <h2 className="font-editorial mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white">
                   {me.firmName}
                 </h2>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                  <span className="font-semibold text-[#f3eee5]">{me.name || me.email}</span>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#d8d5ce]">
+                  <span className="font-semibold text-white">{me.name || me.email}</span>
                   <span className="text-white/25">•</span>
                   {isVerified ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200 font-semibold border border-emerald-400/35">
+                    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200 font-semibold border border-emerald-400/35">
                       <ShieldCheck size={13} /> {t.dashboards.verifiedBadge}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#b99a62]/20 px-2.5 py-0.5 text-[#e6cf9f] font-semibold border border-[#b99a62]/45">
+                    <span className="inline-flex items-center gap-1 rounded bg-[#762b3c]/30 px-2.5 py-0.5 text-[#f5f3ee] font-semibold border border-[#762b3c]/60">
                       <AlertCircle size={13} /> {t.dashboards.pendingBadge}
                     </span>
                   )}

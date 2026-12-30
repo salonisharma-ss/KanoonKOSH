@@ -102,14 +102,14 @@ export default function WorkspaceShell({
           ? pathname === item.href.split("?")[0]
           : false;
 
-    const baseClasses = `group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+    const baseClasses = `group flex w-full items-center justify-between rounded-md px-3 py-2.5 text-xs font-semibold transition-all ${
       isDarkRail
         ? isActive
-          ? "bg-[#1a2e4d] text-[#f3eee5] border border-[#b99a62]/55 shadow-sm"
-          : "text-slate-300 hover:bg-white/10 hover:text-white"
+          ? "bg-[#252525] text-white border border-[#3a3a3a]"
+          : "text-[#d8d5ce] hover:bg-white/10 hover:text-white"
         : isActive
-          ? "bg-[#f3eee5] text-[#101d32] border border-[#b99a62]/55 shadow-xs"
-          : "text-[#475569] hover:bg-[#faf7f2] hover:text-[#101d32]"
+          ? "bg-[#f5f3ee] text-[#111111] border border-[#d8d5ce]"
+          : "text-[#4a4945] hover:bg-[#f5f3ee]/70 hover:text-[#111111]"
     }`;
 
     const content = (
@@ -120,11 +120,11 @@ export default function WorkspaceShell({
             className={`shrink-0 ${
               isDarkRail
                 ? isActive
-                  ? "text-[#d4b47a]"
-                  : "text-slate-400 group-hover:text-[#d4b47a]"
+                  ? "text-white"
+                  : "text-[#a3a098] group-hover:text-white"
                 : isActive
-                  ? "text-[#286c66]"
-                  : "text-slate-400 group-hover:text-[#101d32]"
+                  ? "text-[#762b3c]"
+                  : "text-[#7a7770] group-hover:text-[#111111]"
             }`}
           />
           {!compact && <span className="truncate leading-snug">{item.label}</span>}
@@ -133,8 +133,8 @@ export default function WorkspaceShell({
           <span
             className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold border ${
               isDarkRail
-                ? "bg-[#b99a62]/20 text-[#e6cf9f] border-[#b99a62]/45"
-                : "bg-amber-50 text-[#b45309] border-amber-200"
+                ? "bg-[#762b3c]/25 text-white border-[#762b3c]/55"
+                : "bg-[#f5ecee] text-[#762b3c] border-[#e2c5cb]"
             }`}
           >
             {item.badge}
@@ -176,43 +176,43 @@ export default function WorkspaceShell({
   }
 
   return (
-    <div className={`min-h-screen flex text-[#111827] ${isDarkRail ? "bg-[#f4f1ea]" : "bg-[#faf7f2]"}`}>
-      {/* Desktop Collapsible Role-Differentiated Sidebar */}
+    <div className="min-h-screen flex bg-[#f5f3ee] text-[#111111]">
+      {/* Desktop Collapsible Role-Differentiated Sidebar (Paper White for Citizen, Ink Black for Chambers/Admin) */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 transition-all duration-200 sticky top-0 h-screen ${
           isDarkRail
-            ? "bg-[#101d32] text-[#f3eee5] border-r border-[#b99a62]/25"
-            : "bg-white text-[#101d32] border-r border-[#e5dfd4]"
+            ? "bg-[#111111] text-[#f5f3ee] border-r border-[#252525]"
+            : "bg-white text-[#111111] border-r border-[#d8d5ce]"
         } ${collapsed ? "w-20" : "w-64"}`}
       >
         {/* Brand Header */}
         <div
           className={`flex h-16 items-center justify-between px-4 border-b ${
-            isDarkRail ? "border-white/10" : "border-[#e5dfd4]"
+            isDarkRail ? "border-[#252525]" : "border-[#d8d5ce]"
           }`}
         >
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
             <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
                 isDarkRail
-                  ? "bg-[#1a2e4d] text-[#d4b47a] border border-[#b99a62]/40"
-                  : "bg-[#101d32] text-[#d4b47a]"
+                  ? "bg-[#252525] text-white border border-[#3a3a3a]"
+                  : "bg-[#111111] text-white"
               }`}
             >
-              <Scale size={19} />
+              <Scale size={18} />
             </div>
             {!collapsed && (
               <div className="min-w-0">
                 <p
-                  className={`text-sm font-extrabold tracking-tight leading-none whitespace-nowrap ${
-                    isDarkRail ? "text-[#f3eee5]" : "text-[#101d32]"
+                  className={`font-editorial text-sm font-bold tracking-tight leading-none whitespace-nowrap ${
+                    isDarkRail ? "text-white" : "text-[#111111]"
                   }`}
                 >
-                  Kanoon<span className={isDarkRail ? "text-[#d4b47a]" : "text-[#286c66]"}>KOSH</span>
+                  KanoonKOSH
                 </p>
                 <p
                   className={`mt-1 text-[10px] font-bold uppercase tracking-wider truncate ${
-                    isDarkRail ? "text-[#d4b47a]" : "text-[#b99a62]"
+                    isDarkRail ? "text-[#d8d5ce]" : "text-[#762b3c]"
                   }`}
                 >
                   {roleLabel}
@@ -223,10 +223,10 @@ export default function WorkspaceShell({
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className={`rounded-lg p-1.5 transition ${
+            className={`rounded-md p-1.5 transition ${
               isDarkRail
-                ? "text-slate-300 hover:bg-white/10 hover:text-white"
-                : "text-slate-400 hover:bg-[#f3eee5] hover:text-[#101d32]"
+                ? "text-[#a3a098] hover:bg-white/10 hover:text-white"
+                : "text-[#4a4945] hover:bg-[#f5f3ee] hover:text-[#111111]"
             }`}
             title={collapsed ? t.common.expandNav : t.common.collapseNav}
             aria-label={collapsed ? t.common.expandNav : t.common.collapseNav}
@@ -248,7 +248,7 @@ export default function WorkspaceShell({
                 {showGroupHeader && (
                   <p
                     className={`px-3 text-[10px] font-bold uppercase tracking-wider ${
-                      isDarkRail ? "text-[#d4b47a]/75" : "text-slate-400"
+                      isDarkRail ? "text-[#8a8780]" : "text-[#7a7770]"
                     } ${idx === 0 ? "pb-1" : "pt-3 pb-1"}`}
                   >
                     {item.group}
@@ -263,13 +263,13 @@ export default function WorkspaceShell({
         {/* Cross-Workspace Directories & Feeds */}
         <div
           className={`border-t p-3 space-y-1 ${
-            isDarkRail ? "border-white/10" : "border-[#e5dfd4]"
+            isDarkRail ? "border-[#252525]" : "border-[#d8d5ce]"
           }`}
         >
           {!collapsed && (
             <p
               className={`px-3 pb-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                isDarkRail ? "text-[#d4b47a]/75" : "text-slate-400"
+                isDarkRail ? "text-[#8a8780]" : "text-[#7a7770]"
               }`}
             >
               {t.nav.groups.portalsFeeds}
@@ -278,39 +278,39 @@ export default function WorkspaceShell({
           <Link
             href="/marketplace"
             title={collapsed ? t.nav.findLawyer : undefined}
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+            className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold transition ${
               isDarkRail
-                ? "text-slate-300 hover:bg-white/10 hover:text-white"
-                : "text-[#475569] hover:bg-[#faf7f2] hover:text-[#101d32]"
+                ? "text-[#d8d5ce] hover:bg-white/10 hover:text-white"
+                : "text-[#4a4945] hover:bg-[#f5f3ee] hover:text-[#111111]"
             }`}
           >
-            <Users size={15} className="text-slate-400 shrink-0" />
+            <Users size={15} className="opacity-70 shrink-0" />
             {!collapsed && <span className="truncate">{t.nav.findLawyer}</span>}
           </Link>
           <Link
             href="/updates"
             title={collapsed ? (lang === "HI" ? "कानूनी अपडेट" : "Legal Updates") : undefined}
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+            className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold transition ${
               isDarkRail
-                ? "text-slate-300 hover:bg-white/10 hover:text-white"
-                : "text-[#475569] hover:bg-[#faf7f2] hover:text-[#101d32]"
+                ? "text-[#d8d5ce] hover:bg-white/10 hover:text-white"
+                : "text-[#4a4945] hover:bg-[#f5f3ee] hover:text-[#111111]"
             }`}
           >
-            <BookOpen size={15} className="text-slate-400 shrink-0" />
+            <BookOpen size={15} className="opacity-70 shrink-0" />
             {!collapsed && <span className="truncate">{lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}</span>}
           </Link>
           {me?.accountType === "advocate" && me?.role === "firm_admin" && (
             <Link
               href="/firm-admin"
               title={collapsed ? (lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin") : undefined}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+              className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold transition ${
                 pathname === "/firm-admin"
                   ? isDarkRail
-                    ? "bg-[#b99a62]/20 text-[#e6cf9f] border border-[#b99a62]/45"
-                    : "bg-amber-50 text-[#b45309] border border-amber-200"
+                    ? "bg-[#762b3c] text-white"
+                    : "bg-[#f5ecee] text-[#762b3c] border border-[#e2c5cb]"
                   : isDarkRail
-                    ? "text-[#e6cf9f] hover:bg-white/10"
-                    : "text-[#b45309] hover:bg-amber-50"
+                    ? "text-[#f5f3ee] hover:bg-white/10"
+                    : "text-[#762b3c] hover:bg-[#f5f3ee]"
               }`}
             >
               <Building2 size={15} className="shrink-0" />
@@ -322,22 +322,22 @@ export default function WorkspaceShell({
         {/* User Footer Card */}
         <div
           className={`border-t p-3 ${
-            isDarkRail ? "border-white/10" : "border-[#e5dfd4]"
+            isDarkRail ? "border-[#252525]" : "border-[#d8d5ce]"
           }`}
         >
           <div
-            className={`flex items-center justify-between gap-2 rounded-xl border p-2 ${
+            className={`flex items-center justify-between gap-2 rounded-lg border p-2 ${
               isDarkRail
-                ? "border-white/15 bg-[#0a1322] text-[#f3eee5]"
-                : "border-[#e5dfd4] bg-[#faf7f2]"
+                ? "border-[#252525] bg-[#181818] text-[#f5f3ee]"
+                : "border-[#d8d5ce] bg-[#f5f3ee]"
             }`}
           >
             <Link href="/profile" className="flex items-center gap-2.5 min-w-0">
               <div
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg overflow-hidden border ${
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md overflow-hidden border ${
                   isDarkRail
-                    ? "bg-[#1a2e4d] text-[#d4b47a] border-[#b99a62]/30"
-                    : "bg-[#f3eee5] text-[#101d32] border-[#e5dfd4]"
+                    ? "bg-[#252525] text-white border-[#3a3a3a]"
+                    : "bg-white text-[#111111] border-[#d8d5ce]"
                 }`}
               >
                 {me?.photoUrl ? (
@@ -354,14 +354,14 @@ export default function WorkspaceShell({
                 <div className="min-w-0">
                   <p
                     className={`text-xs font-bold truncate ${
-                      isDarkRail ? "text-[#f3eee5]" : "text-[#101d32]"
+                      isDarkRail ? "text-white" : "text-[#111111]"
                     }`}
                   >
                     {me?.name || t.common.defaultUser}
                   </p>
                   <p
                     className={`text-[10px] truncate ${
-                      isDarkRail ? "text-slate-400" : "text-slate-500"
+                      isDarkRail ? "text-[#a3a098]" : "text-[#5a5852]"
                     }`}
                   >
                     {t.nav.profileSettings}
@@ -373,10 +373,10 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className={`rounded-lg p-1.5 transition shrink-0 ${
+                className={`rounded-md p-1.5 transition shrink-0 ${
                   isDarkRail
-                    ? "text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
-                    : "text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                    ? "text-[#a3a098] hover:bg-rose-500/20 hover:text-rose-200"
+                    : "text-[#4a4945] hover:bg-rose-50 hover:text-rose-700"
                 }`}
                 title={t.nav.signOut}
               >
@@ -396,42 +396,42 @@ export default function WorkspaceShell({
           aria-label={t.common.openNav}
         >
           <div
-            className="fixed inset-0 bg-[#0a1322]/55 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
           <aside
             className={`relative z-10 flex w-72 max-w-[85vw] flex-col h-full shadow-2xl border-r ${
               isDarkRail
-                ? "bg-[#101d32] text-[#f3eee5] border-[#b99a62]/25"
-                : "bg-white text-[#101d32] border-[#e5dfd4]"
+                ? "bg-[#111111] text-[#f5f3ee] border-[#252525]"
+                : "bg-white text-[#111111] border-[#d8d5ce]"
             }`}
           >
             <div
               className={`flex h-16 items-center justify-between px-4 border-b ${
-                isDarkRail ? "border-white/10" : "border-[#e5dfd4]"
+                isDarkRail ? "border-[#252525]" : "border-[#d8d5ce]"
               }`}
             >
               <div className="flex items-center gap-2.5">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-md ${
                     isDarkRail
-                      ? "bg-[#1a2e4d] text-[#d4b47a] border border-[#b99a62]/40"
-                      : "bg-[#101d32] text-[#d4b47a]"
+                      ? "bg-[#252525] text-white border border-[#3a3a3a]"
+                      : "bg-[#111111] text-white"
                   }`}
                 >
-                  <Scale size={18} />
+                  <Scale size={17} />
                 </div>
                 <div>
                   <p
-                    className={`text-sm font-extrabold ${
-                      isDarkRail ? "text-[#f3eee5]" : "text-[#101d32]"
+                    className={`font-editorial text-sm font-bold ${
+                      isDarkRail ? "text-white" : "text-[#111111]"
                     }`}
                   >
-                    Kanoon<span className={isDarkRail ? "text-[#d4b47a]" : "text-[#286c66]"}>KOSH</span>
+                    KanoonKOSH
                   </p>
                   <p
                     className={`text-[10px] font-bold uppercase ${
-                      isDarkRail ? "text-[#d4b47a]" : "text-[#b99a62]"
+                      isDarkRail ? "text-[#d8d5ce]" : "text-[#762b3c]"
                     }`}
                   >
                     {roleLabel}
@@ -443,10 +443,10 @@ export default function WorkspaceShell({
                 onClick={() => setMobileOpen(false)}
                 aria-label={t.common.closeNav}
                 title={t.common.closeNav}
-                className={`rounded-lg p-1.5 ${
+                className={`rounded-md p-1.5 ${
                   isDarkRail
-                    ? "text-slate-300 hover:bg-white/10"
-                    : "text-slate-500 hover:bg-[#f3eee5]"
+                    ? "text-[#d8d5ce] hover:bg-white/10"
+                    : "text-[#4a4945] hover:bg-[#f5f3ee]"
                 }`}
               >
                 <X size={18} />
@@ -462,7 +462,7 @@ export default function WorkspaceShell({
                     {showGroupHeader && (
                       <p
                         className={`px-3 text-[10px] font-bold uppercase tracking-wider ${
-                          isDarkRail ? "text-[#d4b47a]/75" : "text-slate-400"
+                          isDarkRail ? "text-[#8a8780]" : "text-[#7a7770]"
                         } ${idx === 0 ? "pb-1" : "pt-3 pb-1"}`}
                       >
                         {item.group}
@@ -476,12 +476,12 @@ export default function WorkspaceShell({
 
             <div
               className={`border-t p-3 space-y-1.5 ${
-                isDarkRail ? "border-white/10" : "border-[#e5dfd4]"
+                isDarkRail ? "border-[#252525]" : "border-[#d8d5ce]"
               }`}
             >
               <p
                 className={`px-3 text-[10px] font-bold uppercase tracking-wider ${
-                  isDarkRail ? "text-[#d4b47a]/75" : "text-slate-400"
+                  isDarkRail ? "text-[#8a8780]" : "text-[#7a7770]"
                 }`}
               >
                 {t.nav.groups.portalsFeeds}
@@ -489,10 +489,10 @@ export default function WorkspaceShell({
               <Link
                 href="/marketplace"
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+                className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold ${
                   isDarkRail
-                    ? "text-slate-300 hover:bg-white/10 hover:text-white"
-                    : "text-[#475569] hover:bg-[#faf7f2] hover:text-[#101d32]"
+                    ? "text-[#d8d5ce] hover:bg-white/10 hover:text-white"
+                    : "text-[#4a4945] hover:bg-[#f5f3ee] hover:text-[#111111]"
                 }`}
               >
                 <Users size={14} /> {t.nav.findLawyer}
@@ -500,10 +500,10 @@ export default function WorkspaceShell({
               <Link
                 href="/updates"
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+                className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold ${
                   isDarkRail
-                    ? "text-slate-300 hover:bg-white/10 hover:text-white"
-                    : "text-[#475569] hover:bg-[#faf7f2] hover:text-[#101d32]"
+                    ? "text-[#d8d5ce] hover:bg-white/10 hover:text-white"
+                    : "text-[#4a4945] hover:bg-[#f5f3ee] hover:text-[#111111]"
                 }`}
               >
                 <BookOpen size={14} /> {lang === "HI" ? "कानूनी अपडेट" : "Legal Updates"}
@@ -512,8 +512,8 @@ export default function WorkspaceShell({
                 <Link
                   href="/firm-admin"
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
-                    isDarkRail ? "text-[#e6cf9f] hover:bg-white/10" : "text-[#b45309] hover:bg-amber-50"
+                  className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold ${
+                    isDarkRail ? "text-[#f5f3ee] hover:bg-white/10" : "text-[#762b3c] hover:bg-[#f5f3ee]"
                   }`}
                 >
                   <Building2 size={14} /> {lang === "HI" ? "लॉ फर्म एडमिन" : "Law Firm Admin"}
@@ -522,7 +522,7 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+                className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold ${
                   isDarkRail
                     ? "text-rose-200 hover:bg-rose-500/20"
                     : "text-rose-700 hover:bg-rose-50"
@@ -537,17 +537,13 @@ export default function WorkspaceShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Clean SaaS Top Bar (No Public Marketing Nav) */}
-        <header
-          className={`sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#e5dfd4] px-4 sm:px-6 backdrop-blur-md ${
-            isDarkRail ? "bg-[#faf7f2]/95" : "bg-white/95"
-          }`}
-        >
+        {/* Clean Concept A Workspace Header */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#d8d5ce] bg-white/95 px-4 sm:px-6 backdrop-blur-md">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e5dfd4] bg-white text-[#101d32] lg:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-md border border-[#d8d5ce] bg-white text-[#111111] lg:hidden"
               aria-label={t.common.openNav}
               title={t.common.openNav}
             >
@@ -557,25 +553,25 @@ export default function WorkspaceShell({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span
-                  className={`hidden md:inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide shrink-0 ${
+                  className={`hidden md:inline-flex items-center rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide shrink-0 ${
                     isDarkRail
-                      ? "bg-[#101d32] text-[#e6cf9f]"
-                      : "bg-[#f3eee5] text-[#101d32] border border-[#e5dfd4]"
+                      ? "bg-[#111111] text-white"
+                      : "bg-[#f5f3ee] text-[#111111] border border-[#d8d5ce]"
                   }`}
                 >
                   {roleLabel}
                 </span>
-                <h1 className="text-sm sm:text-base font-black text-[#101d32] truncate">
+                <h1 className="text-sm sm:text-base font-bold text-[#111111] truncate">
                   {workspaceTitle}
                 </h1>
                 {me?.accountType === "advocate" && me?.lawyerProfile?.verified && (
-                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-[#286c66] shrink-0">
+                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
                     <ShieldCheck size={11} /> {t.dashboards.verifiedBadge}
                   </span>
                 )}
               </div>
               {workspaceSubtitle && (
-                <p className="hidden sm:block text-[11px] text-slate-500 truncate">
+                <p className="hidden sm:block text-[11px] text-[#5a5852] truncate">
                   {workspaceSubtitle}
                 </p>
               )}
@@ -589,10 +585,10 @@ export default function WorkspaceShell({
               type="button"
               onClick={() => setLang(lang === "EN" ? "HI" : "EN")}
               aria-label={lang === "HI" ? "भाषा बदलें (अंग्रेजी या हिंदी)" : "Switch Language (English / Hindi)"}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#e5dfd4] bg-[#faf7f2] px-2.5 py-1.5 text-xs font-bold text-[#101d32] hover:bg-[#f3eee5] transition"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#d8d5ce] bg-[#f5f3ee] px-2.5 py-1.5 text-xs font-bold text-[#111111] hover:bg-white transition"
               title={lang === "HI" ? "भाषा बदलें (English / हिन्दी)" : "Switch Language (English / Hindi)"}
             >
-              <Globe size={13} className="text-[#286c66]" />
+              <Globe size={13} className="text-[#762b3c]" />
               <span>{lang}</span>
             </button>
 
@@ -601,12 +597,12 @@ export default function WorkspaceShell({
                 type="button"
                 onClick={() => onSelect("notifications")}
                 aria-label={t.dashboards.userTabs.notifications}
-                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#e5dfd4] bg-white text-[#101d32] hover:bg-[#faf7f2] transition"
+                className="relative flex h-9 w-9 items-center justify-center rounded-md border border-[#d8d5ce] bg-white text-[#111111] hover:bg-[#f5f3ee] transition"
                 title={t.dashboards.userTabs.notifications}
               >
                 <Bell size={16} />
                 {unreadNotifs > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#101d32] px-1 text-[9px] font-black text-[#d4b47a]">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#762b3c] px-1 text-[9px] font-bold text-white">
                     {unreadNotifs}
                   </span>
                 )}
@@ -615,7 +611,7 @@ export default function WorkspaceShell({
 
             <Link
               href="/profile"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e5dfd4] bg-[#f3eee5] text-[#101d32] overflow-hidden hover:ring-2 hover:ring-[#b99a62]/40 transition"
+              className="flex h-9 w-9 items-center justify-center rounded-md border border-[#d8d5ce] bg-[#f5f3ee] text-[#111111] overflow-hidden hover:border-[#111111] transition"
               title={t.nav.profileSettings}
             >
               {me?.photoUrl ? (
@@ -632,7 +628,7 @@ export default function WorkspaceShell({
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="hidden sm:flex h-9 items-center gap-1.5 rounded-xl border border-[#e5dfd4] bg-white px-3 text-xs font-bold text-[#475569] hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
+              className="hidden sm:flex h-9 items-center gap-1.5 rounded-md border border-[#d8d5ce] bg-white px-3 text-xs font-bold text-[#4a4945] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 transition"
             >
               <LogOut size={14} />
               <span className="hidden md:inline">{t.nav.signOut}</span>

@@ -74,53 +74,49 @@ const CORE_VALUES = [
 export default function AboutPage() {
   const { t } = useLanguage();
   return (
-    <div className="min-h-screen bg-[#faf7f2] text-[#111827]">
+    <div className="min-h-screen bg-[#ffffff] text-[#111111]">
       <Nav />
 
       <main>
-        {/* Midnight Navy Institutional Hero */}
-        <section className="relative overflow-hidden bg-[#101d32] pt-12 pb-16 text-[#f3eee5] lg:pt-16 lg:pb-20">
-          <div className="bg-judicial-grid pointer-events-none absolute inset-0 opacity-45" />
-          <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-[#315c82]/25 blur-[120px]" />
-
+        {/* Concept A Paper White Hero with Natural-Color 3D Visual Card */}
+        <section className="relative overflow-hidden border-b border-[#d8d5ce] bg-[#ffffff] pt-12 pb-16 lg:pt-16 lg:pb-20">
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
             <div className="mb-4 flex justify-center">
-              <PageBreadcrumb dark items={[{ label: "About Us" }]} />
+              <PageBreadcrumb items={[{ label: "About Us" }]} />
             </div>
 
-            <h1 className="hero-reveal-up font-editorial mt-2 text-3xl font-bold tracking-tight text-[#f3eee5] sm:text-5xl leading-[1.12]" style={{ animationDelay: "90ms" }}>
+            <h1 className="hero-reveal-up font-editorial mt-2 text-3xl font-bold tracking-tight text-[#111111] sm:text-5xl leading-[1.12]" style={{ animationDelay: "90ms" }}>
               {t.pages.aboutHeroTitle}{" "}
-              <span className="text-[#d4b47a]">
+              <span className="text-[#762b3c]">
                 Grounded Legal AI
               </span>
             </h1>
 
-            <p className="hero-reveal-up mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-300" style={{ animationDelay: "160ms" }}>
+            <p className="hero-reveal-up mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#4a4945]" style={{ animationDelay: "160ms" }}>
               KanoonKOSH helps Indian citizens understand notices and rights in everyday language while giving practicing advocates faster precedent research and structured chambers tools.
             </p>
 
             {/* 3D Institutional Visual Card */}
             <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative mx-auto mt-10 max-w-4xl">
-              <div className="card-3d-tilt overflow-hidden rounded-3xl border border-[#b99a62]/30 bg-[#16253f] p-2.5 shadow-2xl">
-                <div className="relative h-64 sm:h-80 w-full overflow-hidden rounded-2xl bg-[#0a1322]">
+              <div className="card-3d-tilt overflow-hidden rounded-xl border border-[#d8d5ce] bg-[#f5f3ee] p-2.5 shadow-xl">
+                <div className="relative h-64 sm:h-80 w-full overflow-hidden rounded-lg bg-[#111111]">
                   <Image
-                    src="/images/about-scale-mission.svg"
-                    alt="Constitution and Indian Legal System"
+                    src="/images/law-library-books.jpg"
+                    alt="Indian Legal Reference Library"
                     fill
                     priority
-                    unoptimized
-                    className="object-cover opacity-85 transition-transform duration-700 hover:scale-[1.03]"
+                    className="object-cover transition-transform duration-700 hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a1322] via-[#101d32]/35 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/90 via-[#111111]/35 to-transparent" />
 
-                  <div className="animate-gentle-float-slow glass-panel-dark absolute bottom-5 inset-x-5 z-10 rounded-2xl p-5 text-left">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#d4b47a]">
+                  <div className="animate-gentle-float-slow glass-panel-dark absolute bottom-5 inset-x-5 z-10 rounded-lg p-5 text-left">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#d8d5ce]">
                       Our Mission
                     </span>
-                    <p className="mt-1 text-sm sm:text-base font-bold text-[#f3eee5]">
+                    <p className="mt-1 text-sm sm:text-base font-bold text-white">
                       Bridging India&apos;s Legal Access Gap with Transparent, Source-Grounded Technology
                     </p>
-                    <p className="mt-1 text-xs text-slate-300 leading-relaxed">
+                    <p className="mt-1 text-xs text-[#d8d5ce] leading-relaxed">
                       By pairing Indian statute retrieval with Supreme Court and High Court records, we make legal procedures understandable for citizens and structured for advocates.
                     </p>
                   </div>
@@ -131,46 +127,48 @@ export default function AboutPage() {
         </section>
 
         {/* Core Principles */}
-        <section className="page-container py-14 sm:py-16">
-          <RevealOnScroll className="mx-auto max-w-2xl text-center">
-            <p className="section-label">FOUNDATIONAL PRINCIPLES</p>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
-              Built for Integrity, Privacy & Indian Law
-            </h2>
-            <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
-              Every output prioritizes statutory accuracy, personal data masking, and transparent disclaimers.
-            </p>
-          </RevealOnScroll>
+        <section className="border-b border-[#d8d5ce] bg-[#f5f3ee] py-14 sm:py-16">
+          <div className="page-container">
+            <RevealOnScroll className="mx-auto max-w-2xl text-center">
+              <p className="section-label">FOUNDATIONAL PRINCIPLES</p>
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#111111] sm:text-4xl">
+                Built for Integrity, Privacy & Indian Law
+              </h2>
+              <p className="mt-3 text-sm sm:text-[15px] text-[#4a4945]">
+                Every output prioritizes statutory accuracy, personal data masking, and transparent disclaimers.
+              </p>
+            </RevealOnScroll>
 
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {CORE_VALUES.map((val, idx) => {
-              const Icon = val.icon;
-              return (
-                <RevealOnScroll key={val.title} delayMs={idx * 75} className="h-full">
-                  <div className="kanoon-card card-3d-tilt flex h-full flex-col justify-between p-6">
-                    <div>
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3eee5] text-[#101d32] border border-[#e2dacb]">
-                        <Icon size={22} className="text-[#315c82]" />
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {CORE_VALUES.map((val, idx) => {
+                const Icon = val.icon;
+                return (
+                  <RevealOnScroll key={val.title} delayMs={idx * 75} className="h-full">
+                    <div className="kanoon-card card-3d-tilt flex h-full flex-col justify-between p-6">
+                      <div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#f5f3ee] text-[#111111] border border-[#d8d5ce]">
+                          <Icon size={21} className="text-[#762b3c]" />
+                        </div>
+                        <h3 className="mt-4 text-base font-bold text-[#111111]">{val.title}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-[#4a4945]">{val.desc}</p>
                       </div>
-                      <h3 className="mt-4 text-base font-bold text-[#101d32]">{val.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[#475569]">{val.desc}</p>
                     </div>
-                  </div>
-                </RevealOnScroll>
-              );
-            })}
+                  </RevealOnScroll>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        {/* Team Section on Warm Ivory */}
-        <section className="border-t border-[#e2dacb] bg-[#f3eee5] py-14 sm:py-16">
+        {/* Team Section on Paper White */}
+        <section className="bg-[#ffffff] py-14 sm:py-16">
           <div className="page-container">
             <RevealOnScroll className="mx-auto max-w-2xl text-center">
               <p className="section-label">CONTRIBUTORS</p>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#101d32] sm:text-4xl">
+              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#111111] sm:text-4xl">
                 Product & Engineering Team
               </h2>
-              <p className="mt-3 text-sm sm:text-[15px] text-[#475569]">
+              <p className="mt-3 text-sm sm:text-[15px] text-[#4a4945]">
                 Engineered in India to bring clear legal guidance and modern chambers workflows together.
               </p>
             </RevealOnScroll>
@@ -178,13 +176,13 @@ export default function AboutPage() {
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {TEAM_MEMBERS.map((member, idx) => (
                 <RevealOnScroll key={member.name} delayMs={idx * 75} className="h-full">
-                  <div className="card-3d-tilt h-full rounded-2xl border border-[#e2dacb] bg-white p-6 text-center shadow-xs transition hover:border-[#b99a62]">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#101d32] text-[#e6cf9f] font-bold text-lg shadow-xs">
+                  <div className="card-3d-tilt h-full rounded-xl border border-[#d8d5ce] bg-[#f5f3ee]/60 p-6 text-center shadow-xs transition hover:border-[#762b3c]">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-[#111111] text-white font-bold text-lg shadow-xs">
                       {member.name.split(" ").map((n) => n[0]).join("")}
                     </div>
-                    <h3 className="mt-4 text-base font-bold text-[#101d32]">{member.name}</h3>
-                    <p className="mt-0.5 text-xs font-semibold text-[#315c82]">{member.role}</p>
-                    <p className="mt-2 text-xs text-[#475569]">{member.badge}</p>
+                    <h3 className="mt-4 text-base font-bold text-[#111111]">{member.name}</h3>
+                    <p className="mt-0.5 text-xs font-semibold text-[#762b3c]">{member.role}</p>
+                    <p className="mt-2 text-xs text-[#4a4945]">{member.badge}</p>
                   </div>
                 </RevealOnScroll>
               ))}
@@ -192,11 +190,11 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* Midnight Action Call */}
-        <section className="border-t border-[#b99a62]/20 bg-[#101d32] py-14 text-center text-[#f3eee5]">
+        {/* Charcoal Action Call */}
+        <section className="border-t border-[#d8d5ce] bg-[#252525] py-14 text-center text-[#f5f3ee]">
           <RevealOnScroll className="page-container max-w-2xl">
-            <h2 className="font-editorial text-3xl font-bold">Explore KanoonKOSH Today</h2>
-            <p className="mt-2.5 text-sm sm:text-[15px] text-slate-300">
+            <h2 className="font-editorial text-3xl font-bold text-white">Explore KanoonKOSH Today</h2>
+            <p className="mt-2.5 text-sm sm:text-[15px] text-[#d8d5ce]">
               Get plain-language answers to everyday legal questions or set up your advocate chambers workspace.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">

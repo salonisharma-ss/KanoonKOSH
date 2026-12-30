@@ -5,19 +5,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: "#101d32",
-        midnight: "#0a1322",
-        ivory: "#f3eee5",
-        canvas: "#faf7f2",
+        ink: "#111111",
+        charcoal: "#252525",
+        paper: "#ffffff",
+        ivory: "#f5f3ee",
+        canvas: "#f5f3ee",
         surface: "#ffffff",
-        subtle: "#f2f4f8",
-        gold: "#b99a62",
-        steel: "#315c82",
-        jade: "#286c66",
+        subtle: "#efede7",
+        stone: "#d8d5ce",
+        oxblood: "#762b3c",
+        navy: "#111111",
+        gold: "#762b3c",
+        muted: "#4a4945",
         royal: "#1d4ed8",
-        ink: "#111827",
-        muted: "#475569",
-        success: "#286c66",
+        jade: "#286c66",
       },
       fontFamily: {
         sans: [
