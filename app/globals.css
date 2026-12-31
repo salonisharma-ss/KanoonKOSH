@@ -54,6 +54,7 @@ body {
 
 .font-editorial {
   font-family: var(--font-editorial);
+  letter-spacing: -0.02em;
 }
 
 button:focus-visible,
@@ -434,13 +435,25 @@ textarea:focus-visible {
 /* 3D Hero Background Gliding Animation */
 @keyframes heroGlide {
   0% {
-    transform: scale(1.05) translate3d(0, 0, 0);
+    transform: scale(1.04) translate3d(0, 0, 0);
   }
   50% {
-    transform: scale(1.10) translate3d(-14px, -8px, 0);
+    transform: scale(1.09) translate3d(-12px, -6px, 0);
   }
   100% {
-    transform: scale(1.05) translate3d(0, 0, 0);
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroGlideMobile {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.05) translate3d(-6px, -4px, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
   }
 }
 
@@ -460,8 +473,12 @@ textarea:focus-visible {
 }
 
 .card-3d-tilt:hover {
-  transform: perspective(1100px) rotateX(2deg) rotateY(-2deg) translateY(-4px);
-  box-shadow: 0 22px 45px -12px rgba(17, 17, 17, 0.18);
+  transform: perspective(1100px) rotateX(1.8deg) rotateY(-1.8deg) translateY(-4px);
+  box-shadow: 0 20px 40px -14px rgba(17, 17, 17, 0.16);
+}
+
+.card-3d-tilt:active {
+  transform: perspective(1000px) rotateX(0.8deg) rotateY(-0.8deg) scale(0.994);
 }
 
 .glass-panel-dark {
@@ -493,7 +510,17 @@ textarea:focus-visible {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes gentleFloatMobile {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0);
   }
 }
 
@@ -505,6 +532,18 @@ textarea:focus-visible {
 .animate-gentle-float-slow {
   animation: gentleFloat 7.6s ease-in-out infinite;
   will-change: transform;
+}
+
+@media (max-width: 767px) {
+  .animate-hero-glide {
+    animation-name: heroGlideMobile;
+    animation-duration: 12s;
+  }
+
+  .animate-gentle-float,
+  .animate-gentle-float-slow {
+    animation-name: gentleFloatMobile;
+  }
 }
 
 .reveal-on-scroll {
