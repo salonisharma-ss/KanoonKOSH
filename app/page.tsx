@@ -167,24 +167,26 @@ export default function Home() {
       <Nav />
 
       <main>
-        {/* BAND 1: EDITORIAL HERO — SINGLE PRIMARY AI SEARCH & UNOBSTRUCTED 3D SUPREME COURT FRAME */}
+        {/* BAND 1: EDITORIAL HERO — VISIBLE ARCHITECTURAL MOTION & INTEGRATED SUPREME COURT VISUAL */}
         <section className="relative overflow-hidden border-b border-[#d8d5ce] bg-[#ffffff] pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
-          {/* Subtle Architectural Backdrop (.animate-hero-glide preserved) */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden select-none opacity-[0.05]">
+          {/* Visible Architectural Background Animation with Directional Readability Veil */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
             <Image
               src="/images/supreme-court-india.jpg"
               alt=""
               fill
               priority
               quality={85}
-              className="animate-hero-glide object-cover object-center"
+              className="animate-hero-glide object-cover object-center opacity-[0.20] sm:opacity-[0.22]"
             />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#ffffff]/95 via-[#ffffff]/78 to-[#ffffff]/42" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#ffffff]/65 via-transparent to-[#ffffff]/85" />
           </div>
 
           <div className="relative z-10 page-container">
-            <div className="grid items-center gap-8 lg:gap-12 lg:grid-cols-12">
-              {/* Left Editorial Copy & Single Functional Legal AI Search (7 cols) */}
-              <div className="lg:col-span-7 text-left">
+            <div className="grid items-center gap-8 lg:gap-10 lg:grid-cols-12">
+              {/* Left Editorial Copy & Single Functional Legal AI Search (6 cols) */}
+              <div className="lg:col-span-6 text-left">
                 <p
                   className="hero-reveal-up text-[11px] font-bold uppercase tracking-[0.18em] text-[#762b3c]"
                   style={{ animationDelay: "30ms" }}
@@ -290,24 +292,24 @@ export default function Home() {
                 </p>
               </div>
 
-              {/* Right Unobstructed 3D Supreme Court Showcase (No redundant search box over photograph) */}
-              <div className="lg:col-span-5">
-                <ScrollParallax maxShift={10} className="hero-reveal-up perspective-stage relative">
+              {/* Right Larger Integrated 3D Supreme Court Composition (6 cols, zero nested matte box) */}
+              <div className="lg:col-span-6">
+                <ScrollParallax maxShift={12} className="hero-reveal-up perspective-stage relative">
                   <div className="animate-gentle-float">
-                    <div className="card-3d-tilt overflow-hidden rounded-xl border border-[#d8d5ce] bg-[#f5f3ee] p-2.5 shadow-lg">
-                      <div className="relative aspect-[4/3] sm:h-80 lg:h-[360px] w-full overflow-hidden rounded-t-lg bg-[#111111]">
+                    <div className="card-3d-tilt overflow-hidden rounded-xl border border-[#d8d5ce] bg-[#111111] shadow-[0_24px_60px_-20px_rgba(17,17,17,0.22)]">
+                      <div className="relative aspect-[16/11] sm:aspect-[16/10] lg:h-[430px] w-full overflow-hidden bg-[#111111]">
                         <Image
                           src="/images/supreme-court-india.jpg"
                           alt="Supreme Court of India — KanoonKOSH Institutional Reference"
                           fill
                           priority
-                          sizes="(max-width: 1024px) 100vw, 42vw"
+                          sizes="(max-width: 1024px) 100vw, 48vw"
                           className="animate-hero-glide object-cover object-center transition-transform duration-700 ease-out hover:scale-[1.03]"
                         />
                       </div>
 
-                      {/* Crisp Architectural Plate Below Photo (Zero Photo Overlay) */}
-                      <div className="glass-panel-dark mt-2 flex items-center justify-between gap-2.5 rounded-b-lg px-3.5 py-2.5 text-left">
+                      {/* Slim Flush Architectural Baseline Strip (Zero photo obstruction) */}
+                      <div className="glass-panel-dark flex items-center justify-between gap-3 border-t border-white/10 px-4 py-2.5 text-left">
                         <div className="flex items-center gap-2 min-w-0">
                           <Scale size={14} className="text-[#d8d5ce] shrink-0" aria-hidden="true" />
                           <span className="truncate text-xs font-semibold text-[#f5f3ee]">
@@ -319,7 +321,7 @@ export default function Home() {
                             "BNS · BNSS"
                           ) : (
                             <>
-                              BNS · BNSS<span className="hidden xl:inline"> · Constitution</span>
+                              BNS · BNSS<span className="hidden sm:inline"> · Constitution</span>
                             </>
                           )}
                         </span>
@@ -448,7 +450,7 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
                 {localizedPersonas.map((p, idx) => {
                   const Icon = p.icon;
                   const isSelected = activePersona === idx;
@@ -457,36 +459,33 @@ export default function Home() {
                       key={p.id}
                       type="button"
                       onClick={() => setActivePersona(idx)}
-                      className={`flex items-center justify-center sm:justify-start gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition min-h-[38px] whitespace-nowrap ${
+                      className={`flex items-center gap-2 rounded-md px-3 sm:px-3.5 py-2 text-xs font-semibold transition min-h-[38px] whitespace-nowrap ${
                         isSelected
                           ? "bg-white text-[#111111]"
                           : "border border-white/15 bg-[#1b1b1b] text-[#d8d5ce] hover:border-white/40 hover:text-white"
                       }`}
                     >
                       <Icon size={14} className={isSelected ? "text-[#762b3c] shrink-0" : "text-[#a3a098] shrink-0"} />
-                      <span className="truncate">{p.label}</span>
+                      <span>{p.label}</span>
                     </button>
                   );
                 })}
               </div>
             </RevealOnScroll>
 
-            <div className="mt-9 grid gap-8 lg:gap-10 lg:grid-cols-12 lg:items-center">
-              <RevealOnScroll className="lg:col-span-6 space-y-5">
-                <div className="border-l-2 border-[#762b3c] pl-4 sm:pl-5 space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#d8d5ce]">
-                    {localizedPersonas[activePersona].label}
-                  </p>
+            <div className="mt-9 grid gap-8 lg:gap-12 lg:grid-cols-12 lg:items-center">
+              <RevealOnScroll className="lg:col-span-5 space-y-5">
+                <div className="space-y-2.5">
                   <h3 className="font-editorial text-2xl sm:text-3xl font-bold text-white leading-snug">
                     {localizedPersonas[activePersona].headline}
                   </h3>
-                  <p className="text-sm leading-relaxed text-[#d8d5ce]">
+                  <p className="text-sm sm:text-[15px] leading-relaxed text-[#d8d5ce]">
                     {localizedPersonas[activePersona].subtext}
                   </p>
                 </div>
 
                 <ul className="space-y-2.5 text-sm text-[#f5f3ee]">
-                  {localizedPersonas[activePersona].points.map((pt, i) => (
+                  {localizedPersonas[activePersona].points.slice(0, 3).map((pt, i) => (
                     <li key={i} className="flex items-start gap-2.5">
                       <CheckCircle2 size={16} className="mt-0.5 text-[#d8d5ce] shrink-0" />
                       <span>{pt}</span>
@@ -505,25 +504,27 @@ export default function Home() {
                 </div>
               </RevealOnScroll>
 
-              <div className="lg:col-span-6 perspective-stage">
+              <div className="lg:col-span-7 perspective-stage">
                 <ScrollParallax maxShift={8}>
-                  <div className="card-3d-tilt overflow-hidden rounded-xl border border-[#3e3e3e] bg-[#111111] p-2.5 shadow-2xl">
-                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-t-lg bg-[#181818]">
-                      <Image
-                        src={localizedPersonas[activePersona].image}
-                        alt={localizedPersonas[activePersona].label}
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 45vw"
-                        className="object-cover transition-transform duration-700 hover:scale-105"
-                      />
-                    </div>
-                    <div className="animate-gentle-float-slow glass-panel-dark mt-2 flex items-center justify-between gap-3 rounded-b-lg px-4 py-2.5 text-xs">
-                      <span className="font-semibold text-[#f5f3ee] truncate">
-                        {localizedPersonas[activePersona].label}
-                      </span>
-                      <span className="text-[#a3a098] shrink-0">
-                        {lang === "HI" ? "समर्पित कार्यक्षेत्र" : "Dedicated Workspace"}
-                      </span>
+                  <div className="animate-gentle-float-slow">
+                    <div className="card-3d-tilt overflow-hidden rounded-xl border border-white/15 bg-[#161616] shadow-2xl">
+                      <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-[#111111]">
+                        <Image
+                          src={localizedPersonas[activePersona].image}
+                          alt={localizedPersonas[activePersona].label}
+                          fill
+                          sizes="(max-width: 1024px) 100vw, 55vw"
+                          className="object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#141414] px-5 py-3 text-xs">
+                        <span className="font-semibold text-[#f5f3ee] truncate">
+                          {localizedPersonas[activePersona].label}
+                        </span>
+                        <span className="text-[#a3a098] shrink-0">
+                          {lang === "HI" ? "समर्पित कार्यक्षेत्र" : "Dedicated Workspace"}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </ScrollParallax>
