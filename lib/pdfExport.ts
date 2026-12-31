@@ -35,11 +35,15 @@ export function exportFormattedPdf({
   subtitle,
   badge,
   sections,
+  langCode = "en",
+  dir = "ltr",
 }: {
   title: string;
   subtitle?: string;
   badge?: string;
   sections: PdfSection[];
+  langCode?: string;
+  dir?: "ltr" | "rtl";
 }) {
   if (typeof window === "undefined") return;
 
@@ -68,7 +72,7 @@ export function exportFormattedPdf({
     .join("");
 
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${escapeHtml(langCode)}" dir="${dir}">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(title)} — KanoonKOSH</title>
@@ -76,7 +80,7 @@ export function exportFormattedPdf({
     @page { margin: 18mm 16mm; }
     * { box-sizing: border-box; }
     body {
-      font-family: "Segoe UI", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+      font-family: "Segoe UI", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Nastaliq Urdu", system-ui, -apple-system, sans-serif;
       color: #0f172a;
       line-height: 1.55;
       margin: 0;

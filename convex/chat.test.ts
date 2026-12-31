@@ -86,7 +86,29 @@ describe("advocate search", () => {
     const t = convexTest(schema, modules);
     process.env.ADMIN_ACCESS_KEY = "chat-test-admin-key";
     await t.mutation(api.marketplace.seedSampleLawyers, { adminKey: "chat-test-admin-key" });
-    const r = await t.action(api.advocates.findAdvocates, {
+
+    // Anonymous search rejected
+    await expect(
+      t.action(api.advocates.findAdvocates, {
+        practiceArea: "Motor Vehicle",
+        city: "Delhi",
+      }),
+    ).rejects.toThrow(/Not authenticated|setup incomplete/i);
+
+    const searcherId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "searcher.chat@example.com",
+        name: "Search Citizen",
+      });
+    });
+    const asSearcher = t.withIdentity({ subject: `${searcherId}|sc1` });
+    await asSearcher.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      displayName: "Search Citizen",
+      phone: "9876543211",
+    });
+
+    const r = await asSearcher.action(api.advocates.findAdvocates, {
       practiceArea: "Motor Vehicle",
       city: "Delhi",
     });

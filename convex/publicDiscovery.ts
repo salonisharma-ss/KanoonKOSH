@@ -18,6 +18,7 @@ import {
 } from "./_generated/server";
 import { assertAdminAccess } from "./admin";
 import { fnv1a } from "./lib/hash";
+import { requireOnboardedUser } from "./model/access";
 import {
   classifyReliability,
   detectDuplicatePublicListing,
@@ -40,6 +41,7 @@ export const searchPublicDirectory = query({
     preferredState: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireOnboardedUser(ctx);
     const active = await ctx.db
       .query("publicAdvocateDirectory")
       .withIndex("by_status", (q) => q.eq("status", "active"))

@@ -56,6 +56,8 @@ export default function AdminVerificationPage() {
     | "unable_to_verify"
     | "reverification"
     | "pending"
+    | "under_review"
+    | "more_info_required"
     | "approved"
     | "rejected"
     | "revoked"
@@ -144,7 +146,13 @@ export default function AdminVerificationPage() {
 
   async function handleDecision(
     lawyerProfileId: any,
-    decision: "approved" | "rejected" | "pending" | "revoked",
+    decision:
+      | "approved"
+      | "rejected"
+      | "pending"
+      | "under_review"
+      | "more_info_required"
+      | "revoked",
   ) {
     setActionError(null);
     setActionNotice(null);
@@ -220,7 +228,9 @@ export default function AdminVerificationPage() {
     if (lawyerFilter === "unable_to_verify" && aiStatus !== "unable_to_verify") return false;
     if (lawyerFilter === "reverification" && !lp.reverificationRequestedAt) return false;
     if (
-      ["pending", "approved", "rejected", "revoked"].includes(lawyerFilter) &&
+      ["pending", "under_review", "more_info_required", "approved", "rejected", "revoked"].includes(
+        lawyerFilter,
+      ) &&
       status !== lawyerFilter
     ) {
       return false;
@@ -496,6 +506,8 @@ export default function AdminVerificationPage() {
                         { id: "unable_to_verify", label: hi ? "स्रोत अनुपलब्ध" : "Source Unavailable" },
                         { id: "reverification", label: hi ? "पुनः सत्यापन" : "Re-verification" },
                         { id: "pending", label: hi ? "लंबित एडमिन" : "Pending Admin" },
+                        { id: "under_review", label: hi ? "समीक्षाधीन" : "Under Review" },
+                        { id: "more_info_required", label: hi ? "अतिरिक्त जानकारी" : "More Info Required" },
                         { id: "approved", label: hi ? "स्वीकृत" : "Approved" },
                         { id: "rejected", label: hi ? "अस्वीकृत" : "Rejected" },
                         { id: "revoked", label: hi ? "निरस्त (Revoked)" : "Revoked" },
@@ -554,6 +566,14 @@ export default function AdminVerificationPage() {
                                 ) : lp.verificationStatus === "rejected" ? (
                                   <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700 inline-flex items-center gap-1">
                                     <XCircle size={11} aria-hidden="true" /> {hi ? "अस्वीकृत" : "Rejected"}
+                                  </span>
+                                ) : lp.verificationStatus === "more_info_required" ? (
+                                  <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-[10px] font-bold text-orange-800">
+                                    {hi ? "अतिरिक्त जानकारी आवश्यक" : "More Info Required"}
+                                  </span>
+                                ) : lp.verificationStatus === "under_review" ? (
+                                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-800">
+                                    {hi ? "समीक्षाधीन" : "Under Review"}
                                   </span>
                                 ) : (
                                   <span className="badge-gold text-[10px]">
@@ -666,6 +686,20 @@ export default function AdminVerificationPage() {
                                 : hi
                                   ? "स्वीकृत व सत्यापित करें"
                                   : "Approve & Verify"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDecision(lp._id, "under_review")}
+                              className="btn-outline text-xs py-2 px-3 text-blue-700"
+                            >
+                              {hi ? "समीक्षाधीन करें" : "Mark Under Review"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDecision(lp._id, "more_info_required")}
+                              className="btn-outline text-xs py-2 px-3 text-amber-700"
+                            >
+                              {hi ? "जानकारी मांगें" : "Request Info"}
                             </button>
                             <button
                               type="button"

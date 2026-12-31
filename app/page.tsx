@@ -116,13 +116,14 @@ export default function Home() {
   }, []);
 
   function gatePortalHref(target: string): string {
-    if (
-      !isAuthenticated &&
-      (target.startsWith("/citizen") ||
-        target.startsWith("/summarizer") ||
-        target.startsWith("/dashboard"))
-    ) {
-      return target.startsWith("/dashboard") ? "/signup?role=advocate" : "/signup";
+    const protectedPrefixes = ["/citizen", "/summarizer", "/dashboard", "/marketplace", "/updates"];
+    const isProtected = protectedPrefixes.some((prefix) => target.startsWith(prefix));
+    if (!isAuthenticated && isProtected) {
+      const roleHint = target.startsWith("/dashboard") ? "role=advocate&" : "";
+      return `/login?${roleHint}redirect=${encodeURIComponent(target)}`;
+    }
+    if (isAuthenticated && !me?.onboardingComplete && isProtected) {
+      return `/onboarding?redirect=${encodeURIComponent(target)}`;
     }
     if (isAuthenticated && me?.accountType === "advocate" && target.startsWith("/citizen")) {
       return "/dashboard?tab=assistant";
@@ -133,27 +134,37 @@ export default function Home() {
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!searchQuery.trim()) return;
+    const citizenDest = `/citizen?q=${encodeURIComponent(searchQuery.trim())}`;
     if (!isAuthenticated) {
-      router.push("/signup");
+      router.push(`/login?redirect=${encodeURIComponent(citizenDest)}`);
+      return;
+    }
+    if (!me?.onboardingComplete) {
+      router.push(`/onboarding?redirect=${encodeURIComponent(citizenDest)}`);
       return;
     }
     if (me?.accountType === "advocate") {
       router.push("/dashboard?tab=assistant");
       return;
     }
-    router.push(`/citizen?q=${encodeURIComponent(searchQuery.trim())}`);
+    router.push(citizenDest);
   }
 
   function handlePillClick(query: string) {
+    const citizenDest = `/citizen?q=${encodeURIComponent(query)}`;
     if (!isAuthenticated) {
-      router.push("/signup");
+      router.push(`/login?redirect=${encodeURIComponent(citizenDest)}`);
+      return;
+    }
+    if (!me?.onboardingComplete) {
+      router.push(`/onboarding?redirect=${encodeURIComponent(citizenDest)}`);
       return;
     }
     if (me?.accountType === "advocate") {
       router.push("/dashboard?tab=assistant");
       return;
     }
-    router.push(`/citizen?q=${encodeURIComponent(query)}`);
+    router.push(citizenDest);
   }
 
   return (

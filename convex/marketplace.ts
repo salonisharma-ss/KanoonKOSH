@@ -11,6 +11,7 @@ import {
   currentUserId,
   getUserProfile,
   requireAdvocate,
+  requireOnboardedUser,
   requireUser,
 } from "./model/access";
 
@@ -76,7 +77,9 @@ export const upsertLawyerProfile = mutation({
 
     const nextVerificationStatus =
       args.resubmitForReview &&
-      (existing?.verificationStatus === "rejected" || existing?.verificationStatus === "revoked")
+      (existing?.verificationStatus === "rejected" ||
+        existing?.verificationStatus === "revoked" ||
+        existing?.verificationStatus === "more_info_required")
         ? ("pending" as const)
         : existing?.verificationStatus ?? ("pending" as const);
 
@@ -213,10 +216,23 @@ export const searchDirectory = query({
     minExperience: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    const { userId: callerId } = await requireOnboardedUser(ctx);
     let profiles = await ctx.db
       .query("lawyerProfiles")
       .withIndex("by_listed_verified", (q) => q.eq("listed", true).eq("verified", true))
       .collect();
+
+    // Enforce explicit directory visibility consent, non-deleted status, and strict approved status
+    const consentedProfiles = await Promise.all(
+      profiles.map(async (p) => {
+        if (p.verificationStatus && p.verificationStatus !== "approved") return null;
+        const userProf = await getUserProfile(ctx, p.userId);
+        if (userProf?.deletionRequestedAt) return null;
+        if (userProf?.consentSettings?.lawyerDiscovery === false) return null;
+        return p;
+      }),
+    );
+    profiles = consentedProfiles.filter((p): p is NonNullable<typeof p> => Boolean(p));
 
     if (args.practiceArea) {
       const needle = args.practiceArea.toLowerCase();
@@ -299,7 +315,6 @@ export const searchDirectory = query({
       );
     });
 
-    const callerId = await currentUserId(ctx);
     return Promise.all(
       profiles.map(async (p) => {
         const [resolvedPhoto, reviews] = await Promise.all([
@@ -354,6 +369,7 @@ export const searchDirectory = query({
 export const getLawyerReviews = query({
   args: { lawyerProfileId: v.id("lawyerProfiles") },
   handler: async (ctx, { lawyerProfileId }) => {
+    await requireOnboardedUser(ctx);
     return ctx.db
       .query("lawyerReviews")
       .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", lawyerProfileId))

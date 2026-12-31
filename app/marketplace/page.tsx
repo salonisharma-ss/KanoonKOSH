@@ -22,11 +22,13 @@ import {
   FileEdit,
   Phone,
 } from "lucide-react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
+import AuthLoadingState from "@/components/ui/AuthLoadingState";
 import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
@@ -45,9 +47,14 @@ const POPULAR_PRACTICE_AREAS = [
 type DiscoveryScope = "all" | "registered" | "public";
 
 export default function MarketplacePage() {
+  const router = useRouter();
+  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
   const { t } = useLanguage();
-  const me = useQuery(api.accounts.me);
-  const savedLawyers = useQuery(api.marketplace.listSavedLawyers);
+  const me = useQuery(api.accounts.me, isAuthenticated ? {} : "skip");
+  const onboarded = Boolean(isAuthenticated && me?.onboardingComplete);
+  const savedLawyers = useQuery(api.marketplace.listSavedLawyers, onboarded ? {} : "skip");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 12;
 
   const [scope, setScope] = useState<DiscoveryScope>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,6 +107,35 @@ export default function MarketplacePage() {
   const reportImpersonation = useMutation(api.barVerification.reportImpersonation);
 
   useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.replace(`/login?redirect=${encodeURIComponent("/marketplace")}`);
+    } else if (
+      !authLoading &&
+      isAuthenticated &&
+      me !== undefined &&
+      (me === null || !me.onboardingComplete)
+    ) {
+      router.replace(`/onboarding?redirect=${encodeURIComponent("/marketplace")}`);
+    }
+  }, [authLoading, isAuthenticated, me, router]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [
+    scope,
+    searchQuery,
+    stateFilter,
+    city,
+    courtFilter,
+    enrolmentFilter,
+    practiceArea,
+    availabilityFilter,
+    minExperience,
+    includeOutdatedPublic,
+    useNearbyPref,
+  ]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const sc = params.get("scope");
@@ -110,7 +146,7 @@ export default function MarketplacePage() {
 
   const results = useQuery(
     api.marketplace.searchDirectory,
-    scope === "public"
+    !onboarded || scope === "public"
       ? "skip"
       : {
           searchQuery: searchQuery.trim() || undefined,
@@ -127,7 +163,7 @@ export default function MarketplacePage() {
 
   const publicResults = useQuery(
     api.publicDiscovery.searchPublicDirectory,
-    scope === "registered"
+    !onboarded || scope === "registered"
       ? "skip"
       : {
           searchQuery: searchQuery.trim() || undefined,
@@ -185,8 +221,26 @@ export default function MarketplacePage() {
 
   const selectedReviews = useQuery(
     api.marketplace.getLawyerReviews,
-    selectedAdvocate?._id ? { lawyerProfileId: selectedAdvocate._id } : "skip",
+    onboarded && selectedAdvocate?._id ? { lawyerProfileId: selectedAdvocate._id } : "skip",
   );
+
+  if (authLoading || !isAuthenticated || me === undefined || !me?.onboardingComplete) {
+    return <AuthLoadingState label="Checking workspace session for Advocate Directory..." />;
+  }
+
+  const hasActiveDirectoryFilters = Boolean(
+    city ||
+      stateFilter ||
+      courtFilter ||
+      enrolmentFilter ||
+      availabilityFilter ||
+      practiceArea ||
+      searchQuery ||
+      minExperience > 0,
+  );
+  const totalPages = results ? Math.max(1, Math.ceil(results.length / PAGE_SIZE)) : 1;
+  const safePage = Math.min(page, totalPages);
+  const pagedResults = results ? results.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE) : undefined;
 
   const savedIds = new Set((savedLawyers ?? []).map((s: any) => s._id));
 
@@ -493,9 +547,10 @@ export default function MarketplacePage() {
             )}
 
         {/* Advocate Cards */}
-        {results && results.length > 0 && (
+        {pagedResults && pagedResults.length > 0 && (
+          <>
           <div className="mt-5 grid gap-6 sm:grid-cols-2">
-            {results.map((profile: any) => {
+            {pagedResults.map((profile: any) => {
               const isSaved = savedIds.has(profile._id);
               return (
                 <article key={profile._id} className="kanoon-card group flex flex-col justify-between">
@@ -631,6 +686,32 @@ export default function MarketplacePage() {
               );
             })}
           </div>
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-between rounded-xl border border-[#d8d5ce] bg-white px-4 py-3 text-xs">
+              <span className="font-semibold text-[#4a4945]">
+                Page {safePage} of {totalPages} ({results?.length ?? 0} verified advocates)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="btn-outline py-1.5 px-3 text-xs disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="btn-outline py-1.5 px-3 text-xs disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+          </>
         )}
 
         {/* Empty State for Section A */}
@@ -638,10 +719,14 @@ export default function MarketplacePage() {
           <div className="kanoon-card mt-6 text-center py-12">
             <Scale size={32} className="mx-auto text-slate-300" />
             <h3 className="mt-3 text-base font-black text-[#081a33]">
-              No Registered Verified Advocates Matched
+              {hasActiveDirectoryFilters
+                ? "No Registered Verified Advocates Matched"
+                : "No advocates have registered on KanoonKOSH yet."}
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-              Try relaxing your city, state, specialization, or court filters above.
+              {hasActiveDirectoryFilters
+                ? "Try relaxing your city, state, specialization, or court filters above."
+                : "Verified Bar Council advocates appear here only after completing registration, Bar verification, and directory consent."}
             </p>
           </div>
         )}

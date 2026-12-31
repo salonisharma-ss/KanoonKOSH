@@ -24,6 +24,8 @@ import {
   Landmark,
   FileText,
   LogOut,
+  Building2,
+  GraduationCap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -123,15 +125,36 @@ const STATE_BAR_COUNCILS = [
   "Other State Bar Council",
 ];
 
+type RoleCategory = "citizen" | "advocate" | "law_firm" | "law_student";
+
+function toBaseAccountType(cat: RoleCategory): "citizen" | "advocate" {
+  return cat === "advocate" || cat === "law_firm" ? "advocate" : "citizen";
+}
+
 type PendingPostAuth =
   | {
       type: "signUp";
       payload: {
         accountType: "citizen" | "advocate";
+        roleCategory?: RoleCategory;
         displayName: string;
         phone?: string;
         city?: string;
         legalTopic?: string;
+        firmDetails?: {
+          firmName: string;
+          registrationNumber?: string;
+          authorizedRepName: string;
+          authorizedRepTitle?: string;
+          firmSize?: string;
+        };
+        studentDetails?: {
+          institutionName: string;
+          degreeProgram: string;
+          enrolmentOrRollNo?: string;
+          graduationYear?: string;
+          researchArea?: string;
+        };
         bciEnrolmentNo?: string;
         stateBarCouncil?: string;
         enrolmentYear?: number;
@@ -184,6 +207,7 @@ export default function AuthForm({
   const hi = lang === "HI";
 
   const [flow, setFlow] = useState<"signIn" | "signUp">(defaultFlow);
+  const [roleCategory, setRoleCategory] = useState<RoleCategory>(defaultRole);
   const [roleSelection, setRoleSelection] = useState<"citizen" | "advocate">(defaultRole);
 
   // Common Fields
@@ -197,6 +221,20 @@ export default function AuthForm({
 
   // Client Fields
   const [citizenTopic, setCitizenTopic] = useState(CITIZEN_LEGAL_TOPICS[0]);
+
+  // Law Firm Fields
+  const [firmName, setFirmName] = useState("");
+  const [firmRegNo, setFirmRegNo] = useState("");
+  const [authorizedRepName, setAuthorizedRepName] = useState("");
+  const [authorizedRepTitle, setAuthorizedRepTitle] = useState("Managing Partner");
+  const [firmSize, setFirmSize] = useState("2-10 Advocates");
+
+  // Law Student / Researcher Fields
+  const [institutionName, setInstitutionName] = useState("");
+  const [degreeProgram, setDegreeProgram] = useState("BA LL.B. (Hons.)");
+  const [studentRollNo, setStudentRollNo] = useState("");
+  const [graduationYear, setGraduationYear] = useState("2027");
+  const [researchArea, setResearchArea] = useState("Constitutional & Criminal Law");
 
   // Lawyer Fields
   const [bciEnrolmentNo, setBciEnrolmentNo] = useState("");
@@ -232,11 +270,20 @@ export default function AuthForm({
   const handledOAuthCallbackRef = useRef(false);
 
   const isSignUp = flow === "signUp";
-  const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
+  const needsProfileCompletion =
+    isAuthenticated && !authLoading && (me === null || (me !== undefined && !me.onboardingComplete)) && !pendingStep;
   const oauthErrorParam = searchParams.get("oauthError");
   const isOAuthCallbackLanding =
     searchParams.get("oauth") === "callback" && !oauthErrorParam;
   const requestedRedirect = sanitizeInternalRedirect(searchParams.get("redirect"));
+
+  useEffect(() => {
+    const roleParam = searchParams.get("role");
+    if (roleParam === "citizen" || roleParam === "advocate" || roleParam === "law_firm" || roleParam === "law_student") {
+      setRoleCategory(roleParam);
+      setRoleSelection(toBaseAccountType(roleParam));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const msg = getOAuthErrorMessage(oauthErrorParam, lang);
@@ -254,8 +301,14 @@ export default function AuthForm({
     }
     try {
       const savedRole = window.sessionStorage.getItem("kanoonkosh_oauth_role");
-      if (savedRole === "citizen" || savedRole === "advocate") {
-        setRoleSelection(savedRole);
+      if (
+        savedRole === "citizen" ||
+        savedRole === "advocate" ||
+        savedRole === "law_firm" ||
+        savedRole === "law_student"
+      ) {
+        setRoleCategory(savedRole);
+        setRoleSelection(toBaseAccountType(savedRole));
       }
     } catch {
       // ignore storage errors
@@ -270,6 +323,7 @@ export default function AuthForm({
       !isAuthenticated ||
       me === undefined ||
       me === null ||
+      !me.onboardingComplete ||
       pendingStep ||
       handledOAuthCallbackRef.current
     ) {
@@ -362,13 +416,15 @@ export default function AuthForm({
           if (step.payload.accountType === "advocate") {
             await runVerification({ runType: "initial" }).catch(() => undefined);
           }
+          const defaultDest =
+            step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard";
           setSuccess(
             step.payload.accountType === "advocate"
               ? "Lawyer account & verification screening completed! Redirecting to Advocate Chambers..."
-              : "Client account created! Redirecting to your Client Workspace...",
+              : "Account created! Redirecting to your Workspace...",
           );
           setPendingStep(null);
-          router.push(step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
+          router.push(requestedRedirect || defaultDest);
         } else {
           const verified = await verifyPortalLogin({ expectedRole: step.expectedRole });
           if (verified.needsOnboarding) {
@@ -421,6 +477,20 @@ export default function AuthForm({
         setError("Please enter a valid 10-digit mobile number.");
         return;
       }
+      if (roleCategory === "law_firm") {
+        if (!firmName.trim()) {
+          setError("Please enter your Law Firm Name.");
+          return;
+        }
+        if (!authorizedRepName.trim()) {
+          setError("Please enter the Authorized Representative's name.");
+          return;
+        }
+      }
+      if (roleCategory === "law_student" && !institutionName.trim()) {
+        setError("Please enter your Law School / University name.");
+        return;
+      }
       if (roleSelection === "advocate") {
         if (!bciEnrolmentNo.trim()) {
           setError("Please enter your Bar Council Enrollment Number.");
@@ -454,10 +524,31 @@ export default function AuthForm({
           .filter(Boolean);
         await completeRegistration({
           accountType: roleSelection,
+          roleCategory,
           displayName: fullName.trim(),
           phone: phone.trim(),
           city: city.trim() || undefined,
           legalTopic: roleSelection === "citizen" ? citizenTopic : undefined,
+          firmDetails:
+            roleCategory === "law_firm"
+              ? {
+                  firmName: firmName.trim(),
+                  registrationNumber: firmRegNo.trim() || undefined,
+                  authorizedRepName: authorizedRepName.trim() || fullName.trim(),
+                  authorizedRepTitle: authorizedRepTitle.trim() || "Partner",
+                  firmSize: firmSize.trim() || undefined,
+                }
+              : undefined,
+          studentDetails:
+            roleCategory === "law_student"
+              ? {
+                  institutionName: institutionName.trim(),
+                  degreeProgram: degreeProgram.trim() || "LL.B.",
+                  enrolmentOrRollNo: studentRollNo.trim() || undefined,
+                  graduationYear: graduationYear.trim() || undefined,
+                  researchArea: researchArea.trim() || undefined,
+                }
+              : undefined,
           bciEnrolmentNo:
             roleSelection === "advocate" ? bciEnrolmentNo.trim().toUpperCase() : undefined,
           stateBarCouncil: roleSelection === "advocate" ? stateBarCouncil : undefined,
@@ -498,7 +589,8 @@ export default function AuthForm({
           await runVerification({ runType: "initial" }).catch(() => undefined);
         }
         setSuccess("Profile setup completed! Redirecting...");
-        router.push(roleSelection === "advocate" ? "/dashboard" : "/user-dashboard");
+        const defaultDest = roleSelection === "advocate" ? "/dashboard" : "/user-dashboard";
+        router.push(requestedRedirect || defaultDest);
       } catch (err) {
         setError(getAuthErrorMessage(err, "signUp"));
         setBusy(false);
@@ -535,6 +627,20 @@ export default function AuthForm({
         setError("Password and Confirm Password do not match.");
         return;
       }
+      if (roleCategory === "law_firm") {
+        if (!firmName.trim()) {
+          setError("Please enter your Law Firm Name.");
+          return;
+        }
+        if (!authorizedRepName.trim()) {
+          setError("Please enter the Authorized Representative's name.");
+          return;
+        }
+      }
+      if (roleCategory === "law_student" && !institutionName.trim()) {
+        setError("Please enter your Law School / University name.");
+        return;
+      }
       if (roleSelection === "advocate") {
         if (!bciEnrolmentNo.trim()) {
           setError("Please enter your Bar Council Enrollment Number.");
@@ -568,10 +674,31 @@ export default function AuthForm({
             type: "signUp",
             payload: {
               accountType: roleSelection,
+              roleCategory,
               displayName: fullName.trim(),
               phone: phone.trim(),
               city: city.trim() || undefined,
               legalTopic: roleSelection === "citizen" ? citizenTopic : undefined,
+              firmDetails:
+                roleCategory === "law_firm"
+                  ? {
+                      firmName: firmName.trim(),
+                      registrationNumber: firmRegNo.trim() || undefined,
+                      authorizedRepName: authorizedRepName.trim() || fullName.trim(),
+                      authorizedRepTitle: authorizedRepTitle.trim() || "Partner",
+                      firmSize: firmSize.trim() || undefined,
+                    }
+                  : undefined,
+              studentDetails:
+                roleCategory === "law_student"
+                  ? {
+                      institutionName: institutionName.trim(),
+                      degreeProgram: degreeProgram.trim() || "LL.B.",
+                      enrolmentOrRollNo: studentRollNo.trim() || undefined,
+                      graduationYear: graduationYear.trim() || undefined,
+                      researchArea: researchArea.trim() || undefined,
+                    }
+                  : undefined,
               bciEnrolmentNo:
                 roleSelection === "advocate" ? bciEnrolmentNo.trim().toUpperCase() : undefined,
               stateBarCouncil: roleSelection === "advocate" ? stateBarCouncil : undefined,
@@ -663,7 +790,7 @@ export default function AuthForm({
     setOauthBusy(true);
     try {
       try {
-        window.sessionStorage.setItem("kanoonkosh_oauth_role", roleSelection);
+        window.sessionStorage.setItem("kanoonkosh_oauth_role", roleCategory);
         if (requestedRedirect) {
           window.sessionStorage.setItem("kanoonkosh_post_login_redirect", requestedRedirect);
         }
@@ -675,7 +802,7 @@ export default function AuthForm({
       const redirectParam = requestedRedirect
         ? `&redirect=${encodeURIComponent(requestedRedirect)}`
         : "";
-      const redirectTo = `${originPrefix}/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleSelection}&oauth=callback${redirectParam}`;
+      const redirectTo = `${originPrefix}/auth?mode=${isSignUp ? "signup" : "login"}&role=${roleCategory}&oauth=callback${redirectParam}`;
       await signIn("google", { redirectTo });
     } catch (caughtError) {
       setOauthBusy(false);
@@ -773,43 +900,96 @@ export default function AuthForm({
         </div>
       )}
 
-      {/* Separate Client vs Lawyer Portal Selector */}
+      {/* Role Selector: 4 Roles on Sign-Up / Onboarding, 2 Primary Portals on Login */}
       <div className="mb-5">
         <label className="label text-xs font-semibold text-[#334155]">
           {isSignUp || needsProfileCompletion ? t.auth.registerAs : t.auth.loginPortal}
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg bg-[#f5f3ee] p-1.5 border border-[#d8d5ce]">
-          <button
-            type="button"
-            onClick={() => {
-              setRoleSelection("citizen");
-              setError(null);
-            }}
-            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition ${
-              roleSelection === "citizen"
-                ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
-                : "text-[#4a4945] hover:text-[#111111]"
-            }`}
-          >
-            <UserCheck size={15} className={roleSelection === "citizen" ? "text-[#762b3c]" : ""} />
-            <span className="truncate">{t.auth.clientTab}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRoleSelection("advocate");
-              setError(null);
-            }}
-            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition ${
-              roleSelection === "advocate"
-                ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
-                : "text-[#4a4945] hover:text-[#111111]"
-            }`}
-          >
-            <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#762b3c]" : ""} />
-            <span className="truncate">{t.auth.lawyerTab}</span>
-          </button>
-        </div>
+        {isSignUp || needsProfileCompletion ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg bg-[#f5f3ee] p-1.5 border border-[#d8d5ce]">
+            {(
+              [
+                {
+                  id: "citizen" as const,
+                  label: hi ? "नागरिक एवं व्यक्ति" : "Citizens & Individuals",
+                  icon: UserCheck,
+                },
+                {
+                  id: "advocate" as const,
+                  label: hi ? "वकील / अधिवक्ता" : "Lawyer / Advocate",
+                  icon: Briefcase,
+                },
+                {
+                  id: "law_firm" as const,
+                  label: hi ? "लॉ फर्म" : "Law Firms",
+                  icon: Building2,
+                },
+                {
+                  id: "law_student" as const,
+                  label: hi ? "विधि छात्र एवं शोधकर्ता" : "Law Students & Researchers",
+                  icon: GraduationCap,
+                },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const selected = roleCategory === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setRoleCategory(opt.id);
+                    setRoleSelection(toBaseAccountType(opt.id));
+                    setError(null);
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-semibold transition ${
+                    selected
+                      ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
+                      : "text-[#4a4945] hover:text-[#111111]"
+                  }`}
+                >
+                  <Icon size={14} className={selected ? "text-[#762b3c]" : ""} />
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg bg-[#f5f3ee] p-1.5 border border-[#d8d5ce]">
+            <button
+              type="button"
+              onClick={() => {
+                setRoleCategory("citizen");
+                setRoleSelection("citizen");
+                setError(null);
+              }}
+              className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition ${
+                roleSelection === "citizen"
+                  ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
+                  : "text-[#4a4945] hover:text-[#111111]"
+              }`}
+            >
+              <UserCheck size={15} className={roleSelection === "citizen" ? "text-[#762b3c]" : ""} />
+              <span className="truncate">{t.auth.clientTab}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRoleCategory("advocate");
+                setRoleSelection("advocate");
+                setError(null);
+              }}
+              className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition ${
+                roleSelection === "advocate"
+                  ? "bg-white text-[#111111] shadow-xs border border-[#d8d5ce]"
+                  : "text-[#4a4945] hover:text-[#111111]"
+              }`}
+            >
+              <Briefcase size={15} className={roleSelection === "advocate" ? "text-[#762b3c]" : ""} />
+              <span className="truncate">{t.auth.lawyerTab}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Email / Password & Onboarding Form */}
@@ -1012,6 +1192,160 @@ export default function AuthForm({
                 size={16}
                 className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
+            </div>
+          </div>
+        )}
+
+        {/* Law Student Specific Fields */}
+        {(isSignUp || needsProfileCompletion) && roleCategory === "law_student" && (
+          <div className="space-y-3 rounded-2xl border border-blue-200/80 bg-blue-50/40 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900">
+              {hi ? "विधि छात्र एवं शोधकर्ता विवरण" : "Law Student / Researcher Details"}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="auth-institution">
+                  {hi ? "विश्वविद्यालय / लॉ कॉलेज *" : "Law School / University *"}
+                </label>
+                <input
+                  id="auth-institution"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  required
+                  placeholder="e.g. Faculty of Law, University of Delhi"
+                  value={institutionName}
+                  onChange={(e) => setInstitutionName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-degree">
+                  {hi ? "पाठ्यक्रम (Degree)" : "Degree Program"}
+                </label>
+                <input
+                  id="auth-degree"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  placeholder="e.g. BA LL.B. / LL.M. / PhD"
+                  value={degreeProgram}
+                  onChange={(e) => setDegreeProgram(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-roll">
+                  {hi ? "रोल नंबर / कॉलेज ID" : "Roll / Enrolment No. (Optional)"}
+                </label>
+                <input
+                  id="auth-roll"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  placeholder="e.g. FOL/2023/118"
+                  value={studentRollNo}
+                  onChange={(e) => setStudentRollNo(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-grad-year">
+                  {hi ? "उत्तीर्ण होने का वर्ष" : "Expected Graduation Year"}
+                </label>
+                <input
+                  id="auth-grad-year"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  placeholder="2027"
+                  value={graduationYear}
+                  onChange={(e) => setGraduationYear(e.target.value)}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="auth-research-area">
+                {hi ? "मुख्य शोध विषय" : "Primary Research Interest"}
+              </label>
+              <input
+                id="auth-research-area"
+                className="input text-xs sm:text-sm"
+                type="text"
+                placeholder="e.g. Constitutional Law & BNSS Reforms"
+                value={researchArea}
+                onChange={(e) => setResearchArea(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Law Firm Specific Fields */}
+        {(isSignUp || needsProfileCompletion) && roleCategory === "law_firm" && (
+          <div className="space-y-3 rounded-2xl border border-[#d8d5ce] bg-[#faf9f6] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#762b3c]">
+              {hi ? "लॉ फर्म एवं अधिकृत प्रतिनिधि विवरण" : "Law Firm & Authorized Representative Details"}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="auth-firm-name">
+                  {hi ? "लॉ फर्म का नाम *" : "Law Firm Name *"}
+                </label>
+                <input
+                  id="auth-firm-name"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  required
+                  placeholder="e.g. Sharma & Associates Advocates"
+                  value={firmName}
+                  onChange={(e) => setFirmName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-firm-reg">
+                  {hi ? "फर्म पंजीकरण / LLP संख्या" : "Firm Reg / LLP No."}
+                </label>
+                <input
+                  id="auth-firm-reg"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  placeholder="Optional firm registration no."
+                  value={firmRegNo}
+                  onChange={(e) => setFirmRegNo(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-rep-name">
+                  {hi ? "अधिकृत प्रतिनिधि का नाम *" : "Authorized Representative Name *"}
+                </label>
+                <input
+                  id="auth-rep-name"
+                  className="input text-xs sm:text-sm"
+                  type="text"
+                  required
+                  placeholder="e.g. Adv. R.K. Sharma"
+                  value={authorizedRepName}
+                  onChange={(e) => setAuthorizedRepName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="auth-firm-size">
+                  {hi ? "टीम का आकार / पद" : "Firm Size & Title"}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="auth-firm-size"
+                    className="input text-xs"
+                    type="text"
+                    placeholder="Managing Partner"
+                    value={authorizedRepTitle}
+                    onChange={(e) => setAuthorizedRepTitle(e.target.value)}
+                  />
+                  <select
+                    aria-label="Firm team size"
+                    className="input text-xs"
+                    value={firmSize}
+                    onChange={(e) => setFirmSize(e.target.value)}
+                  >
+                    <option value="2-10 Advocates">2-10</option>
+                    <option value="11-50 Advocates">11-50</option>
+                    <option value="50+ Advocates">50+</option>
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
         )}

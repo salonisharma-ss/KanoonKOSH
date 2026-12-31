@@ -56,8 +56,11 @@ describe("Marketplace Discovery, Verification Gate, Bookings & Reviews", () => {
     const verifiedProfile = await asVerifiedAdv.query(api.marketplace.myLawyerProfile, {});
     expect(verifiedProfile).toBeTruthy();
 
-    // Before Admin approval, neither advocate appears in verified searchDirectory
-    const beforeDir = await t.query(api.marketplace.searchDirectory, { city: "Jaipur" });
+    // Anonymous callers are rejected; before Admin approval, neither advocate appears in verified searchDirectory
+    await expect(t.query(api.marketplace.searchDirectory, { city: "Jaipur" })).rejects.toThrow(
+      /Not authenticated|Sign in/i,
+    );
+    const beforeDir = await asCitizen.query(api.marketplace.searchDirectory, { city: "Jaipur" });
     expect(beforeDir.length).toBe(0);
 
     // Citizen cannot book an unverified advocate
@@ -77,7 +80,7 @@ describe("Marketplace Discovery, Verification Gate, Bookings & Reviews", () => {
       remarks: "Bar roll verified",
     });
 
-    const afterDir = await t.query(api.marketplace.searchDirectory, { city: "Jaipur" });
+    const afterDir = await asCitizen.query(api.marketplace.searchDirectory, { city: "Jaipur" });
     expect(afterDir.length).toBe(1);
     expect(afterDir[0].displayName).toBe("Adv. Verified");
     expect(afterDir[0].verified).toBe(true);
@@ -136,11 +139,33 @@ describe("Marketplace Discovery, Verification Gate, Bookings & Reviews", () => {
     });
     expect(reviewId).toBeTruthy();
 
-    const reviews = await t.query(api.marketplace.getLawyerReviews, {
+    const reviews = await asCitizen.query(api.marketplace.getLawyerReviews, {
       lawyerProfileId: verifiedProfile!._id,
     });
     expect(reviews.length).toBe(1);
     expect(reviews[0].rating).toBe(5);
+
+    // Revoking lawyerDiscovery consent hides even an approved advocate immediately
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_user", (q) => q.eq("userId", verifiedAdvId))
+        .unique();
+      if (profile) {
+        await ctx.db.patch(profile._id, {
+          consentSettings: {
+            aiProcessing: true,
+            lawyerDiscovery: false,
+            analytics: true,
+            updatedAt: Date.now(),
+          },
+        });
+      }
+    });
+    const afterConsentRevoke = await asCitizen.query(api.marketplace.searchDirectory, {
+      city: "Jaipur",
+    });
+    expect(afterConsentRevoke.length).toBe(0);
   });
 
   test("keeps external public discovery listings strictly non-bookable and separate from registered chambers", async () => {
@@ -175,14 +200,29 @@ describe("Marketplace Discovery, Verification Gate, Bookings & Reviews", () => {
       ]),
     });
 
-    const publicResults = await t.query(api.publicDiscovery.searchPublicDirectory, {
+    const readerId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "reader.mkt@example.com",
+        name: "MKT Reader",
+      });
+    });
+    const asReader = t.withIdentity({ subject: `${readerId}|r1` });
+    await asReader.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      displayName: "MKT Reader",
+      phone: "9811223399",
+    });
+
+    const publicResults = await asReader.query(api.publicDiscovery.searchPublicDirectory, {
       state: "Rajasthan",
     });
     expect(publicResults.length).toBe(1);
     expect(publicResults[0].fullName).toBe("Adv. External Public Counsel");
 
     // Public directory listings must never leak into verified bookable searchDirectory
-    const registeredDir = await t.query(api.marketplace.searchDirectory, { city: "Jodhpur" });
+    const registeredDir = await asReader.query(api.marketplace.searchDirectory, {
+      city: "Jodhpur",
+    });
     expect(registeredDir.length).toBe(0);
   });
 });

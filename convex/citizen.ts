@@ -1,10 +1,10 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { complete } from "./lib/llm";
 import { redactPii } from "./lib/pii";
 
-// C1 citizen info-assistant. Information, NOT advice. Non-privileged → free tier permitted, so
-// PII MUST be redacted before the prompt leaves the process (§9.2).
+// C1 citizen info-assistant. Information, NOT advice. Authenticated & onboarded users only.
 const DISCLAIMER =
   "This is general legal information, not legal advice, and does not create an advocate-client " +
   "relationship. For advice on your situation, please consult a verified advocate.";
@@ -16,7 +16,8 @@ const SYS =
 
 export const ask = action({
   args: { question: v.string() },
-  handler: async (_ctx, { question }) => {
+  handler: async (ctx, { question }) => {
+    await ctx.runQuery(internal.accounts.assertOnboardedUserInternal, {});
     const safe = redactPii(question).text;
     const res = await complete("general", SYS, safe);
     return {

@@ -29,7 +29,7 @@ export default function LegalUpdatesTicker() {
   const { isAuthenticated } = useConvexAuth();
   const { lang } = useLanguage();
   const hi = lang === "HI";
-  const updates = useQuery(api.updates.feed, { limit: 6 });
+  const updates = useQuery(api.updates.tickerPreview, { limit: 6 });
   const [paused, setPaused] = useState(false);
 
   const updatesDest = isAuthenticated

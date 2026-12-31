@@ -76,6 +76,7 @@ export const findAdvocates = action({
     ctx,
     args,
   ): Promise<{ source: string; advocates: Advocate[] }> => {
+    await ctx.runQuery(internal.accounts.assertOnboardedUserInternal, {});
     const area = args.practiceArea || "advocates";
     const city = args.city || "";
     // Try Apify first (real, live results with click-through) when configured.

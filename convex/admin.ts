@@ -209,10 +209,12 @@ export const reviewLawyerProfile = mutation({
     adminKey: v.optional(v.string()),
     lawyerProfileId: v.id("lawyerProfiles"),
     decision: v.union(
+      v.literal("pending"),
+      v.literal("under_review"),
       v.literal("approved"),
       v.literal("rejected"),
-      v.literal("pending"),
       v.literal("revoked"),
+      v.literal("more_info_required"),
     ),
     remarks: v.optional(v.string()),
   },
@@ -226,7 +228,9 @@ export const reviewLawyerProfile = mutation({
 
     const verified = args.decision === "approved";
     const wasRevokedOrRejected =
-      profile.verificationStatus === "revoked" || profile.verificationStatus === "rejected";
+      profile.verificationStatus === "revoked" ||
+      profile.verificationStatus === "rejected" ||
+      profile.verificationStatus === "more_info_required";
     const cleanRemarks = args.remarks?.trim() || undefined;
     const now = Date.now();
 
@@ -258,18 +262,22 @@ export const reviewLawyerProfile = mutation({
 
     const eventType =
       args.decision === "revoked"
-        ? "revoked"
-        : verified && wasRevokedOrRejected
-          ? "reinstated"
-          : verified
-            ? "approved"
-            : "rejected";
+        ? ("revoked" as const)
+        : args.decision === "under_review"
+          ? ("under_review" as const)
+          : args.decision === "more_info_required"
+            ? ("more_info_required" as const)
+            : verified && wasRevokedOrRejected
+              ? ("reinstated" as const)
+              : verified
+                ? ("approved" as const)
+                : ("rejected" as const);
 
     await ctx.db.insert("advocateVerificationEvents", {
       lawyerProfileId: args.lawyerProfileId,
       userId: profile.userId,
       eventType,
-      title: `Administrator Decision: ${eventType.toUpperCase()}`,
+      title: `Administrator Decision: ${eventType.replace(/_/g, " ").toUpperCase()}`,
       detail: cleanRemarks || `Final status set to ${args.decision} by authorized Administrator.`,
       actor: `Administrator (${auth.via})`,
       createdAt: now,
@@ -281,14 +289,18 @@ export const reviewLawyerProfile = mutation({
         ? wasRevokedOrRejected
           ? "Advocate Verification Reinstated"
           : "Bar Council Profile Verified"
-        : args.decision === "revoked"
-          ? "Advocate Verification Revoked"
-          : "Verification Needs Attention",
+        : args.decision === "under_review"
+          ? "Bar Council Profile Under Review"
+          : args.decision === "more_info_required"
+            ? "Additional Verification Info Required"
+            : args.decision === "revoked"
+              ? "Advocate Verification Revoked"
+              : "Verification Needs Attention",
       message: verified
         ? "Your Bar Council credentials have been approved by the Administrator. Your chambers are now live in KanoonKOSH Lawyer Chamber."
         : cleanRemarks
-          ? `Verification status updated to ${args.decision}: ${cleanRemarks}`
-          : "Your Bar Council verification status was updated. Please review your credentials in Profile & KYC.",
+          ? `Verification status updated (${args.decision.replace(/_/g, " ")}): ${cleanRemarks}`
+          : `Your Bar Council verification status was updated to ${args.decision.replace(/_/g, " ")}. Please review your Profile & KYC.`,
       type: "verification",
       link: "/dashboard?tab=profile",
     });
@@ -299,7 +311,7 @@ export const reviewLawyerProfile = mutation({
       remarks: cleanRemarks,
     });
 
-    return { ok: true, verified };
+    return { ok: true, verified, verificationStatus: args.decision };
   },
 });
 

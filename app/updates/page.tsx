@@ -63,6 +63,8 @@ export default function UpdatesPage() {
   const router = useRouter();
   const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
   const { t } = useLanguage();
+  const me = useQuery(api.accounts.me, isAuthenticated ? {} : "skip");
+  const onboarded = Boolean(isAuthenticated && me?.onboardingComplete);
   const [kind, setKind] = useState("");
   const [area, setArea] = useState("");
   const [jurisdiction, setJurisdiction] = useState("");
@@ -74,12 +76,14 @@ export default function UpdatesPage() {
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.replace(`/login?redirect=${encodeURIComponent("/updates")}`);
+    } else if (!authLoading && isAuthenticated && me !== undefined && (me === null || !me.onboardingComplete)) {
+      router.replace(`/onboarding?redirect=${encodeURIComponent("/updates")}`);
     }
-  }, [authLoading, isAuthenticated, router]);
+  }, [authLoading, isAuthenticated, me, router]);
 
   const items = useQuery(
     api.updates.feed,
-    isAuthenticated
+    onboarded
       ? {
           kind: (kind || undefined) as any,
           practiceArea: area || undefined,
@@ -88,7 +92,8 @@ export default function UpdatesPage() {
       : "skip",
   );
 
-  const areas = useQuery(api.updates.practiceAreas, isAuthenticated ? {} : "skip");
+  const areas = useQuery(api.updates.practiceAreas, onboarded ? {} : "skip");
+  const syncStatus = useQuery(api.updates.getSyncStatus, onboarded ? {} : "skip");
 
   const filteredItems = useMemo(() => {
     if (!items) return undefined;
@@ -119,7 +124,7 @@ export default function UpdatesPage() {
     });
   }, [items, search, dateWindow, mountNow]);
 
-  if (authLoading || !isAuthenticated) {
+  if (authLoading || !isAuthenticated || me === undefined || !me?.onboardingComplete) {
     return <AuthLoadingState label="Checking workspace session for Legal Updates..." />;
   }
 
@@ -234,18 +239,39 @@ export default function UpdatesPage() {
         {/* Feed Header */}
         <div className="mt-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <p className="section-label">CURATED UPDATES</p>
+            <p className="section-label">CURATED UPDATES · SUPREME COURT &amp; OFFICIAL STATUTES</p>
             <h2 className="font-editorial mt-1 text-2xl font-bold text-[#111111]">
-              Precedents & Statutory Bulletins
+              Precedents &amp; Statutory Bulletins
             </h2>
           </div>
 
-          <p className="text-xs sm:text-sm font-semibold text-[#4a4945]">
-            {filteredItems === undefined
-              ? "Scanning legal repository..."
-              : `${filteredItems.length} record${filteredItems.length === 1 ? "" : "s"} indexed`}
-          </p>
+          <div className="flex flex-col sm:items-end gap-1">
+            {syncStatus && (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4a4945]">
+                <Clock size={12} className="text-[#762b3c]" />
+                <span>
+                  {syncStatus.lastSuccessAt
+                    ? `Last synced: ${new Date(syncStatus.lastSuccessAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                    : syncStatus.lastRunAt
+                      ? `Last check: ${new Date(syncStatus.lastRunAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                      : "Official source sync awaiting first schedule"}
+                  {syncStatus.totalUpdates > 0 ? ` · ${syncStatus.totalUpdates} official items` : ""}
+                </span>
+              </p>
+            )}
+            <p className="text-xs sm:text-sm font-semibold text-[#4a4945]">
+              {filteredItems === undefined
+                ? "Scanning legal repository..."
+                : `${filteredItems.length} record${filteredItems.length === 1 ? "" : "s"} indexed`}
+            </p>
+          </div>
         </div>
+
+        {syncStatus?.sources?.some((s) => s.lastError) && (!filteredItems || filteredItems.length === 0) && (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            Official update source temporarily unreachable ({syncStatus.sources.find((s) => s.lastError)?.lastError}). Existing saved bulletins remain visible whenever available.
+          </div>
+        )}
 
         {/* Loading Skeleton */}
         {filteredItems === undefined && (
@@ -302,6 +328,12 @@ export default function UpdatesPage() {
                           <span className="badge text-[10px] font-bold">
                             {kindLabel(item.kind)}
                           </span>
+
+                          {item.sourceCategory && (
+                            <span className="rounded bg-[#f5f3ee] border border-[#d8d5ce] px-2 py-0.5 text-[10px] font-semibold text-[#4a4945]">
+                              {item.sourceCategory}
+                            </span>
+                          )}
 
                           {item.jurisdiction && (
                             <span className="badge-gold text-[10px] font-bold">

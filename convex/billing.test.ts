@@ -58,6 +58,20 @@ describe("Phase 6 Commercial SaaS Billing, Quotas, Razorpay HMAC/Webhooks, GST &
         email: "associate@chambers.in",
         name: "Junior Associate",
       });
+      for (const [uid, dn, em] of [
+        [oId, "Managing Partner", "managing@chambers.in"],
+        [aId, "Junior Associate", "associate@chambers.in"],
+      ] as const) {
+        await ctx.db.insert("userProfiles", {
+          userId: uid,
+          accountType: "advocate",
+          roleCategory: "advocate",
+          displayName: dn,
+          email: em,
+          onboardingComplete: true,
+          createdAt: Date.now(),
+        });
+      }
       const fId = await ctx.db.insert("firms", {
         name: "Chambers Lex LLP",
         ownerUserId: oId,

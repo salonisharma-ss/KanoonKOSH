@@ -75,6 +75,20 @@ describe("Phase 3 security, OTP/MFA, firm invitations, and admin governance", ()
         email: "associate@firm.in",
         name: "Junior Associate",
       });
+      for (const [uid, dn, em] of [
+        [oId, "Managing Partner", "partner@firm.in"],
+        [aId, "Junior Associate", "associate@firm.in"],
+      ] as const) {
+        await ctx.db.insert("userProfiles", {
+          userId: uid,
+          accountType: "advocate",
+          roleCategory: "advocate",
+          displayName: dn,
+          email: em,
+          onboardingComplete: true,
+          createdAt: Date.now(),
+        });
+      }
       const fId = await ctx.db.insert("firms", {
         name: "Sharma & Associates",
         ownerUserId: oId,
@@ -263,6 +277,21 @@ describe("Phase 2 security hardening, MFA enforcement, tenant isolation & DPDP p
       const uA1 = await ctx.db.insert("users", { email: "a1@firma.in", name: "Adv A1" });
       const uA2 = await ctx.db.insert("users", { email: "a2@firma.in", name: "Adv A2" });
       const uB = await ctx.db.insert("users", { email: "b@firmb.in", name: "Adv B" });
+      for (const [uid, dn, em] of [
+        [uA1, "Adv A1", "a1@firma.in"],
+        [uA2, "Adv A2", "a2@firma.in"],
+        [uB, "Adv B", "b@firmb.in"],
+      ] as const) {
+        await ctx.db.insert("userProfiles", {
+          userId: uid,
+          accountType: "advocate",
+          roleCategory: "advocate",
+          displayName: dn,
+          email: em,
+          onboardingComplete: true,
+          createdAt: Date.now(),
+        });
+      }
 
       const fA = await ctx.db.insert("firms", { name: "Chambers A", ownerUserId: uA1, plan: "pro" });
       const fB = await ctx.db.insert("firms", { name: "Chambers B", ownerUserId: uB, plan: "pro" });

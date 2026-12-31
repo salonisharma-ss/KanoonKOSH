@@ -100,6 +100,22 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     ).toBeVisible({
       timeout: 25_000,
     });
+
+    // Authenticated user accesses protected Marketplace directory & Dual Directory controls cleanly
+    await page.goto("/marketplace", { waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByRole("heading", { name: /Advanced Advocate Discovery/i }),
+    ).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Publicly Discovered Only/i }).click();
+    await expect(page.locator("body")).toContainText(/unaffiliated and non-bookable/i);
+    await page.getByRole("button", { name: /Registered Verified Advocates/i }).click();
+    await expect(page.locator("body")).toContainText(/Registered Bar Council/i);
+
+    // Authenticated user accesses official Legal Updates feed
+    await page.goto("/updates", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /Precedents & Statutory Bulletins/i })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("Citizen Summarizer non-reupload language/complexity switch & safe test cleanup", async ({
@@ -121,6 +137,14 @@ test.describe("Authenticated KanoonKOSH Workspace Journeys (Isolated Staging Acc
     await expect(page.getByRole("heading", { name: /Summarizer|सारांशक/i }).first()).toBeVisible({
       timeout: 15_000,
     });
+    const expLangSelect = page.locator("#exp-lang");
+    await expect(expLangSelect).toBeVisible();
+    await expect(expLangSelect.locator("option")).toHaveCount(15);
+    await expLangSelect.selectOption("ta");
+    await expect(expLangSelect).toHaveValue("ta");
+    await expLangSelect.selectOption("ur");
+    await expect(expLangSelect).toHaveValue("ur");
+    await expLangSelect.selectOption("en");
 
     // Upload a tiny synthetic test notice via the file input and clean up if a saved record is created
     const fileInput = page.locator("input[type='file']").first();
