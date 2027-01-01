@@ -10,7 +10,13 @@ function AuthContent() {
   const mode = params.get("mode");
   const role = params.get("role");
   const defaultFlow = mode === "login" ? "signIn" : "signUp";
-  const defaultRole = role === "advocate" ? "advocate" : "citizen";
+  const defaultRole =
+    role === "advocate" ||
+    role === "law_firm" ||
+    role === "law_student" ||
+    role === "citizen"
+      ? role
+      : "citizen";
 
   return (
     <AuthPortalShell>

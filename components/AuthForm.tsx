@@ -183,7 +183,7 @@ type PendingPostAuth =
 
 export interface AuthFormProps {
   defaultFlow?: "signIn" | "signUp";
-  defaultRole?: "citizen" | "advocate";
+  defaultRole?: RoleCategory;
 }
 
 export default function AuthForm({
@@ -208,7 +208,9 @@ export default function AuthForm({
 
   const [flow, setFlow] = useState<"signIn" | "signUp">(defaultFlow);
   const [roleCategory, setRoleCategory] = useState<RoleCategory>(defaultRole);
-  const [roleSelection, setRoleSelection] = useState<"citizen" | "advocate">(defaultRole);
+  const [roleSelection, setRoleSelection] = useState<"citizen" | "advocate">(
+    toBaseAccountType(defaultRole),
+  );
 
   // Common Fields
   const [fullName, setFullName] = useState("");

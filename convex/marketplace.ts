@@ -75,13 +75,16 @@ export const upsertLawyerProfile = mutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
 
-    const nextVerificationStatus =
+    const isResubmitting = Boolean(
       args.resubmitForReview &&
-      (existing?.verificationStatus === "rejected" ||
-        existing?.verificationStatus === "revoked" ||
-        existing?.verificationStatus === "more_info_required")
-        ? ("pending" as const)
-        : existing?.verificationStatus ?? ("pending" as const);
+        (existing?.verificationStatus === "rejected" ||
+          existing?.verificationStatus === "revoked" ||
+          existing?.verificationStatus === "more_info_required"),
+    );
+
+    const nextVerificationStatus = isResubmitting
+      ? ("pending" as const)
+      : existing?.verificationStatus ?? ("pending" as const);
 
     const fields = {
       userId,
@@ -135,13 +138,24 @@ export const upsertLawyerProfile = mutation({
       copExtractedText:
         args.copExtractedText?.slice(0, 6000) ?? existing?.copExtractedText,
       listed: args.listed,
-      // Verification is NEVER self-serve — preserved from admin approval state.
-      verified: existing?.verified ?? false,
+      // Verification is NEVER self-serve — preserved from admin approval state or reset on resubmission.
+      verified: isResubmitting ? false : (existing?.verified ?? false),
       verificationStatus: nextVerificationStatus,
-      verifiedAt: existing?.verifiedAt,
+      verifiedAt: isResubmitting ? undefined : existing?.verifiedAt,
     };
     if (existing) {
       await ctx.db.patch(existing._id, fields);
+      if (isResubmitting) {
+        await ctx.db.insert("advocateVerificationEvents", {
+          lawyerProfileId: existing._id,
+          userId,
+          eventType: "reverification_requested",
+          title: "Advocate Resubmitted Verification KYC",
+          detail: "Advocate updated profile/KYC details and resubmitted for verification review.",
+          actor: existing.displayName || "advocate",
+          createdAt: Date.now(),
+        });
+      }
       return existing._id;
     }
     return ctx.db.insert("lawyerProfiles", fields);

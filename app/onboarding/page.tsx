@@ -8,7 +8,13 @@ import AuthPortalShell from "@/components/AuthPortalShell";
 function OnboardingBody() {
   const params = useSearchParams();
   const roleParam = params.get("role");
-  const defaultRole = roleParam === "advocate" ? "advocate" : "citizen";
+  const defaultRole =
+    roleParam === "advocate" ||
+    roleParam === "law_firm" ||
+    roleParam === "law_student" ||
+    roleParam === "citizen"
+      ? roleParam
+      : "citizen";
 
   return (
     <AuthPortalShell>

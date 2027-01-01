@@ -8,7 +8,13 @@ import AuthPortalShell from "@/components/AuthPortalShell";
 function SignUpContent() {
   const params = useSearchParams();
   const roleParam = params.get("role");
-  const resolvedRole = roleParam === "advocate" ? "advocate" : "citizen";
+  const resolvedRole =
+    roleParam === "advocate" ||
+    roleParam === "law_firm" ||
+    roleParam === "law_student" ||
+    roleParam === "citizen"
+      ? roleParam
+      : "citizen";
 
   return (
     <AuthPortalShell>
