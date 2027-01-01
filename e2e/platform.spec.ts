@@ -126,11 +126,38 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     await page.getByRole("button", { name: /Law Students & Researchers/i }).first().click();
     await expect(page.locator("#auth-institution")).toBeVisible();
 
+    const loginConvexErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && /Could not find public function|CONVEX/i.test(msg.text())) {
+        loginConvexErrors.push(msg.text());
+      }
+    });
+    page.on("pageerror", (err) => {
+      if (/Could not find public function|CONVEX/i.test(err.message)) {
+        loginConvexErrors.push(err.message);
+      }
+    });
+
     await page.goto("/login", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
     await expect(page.locator("input[type='email']").first()).toBeVisible();
     await expect(page.locator("input[type='password']").first()).toBeVisible();
     await expect(page.getByRole("link", { name: /Forgot password/i })).toBeVisible();
+    const loginTicker = page.getByRole("region", { name: /Legal Updates|कानूनी अपडेट/i });
+    await expect(loginTicker).toBeVisible();
+    await expect(loginTicker).toContainText(
+      /No new verified updates today|Judgment|Legislation|Notice|निर्णय|अधिनियम|सूचना/i,
+      { timeout: 15_000 },
+    );
+    expect(loginConvexErrors).toEqual([]);
+
+    // Verify clicking Continue with Google initiates OAuth redirect to staging Convex -> Google OIDC
+    await page.getByRole("button", { name: /Continue with Google/i }).click();
+    await page.waitForURL(
+      /flexible-cow-983\.ap-southeast-2\.convex\.site\/api\/auth\/signin\/google|accounts\.google\.com/,
+      { timeout: 15_000 },
+    );
+    expect(page.url()).toMatch(/accounts\.google\.com|flexible-cow-983\.ap-southeast-2\.convex\.site/);
 
     // Cancelled & duplicate-account OAuth callback errors display calm, user-friendly guidance
     await page.goto("/login?oauthError=cancelled", { waitUntil: "domcontentloaded" });
