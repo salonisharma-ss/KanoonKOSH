@@ -30,8 +30,28 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
       "max-age=31536000; includeSubDomains",
     );
 
+    const convexErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && /Could not find public function|CONVEX/i.test(msg.text())) {
+        convexErrors.push(msg.text());
+      }
+    });
+    page.on("pageerror", (err) => {
+      if (/Could not find public function|CONVEX/i.test(err.message)) {
+        convexErrors.push(err.message);
+      }
+    });
+
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("body")).toContainText(/KanoonKOSH/i);
+    // Verify Legal Updates ticker settles cleanly against staging Convex without missing-function errors
+    const tickerRegion = page.getByRole("region", { name: /Legal Updates|कानूनी अपडेट/i });
+    await expect(tickerRegion).toBeVisible();
+    await expect(tickerRegion).toContainText(
+      /No new verified updates today|Judgment|Legislation|Notice|निर्णय|अधिनियम|सूचना/i,
+      { timeout: 15_000 },
+    );
+    expect(convexErrors).toEqual([]);
     // Ensure developer/backend branding does not leak on public UI
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).not.toMatch(/Convex RBAC Auth/i);
