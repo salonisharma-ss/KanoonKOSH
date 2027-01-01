@@ -161,10 +161,18 @@ function CitizenPortalContent() {
   const [customDocAnalysis, setCustomDocAnalysis] = useState<any | null>(null);
 
   useEffect(() => {
+    const dest = initialQuery ? `/citizen?q=${encodeURIComponent(initialQuery)}` : "/citizen";
     if (!authLoading && !isAuthenticated) {
-      router.replace("/signup?role=citizen");
+      router.replace(`/login?redirect=${encodeURIComponent(dest)}`);
+    } else if (
+      !authLoading &&
+      isAuthenticated &&
+      me !== undefined &&
+      (me === null || !me.onboardingComplete)
+    ) {
+      router.replace(`/onboarding?role=citizen&redirect=${encodeURIComponent(dest)}`);
     }
-  }, [authLoading, isAuthenticated, router]);
+  }, [authLoading, isAuthenticated, me, initialQuery, router]);
 
   useEffect(() => {
     if (isAuthenticated && me?.accountType === "advocate") {
@@ -477,11 +485,11 @@ function CitizenPortalContent() {
                   : "Please create a free client account or sign in to access the Legal Assistant and Notice Summarizer."}
               </p>
               <div className="pt-2 flex flex-wrap justify-center gap-2.5">
-                <Link href="/signup?role=citizen" className="btn-primary text-xs px-5 py-2.5">
-                  Create Free Client Account
-                </Link>
-                <Link href="/login?role=citizen" className="btn-outline text-xs px-5 py-2.5">
+                <Link href="/login?role=citizen&redirect=%2Fcitizen" className="btn-primary text-xs px-5 py-2.5">
                   Sign In
+                </Link>
+                <Link href="/signup?role=citizen&redirect=%2Fcitizen" className="btn-outline text-xs px-5 py-2.5">
+                  Create Free Client Account
                 </Link>
               </div>
             </div>

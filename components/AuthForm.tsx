@@ -232,7 +232,11 @@ export default function AuthForm({
   const handledOAuthCallbackRef = useRef(false);
 
   const isSignUp = flow === "signUp";
-  const needsProfileCompletion = isAuthenticated && !authLoading && me === null && !pendingStep;
+  const needsProfileCompletion =
+    isAuthenticated &&
+    !authLoading &&
+    (me === null || (me !== undefined && !me.onboardingComplete)) &&
+    !pendingStep;
   const oauthErrorParam = searchParams.get("oauthError");
   const isOAuthCallbackLanding =
     searchParams.get("oauth") === "callback" && !oauthErrorParam;
@@ -270,6 +274,7 @@ export default function AuthForm({
       !isAuthenticated ||
       me === undefined ||
       me === null ||
+      !me.onboardingComplete ||
       pendingStep ||
       handledOAuthCallbackRef.current
     ) {
@@ -368,7 +373,9 @@ export default function AuthForm({
               : "Client account created! Redirecting to your Client Workspace...",
           );
           setPendingStep(null);
-          router.push(step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard");
+          const defaultDest =
+            step.payload.accountType === "advocate" ? "/dashboard" : "/user-dashboard";
+          router.push(requestedRedirect || defaultDest);
         } else {
           const verified = await verifyPortalLogin({ expectedRole: step.expectedRole });
           if (verified.needsOnboarding) {
@@ -498,7 +505,8 @@ export default function AuthForm({
           await runVerification({ runType: "initial" }).catch(() => undefined);
         }
         setSuccess("Profile setup completed! Redirecting...");
-        router.push(roleSelection === "advocate" ? "/dashboard" : "/user-dashboard");
+        const defaultDest = roleSelection === "advocate" ? "/dashboard" : "/user-dashboard";
+        router.push(requestedRedirect || defaultDest);
       } catch (err) {
         setError(getAuthErrorMessage(err, "signUp"));
         setBusy(false);

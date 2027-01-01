@@ -98,9 +98,10 @@ export default function LegalUpdatesTicker() {
 
         <Link
           href={updatesDest}
-          className="inline-flex items-center gap-1 pl-3 border-l border-[#252525] text-[11px] font-semibold whitespace-nowrap shrink-0 text-[#F5F3EE] hover:text-white hover:underline transition"
+          className="inline-flex items-center gap-1 pl-2.5 sm:pl-3 border-l border-[#252525] text-[11px] font-semibold whitespace-nowrap shrink-0 text-[#F5F3EE] hover:text-white hover:underline transition"
         >
-          <span>{hi ? "सभी अपडेट देखें" : "View All Updates"}</span>
+          <span className="sm:hidden">{hi ? "सभी" : "All"}</span>
+          <span className="hidden sm:inline">{hi ? "सभी अपडेट देखें" : "View All Updates"}</span>
           <ArrowRight size={11} aria-hidden="true" />
         </Link>
       </div>

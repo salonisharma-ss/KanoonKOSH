@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useQuery, AuthLoading, Authenticated, Unauthenticated } from "convex/react";
 import { ShieldAlert, Lock, ArrowRight, Scale } from "lucide-react";
 import { ReactNode } from "react";
@@ -14,6 +15,9 @@ interface RoleGuardProps {
 
 export default function RoleGuard({ requiredRole, children }: RoleGuardProps) {
   const { t } = useLanguage();
+  const pathname = usePathname();
+  const redirectTarget = pathname || (requiredRole === "advocate" ? "/dashboard" : "/user-dashboard");
+  const redirectParam = encodeURIComponent(redirectTarget);
   return (
     <>
       <AuthLoading>
@@ -41,14 +45,14 @@ export default function RoleGuard({ requiredRole, children }: RoleGuardProps) {
             </p>
             <div className="mt-6 flex flex-col sm:flex-row gap-2.5 justify-center">
               <Link
-                href={`/login?role=${requiredRole}`}
+                href={`/login?role=${requiredRole}&redirect=${redirectParam}`}
                 className="btn-primary text-xs px-5 py-2.5 font-bold"
               >
                 <span>{requiredRole === "advocate" ? t.guard.signInAsLawyer : t.guard.signInAsClient}</span>
                 <ArrowRight size={14} />
               </Link>
               <Link
-                href={`/signup?role=${requiredRole}`}
+                href={`/signup?role=${requiredRole}&redirect=${redirectParam}`}
                 className="btn-outline text-xs px-5 py-2.5 font-bold"
               >
                 {t.guard.createAccount}
@@ -74,6 +78,9 @@ function RoleCheck({
 }) {
   const me = useQuery(api.accounts.me);
   const { t } = useLanguage();
+  const pathname = usePathname();
+  const redirectTarget = pathname || (requiredRole === "advocate" ? "/dashboard" : "/user-dashboard");
+  const redirectParam = encodeURIComponent(redirectTarget);
 
   if (me === undefined) {
     return (
@@ -87,7 +94,7 @@ function RoleCheck({
     );
   }
 
-  if (me === null) {
+  if (me === null || !me.onboardingComplete) {
     return (
       <div className="page-container py-16 flex items-center justify-center">
         <div className="card max-w-md w-full text-center py-10 shadow-xl">
@@ -100,7 +107,10 @@ function RoleCheck({
           <p className="mt-2 text-xs sm:text-sm text-slate-500">
             {t.common.setupIncompleteDesc}
           </p>
-          <Link href={`/onboarding?role=${requiredRole}`} className="btn-primary mt-6 text-xs px-5 py-2.5">
+          <Link
+            href={`/onboarding?role=${requiredRole}&redirect=${redirectParam}`}
+            className="btn-primary mt-6 text-xs px-5 py-2.5"
+          >
             {t.common.completeRegistration}
           </Link>
         </div>

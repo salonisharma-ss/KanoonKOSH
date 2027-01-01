@@ -126,10 +126,11 @@ export function ScrollParallax({
       rafId = 0;
       const rect = el.getBoundingClientRect();
       const viewportHeight = window.innerHeight || 1;
+      const effectiveShift = window.innerWidth < 768 ? Math.min(maxShift, 6) : maxShift;
       const elementCenter = rect.top + rect.height / 2;
       const normalizedOffset = (elementCenter - viewportHeight / 2) / viewportHeight;
       const clampedOffset = Math.max(-1, Math.min(1, normalizedOffset));
-      const shiftY = Number((clampedOffset * -maxShift).toFixed(2));
+      const shiftY = Number((clampedOffset * -effectiveShift).toFixed(2));
       el.style.transform = `translate3d(0, ${shiftY}px, 0)`;
     };
 

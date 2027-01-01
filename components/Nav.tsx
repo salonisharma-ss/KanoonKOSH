@@ -474,7 +474,7 @@ export default function Nav() {
                 <Link
                   href="/"
                   onClick={() => setMobileOpen(false)}
-                  className={`block rounded-md px-3 py-2 text-xs font-bold transition ${
+                  className={`flex min-h-[42px] items-center rounded-md px-3 py-2.5 text-xs font-bold transition ${
                     pathname === "/" ? "bg-[#F5F3EE] text-[#762B3C]" : "text-[#252525] hover:bg-[#F5F3EE]"
                   }`}
                 >
@@ -483,7 +483,7 @@ export default function Nav() {
                 <Link
                   href="/marketplace"
                   onClick={() => setMobileOpen(false)}
-                  className={`block rounded-md px-3 py-2 text-xs font-bold transition ${
+                  className={`flex min-h-[42px] items-center rounded-md px-3 py-2.5 text-xs font-bold transition ${
                     pathname === "/marketplace" ? "bg-[#F5F3EE] text-[#762B3C]" : "text-[#252525] hover:bg-[#F5F3EE]"
                   }`}
                 >
@@ -492,7 +492,7 @@ export default function Nav() {
                 <Link
                   href="/pricing"
                   onClick={() => setMobileOpen(false)}
-                  className={`block rounded-md px-3 py-2 text-xs font-bold transition ${
+                  className={`flex min-h-[42px] items-center rounded-md px-3 py-2.5 text-xs font-bold transition ${
                     pathname === "/pricing" ? "bg-[#F5F3EE] text-[#762B3C]" : "text-[#252525] hover:bg-[#F5F3EE]"
                   }`}
                 >
@@ -509,7 +509,7 @@ export default function Nav() {
                     key={item.key}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className="block rounded-md px-3 py-2 text-xs font-semibold text-[#252525] hover:bg-[#F5F3EE] transition"
+                    className="flex min-h-[40px] items-center rounded-md px-3 py-2 text-xs font-semibold text-[#252525] hover:bg-[#F5F3EE] transition"
                   >
                     {item.label}
                   </Link>
@@ -525,7 +525,7 @@ export default function Nav() {
                     key={item.key}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className="block rounded-md px-3 py-2 text-xs font-semibold text-[#252525] hover:bg-[#F5F3EE] transition"
+                    className="flex min-h-[40px] items-center rounded-md px-3 py-2 text-xs font-semibold text-[#252525] hover:bg-[#F5F3EE] transition"
                   >
                     {item.label}
                   </Link>
