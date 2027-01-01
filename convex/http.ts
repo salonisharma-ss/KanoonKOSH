@@ -14,7 +14,9 @@ function resolveSafeRedirectBase(request: Request): string {
   const allowedOrigins = new Set([
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://127.0.0.1:3100",
     "https://nyaya-setu-henna.vercel.app",
+    "https://nyaya-setu-git-staging-saloni-sharmas-projects-90dd7ce6.vercel.app",
   ]);
   try {
     allowedOrigins.add(new URL(siteUrl).origin);

@@ -206,7 +206,7 @@ if (mode === "seed") {
   const analyses = await client.query(api.summarizer.listMyAnalyses, {});
   for (const item of analyses) {
     if (String(item.title || "").includes("[E2E]")) {
-      await client.mutation(api.summarizer.deleteAnalysis, { id: item._id });
+      await client.mutation(api.summarizer.deleteAnalysis, { analysisId: item._id });
     }
   }
   console.log(`Cleaned up [E2E] test summaries cleanly on "${isolationCheck.stagingSlug}".`);
