@@ -408,6 +408,9 @@ export default function SummarizerPage() {
         ? [{ heading: hi ? "आवश्यक कदम" : "Required Actions & Next Steps", items: item.requiredActions }]
         : []),
       { heading: hi ? "महत्वपूर्ण तिथियाँ और दायित्व" : "Deadlines & Obligations", body: item.deadlinesAndObligations },
+      ...(item.translationDisclaimer
+        ? [{ heading: "Language & Translation Disclosure", body: item.translationDisclaimer }]
+        : []),
     ];
   }
 
@@ -429,6 +432,7 @@ export default function SummarizerPage() {
 
   function handleDownloadWord(item: any) {
     const itemMode = item.role === "advocate" || me?.accountType === "advocate" ? "advocate" : "citizen";
+    const meta = getLanguageMeta(item.explanationLanguage || explanationLanguage);
     exportSummaryDocx({
       title: item.title || "Legal Document Summary",
       badge: item.riskLevel,
@@ -436,6 +440,7 @@ export default function SummarizerPage() {
         itemMode === "advocate"
           ? "Advocate Statutory & Case Intelligence Brief"
           : "Client Plain-Language Legal Summary",
+      dir: meta?.rtl ? "rtl" : "ltr",
       sections: buildSections(item),
     });
   }

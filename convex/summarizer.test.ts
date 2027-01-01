@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildDocxBytes } from "../lib/wordExport";
 import {
   INDIAN_SUMMARY_LANGUAGES,
   getLanguageMeta,
@@ -61,5 +62,18 @@ describe("summarizer digest and JSON reliability", () => {
     expect(hasExpectedScriptCharacters("இந்த சட்ட அறிவிப்பு 15 நாட்களில் பதில் அளிக்க வேண்டும்.", "ta")).toBe(true);
     expect(hasExpectedScriptCharacters("This is purely English text with no Tamil script.", "ta")).toBe(false);
     expect(hasExpectedScriptCharacters("इस कानूनी नोटिस का उत्तर 15 दिनों में देना आवश्यक है।", "hi")).toBe(true);
+  });
+
+  it("generates UTF-8 OpenXML DOCX bytes with RTL bidi tags when Urdu RTL is requested", () => {
+    const bytes = buildDocxBytes({
+      title: "Urdu Legal Notice",
+      dir: "rtl",
+      sections: [{ heading: "Summary", body: "قانونی نوٹس کا خلاصہ" }],
+    });
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    const decoded = new TextDecoder().decode(bytes);
+    expect(decoded).toContain("<w:bidi/>");
+    expect(decoded).toContain("قانونی نوٹس کا خلاصہ");
   });
 });

@@ -13,6 +13,7 @@ export interface WordExportOptions {
   title: string;
   subtitle?: string;
   badge?: string;
+  dir?: "ltr" | "rtl";
   sections: WordSection[];
   footerNote?: string;
 }
@@ -30,17 +31,16 @@ function escapeXml(value: string): string {
 
 function makeParagraph(
   text: string,
-  opts?: { bold?: boolean; sizeHalfPt?: number; colorHex?: string; spacingAfter?: number },
+  opts?: { bold?: boolean; sizeHalfPt?: number; colorHex?: string; spacingAfter?: number; rtl?: boolean },
 ): string {
   const rPrParts: string[] = [];
   if (opts?.bold) rPrParts.push("<w:b/>");
   if (opts?.sizeHalfPt) rPrParts.push(`<w:sz w:val="${opts.sizeHalfPt}"/><w:szCs w:val="${opts.sizeHalfPt}"/>`);
   if (opts?.colorHex) rPrParts.push(`<w:color w:val="${opts.colorHex}"/>`);
+  if (opts?.rtl) rPrParts.push("<w:rtl/>");
   const rPr = rPrParts.length ? `<w:rPr>${rPrParts.join("")}</w:rPr>` : "";
-  const pPr =
-    opts?.spacingAfter !== undefined
-      ? `<w:pPr><w:spacing w:after="${opts.spacingAfter}"/></w:pPr>`
-      : `<w:pPr><w:spacing w:after="120"/></w:pPr>`;
+  const after = opts?.spacingAfter !== undefined ? opts.spacingAfter : 120;
+  const pPr = `<w:pPr>${opts?.rtl ? "<w:bidi/>" : ""}<w:spacing w:after="${after}"/></w:pPr>`;
   return `<w:p>${pPr}<w:r>${rPr}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
 }
 
@@ -186,6 +186,7 @@ export function buildDocxBytes(options: WordExportOptions): Uint8Array {
               sizeHalfPt: 22,
               colorHex: "1E293B",
               spacingAfter: 120,
+              rtl: options.dir === "rtl",
             }),
           );
         }
@@ -199,6 +200,7 @@ export function buildDocxBytes(options: WordExportOptions): Uint8Array {
             sizeHalfPt: 22,
             colorHex: "1E293B",
             spacingAfter: 100,
+            rtl: options.dir === "rtl",
           }),
         );
       }
