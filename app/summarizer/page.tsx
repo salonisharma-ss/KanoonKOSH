@@ -42,8 +42,13 @@ import { FriendlyErrorInfo, toStructuredFriendlyError } from "@/lib/errorMessage
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import { exportFormattedPdf } from "@/lib/pdfExport";
 import { exportSummaryDocx } from "@/lib/wordExport";
+import {
+  INDIAN_SUMMARY_LANGUAGES,
+  getLanguageMeta,
+  normalizeLanguageCode,
+} from "@/lib/indianLanguages";
 
-type ExplanationLanguage = "EN" | "HI" | "BOTH";
+type ExplanationLanguage = string;
 type ExplanationLevel = "very_simple" | "simple" | "detailed" | "professional";
 type ProcessingStage =
   | "idle"
@@ -72,8 +77,11 @@ export default function SummarizerPage() {
   const { lang, t } = useLanguage();
   const hi = lang === "HI";
 
-  const me = useQuery(api.accounts.me);
-  const myAnalyses = useQuery(api.summarizer.listMyAnalyses);
+  const me = useQuery(api.accounts.me, isAuthenticated ? {} : "skip");
+  const myAnalyses = useQuery(
+    api.summarizer.listMyAnalyses,
+    isAuthenticated && me?.onboardingComplete ? {} : "skip",
+  );
   const generateUploadUrl = useMutation(api.summarizer.generateUploadUrl);
   const analyzeDocument = useAction(api.summarizer.analyzeDocument);
   const reexplainSavedAnalysis = useAction(api.summarizer.reexplainSavedAnalysis);
@@ -91,13 +99,14 @@ export default function SummarizerPage() {
 
   // Independent language & complexity controls
   const [explanationLanguage, setExplanationLanguage] = useState<ExplanationLanguage>(
-    lang === "HI" ? "HI" : "EN",
+    lang === "HI" ? "hi" : "en",
   );
   const [explanationLevel, setExplanationLevel] = useState<ExplanationLevel>("simple");
   const [summaryFormat, setSummaryFormat] = useState<
     "overview" | "detailed" | "sections" | "rights_obligations" | "dates_money" | "risks_actions"
   >("overview");
   const [reexplainBusy, setReexplainBusy] = useState(false);
+  const [showEnglishRef, setShowEnglishRef] = useState(false);
 
   const [result, setResult] = useState<any | null>(null);
   const [copiedPointIdx, setCopiedPointIdx] = useState<number | null>(null);
@@ -115,13 +124,20 @@ export default function SummarizerPage() {
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      router.replace("/signup");
+      router.replace(`/login?redirect=${encodeURIComponent("/summarizer")}`);
+    } else if (
+      !authLoading &&
+      isAuthenticated &&
+      me !== undefined &&
+      (me === null || !me.onboardingComplete)
+    ) {
+      router.replace(`/onboarding?redirect=${encodeURIComponent("/summarizer")}`);
     }
-  }, [authLoading, isAuthenticated, router]);
+  }, [authLoading, isAuthenticated, me, router]);
 
   useEffect(() => {
     if (!result) {
-      setExplanationLanguage(lang === "HI" ? "HI" : "EN");
+      setExplanationLanguage(lang === "HI" ? "hi" : "en");
     }
   }, [lang, result]);
 
@@ -157,11 +173,11 @@ export default function SummarizerPage() {
                 : "Please create an account or sign in to summarize legal notices and contracts."}
             </p>
             <div className="pt-2 flex justify-center gap-2.5">
-              <Link href="/signup" className="btn-primary text-xs px-5 py-2.5">
-                {hi ? "मुफ़्त खाता बनाएं" : "Continue to Sign Up"}
-              </Link>
-              <Link href="/login" className="btn-outline text-xs px-5 py-2.5">
+              <Link href="/login?redirect=%2Fsummarizer" className="btn-primary text-xs px-5 py-2.5">
                 {hi ? "लॉग इन" : "Sign In"}
+              </Link>
+              <Link href="/signup?redirect=%2Fsummarizer" className="btn-outline text-xs px-5 py-2.5">
+                {hi ? "मुफ़्त खाता बनाएं" : "Continue to Sign Up"}
               </Link>
             </div>
           </div>
@@ -170,7 +186,13 @@ export default function SummarizerPage() {
     );
   }
 
-  const mode: "citizen" | "advocate" = me?.accountType === "advocate" ? "advocate" : "citizen";
+  if (!isAuthenticated || me === undefined || !me?.onboardingComplete) {
+    return (
+      <AuthLoadingState
+        label={hi ? "दस्तावेज़ सारांशक तैयार हो रहा है..." : "Loading Document Summarizer..."}
+      />
+    );
+  }
   const extracting = stage === "uploaded" || stage === "extracting" || stage === "securing";
   const analyzing = stage === "analyzing";
 
@@ -190,7 +212,7 @@ export default function SummarizerPage() {
     try {
       setStage("extracting");
       const prepared = await prepareDocumentForBackend(file, {
-        ocrLang: explanationLanguage === "HI" ? "eng+hin" : "eng",
+        ocrLang: normalizeLanguageCode(explanationLanguage) === "hi" ? "eng+hin" : "eng",
         onStatus: (msg) => {
           if (/vault/i.test(msg)) setStage("securing");
           setExtractNotice(msg);
@@ -255,11 +277,12 @@ export default function SummarizerPage() {
         extractedTextStorageId: preparedDoc?.extractedTextStorageId,
         pageCount: preparedDoc?.pageCount,
         text: preparedDoc ? preparedDoc.inlineText : manualText.trim(),
-        mode,
-        language: explanationLanguage === "HI" ? "HI" : "EN",
-        explanationLanguage,
+        mode: me?.accountType === "advocate" ? "advocate" : "citizen",
+        language: normalizeLanguageCode(explanationLanguage) === "hi" ? "hi" : "en",
+        explanationLanguage: normalizeLanguageCode(explanationLanguage),
         explanationLevel,
       });
+      setShowEnglishRef(false);
       setResult({ ...res, title: resolvedTitle, _id: res.analysisId });
       setStage("completed");
     } catch (err) {
@@ -388,11 +411,15 @@ export default function SummarizerPage() {
         ? [{ heading: hi ? "आवश्यक कदम" : "Required Actions & Next Steps", items: item.requiredActions }]
         : []),
       { heading: hi ? "महत्वपूर्ण तिथियाँ और दायित्व" : "Deadlines & Obligations", body: item.deadlinesAndObligations },
+      ...(item.translationDisclaimer
+        ? [{ heading: "Language & Translation Disclosure", body: item.translationDisclaimer }]
+        : []),
     ];
   }
 
   function handleDownloadPdf(item: any) {
-    const itemMode = item.role === "advocate" || mode === "advocate" ? "advocate" : "citizen";
+    const itemMode = item.role === "advocate" || me?.accountType === "advocate" ? "advocate" : "citizen";
+    const meta = getLanguageMeta(item.explanationLanguage || explanationLanguage);
     exportFormattedPdf({
       title: item.title || "Legal Document Summary",
       badge: item.riskLevel,
@@ -400,12 +427,15 @@ export default function SummarizerPage() {
         itemMode === "advocate"
           ? "Advocate Statutory & Case Intelligence Brief"
           : "Client Plain-Language Legal Summary",
+      langCode: meta?.bcp47,
+      dir: meta?.rtl ? "rtl" : "ltr",
       sections: buildSections(item),
     });
   }
 
   function handleDownloadWord(item: any) {
-    const itemMode = item.role === "advocate" || mode === "advocate" ? "advocate" : "citizen";
+    const itemMode = item.role === "advocate" || me?.accountType === "advocate" ? "advocate" : "citizen";
+    const meta = getLanguageMeta(item.explanationLanguage || explanationLanguage);
     exportSummaryDocx({
       title: item.title || "Legal Document Summary",
       badge: item.riskLevel,
@@ -413,9 +443,37 @@ export default function SummarizerPage() {
         itemMode === "advocate"
           ? "Advocate Statutory & Case Intelligence Brief"
           : "Client Plain-Language Legal Summary",
+      dir: meta?.rtl ? "rtl" : "ltr",
       sections: buildSections(item),
     });
   }
+
+  function handleDownloadTxt(item: any) {
+    const lines: string[] = [
+      item.title || "Legal Document Summary",
+      item.requestedLanguageName ? `Language: ${item.requestedLanguageName}` : "",
+      item.translationDisclaimer ? `Notice: ${item.translationDisclaimer}` : "",
+      "",
+      ...buildSections(item).flatMap((sec: any) => [
+        `## ${sec.heading}`,
+        ...(sec.body ? [sec.body] : []),
+        ...(sec.items ? sec.items.map((x: string) => `- ${x}`) : []),
+        "",
+      ]),
+    ].filter((x) => x !== undefined);
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(item.title || "kanoonkosh-summary").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  const mode: "citizen" | "advocate" = me?.accountType === "advocate" ? "advocate" : "citizen";
+  const activeLangMeta = getLanguageMeta(result?.explanationLanguage || explanationLanguage);
 
   function copyPoint(idx: number, text: string) {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -584,16 +642,14 @@ export default function SummarizerPage() {
                     <select
                       id="exp-lang"
                       className="input text-xs bg-white py-1.5"
-                      value={explanationLanguage}
-                      onChange={(e) =>
-                        setExplanationLanguage(e.target.value as ExplanationLanguage)
-                      }
+                      value={normalizeLanguageCode(explanationLanguage)}
+                      onChange={(e) => setExplanationLanguage(e.target.value)}
                     >
-                      <option value="HI">सरल हिंदी (Simple Hindi)</option>
-                      <option value="EN">Simple English</option>
-                      <option value="BOTH">
-                        {hi ? "हिंदी + अंग्रेजी (साथ-साथ)" : "Hindi + English Side-by-Side"}
-                      </option>
+                      {INDIAN_SUMMARY_LANGUAGES.map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.nativeName} ({l.name})
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -850,6 +906,14 @@ export default function SummarizerPage() {
                       <span className="badge-gold text-[10px] font-bold">{result.riskLevel}</span>
                       <button
                         type="button"
+                        onClick={() => handleDownloadTxt(result)}
+                        className="btn-outline py-1.5 px-3 text-[11px]"
+                      >
+                        <Download size={13} />
+                        <span>UTF-8 (.txt)</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleDownloadWord(result)}
                         className="btn-outline py-1.5 px-3 text-[11px]"
                       >
@@ -892,18 +956,20 @@ export default function SummarizerPage() {
                         <select
                           aria-label={hi ? "व्याख्या की भाषा बदलें" : "Change explanation language"}
                           className="input py-1 px-2 text-xs w-auto bg-slate-50"
-                          value={explanationLanguage}
+                          value={normalizeLanguageCode(explanationLanguage)}
                           disabled={reexplainBusy}
                           onChange={(e) =>
                             void handleReexplainWithoutReupload(
-                              e.target.value as ExplanationLanguage,
+                              e.target.value,
                               explanationLevel,
                             )
                           }
                         >
-                          <option value="HI">सरल हिंदी</option>
-                          <option value="EN">Simple English</option>
-                          <option value="BOTH">{hi ? "दोनों (हिंदी + अंग्रेजी)" : "Side-by-Side (HI + EN)"}</option>
+                          {INDIAN_SUMMARY_LANGUAGES.map((l) => (
+                            <option key={l.code} value={l.code}>
+                              {l.nativeName} ({l.name})
+                            </option>
+                          ))}
                         </select>
                         <select
                           aria-label={hi ? "सरलता स्तर बदलें" : "Change complexity level"}
@@ -976,7 +1042,69 @@ export default function SummarizerPage() {
                     ))}
                   </div>
 
+                  {/* Honest Multilingual Accuracy & Unavailable Fallback Disclosure */}
+                  {result.translationDisclaimer && (
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                        result.translationStatus === "english_fallback_unavailable"
+                          ? "border-amber-300 bg-amber-50 text-amber-950"
+                          : "border-blue-200 bg-blue-50/70 text-blue-950"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <Info size={15} className="shrink-0 mt-0.5" />
+                        <span>{result.translationDisclaimer}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {result.translationStatus === "english_fallback_unavailable" && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={reexplainBusy}
+                              onClick={() =>
+                                void handleReexplainWithoutReupload(explanationLanguage, explanationLevel)
+                              }
+                              className="btn-outline py-1 px-2.5 text-[11px] bg-white"
+                            >
+                              Retry
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reexplainBusy}
+                              onClick={() =>
+                                void handleReexplainWithoutReupload("en", explanationLevel)
+                              }
+                              className="btn-outline py-1 px-2.5 text-[11px] bg-white"
+                            >
+                              Switch to English
+                            </button>
+                          </>
+                        )}
+                        {result.englishReferenceSummary &&
+                          result.translationStatus !== "english_fallback_unavailable" && (
+                            <button
+                              type="button"
+                              onClick={() => setShowEnglishRef((v) => !v)}
+                              className="font-bold text-blue-800 hover:underline text-[11px]"
+                            >
+                              {showEnglishRef ? "Hide English Reference" : "Compare English Reference"}
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  )}
+
+                  {showEnglishRef && result.englishReferenceSummary && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 leading-relaxed">
+                      <p className="font-bold text-[#081a33] mb-1">
+                        English Legal Reference (For Statutory Term Verification):
+                      </p>
+                      <p className="whitespace-pre-line">{result.englishReferenceSummary}</p>
+                    </div>
+                  )}
+
                   {/* Format View Content */}
+                  <div dir={activeLangMeta?.rtl ? "rtl" : "ltr"}>
                   {summaryFormat === "overview" && (
                     <div className="space-y-3">
                       <p className="whitespace-pre-line text-xs sm:text-sm leading-relaxed text-slate-700">
@@ -1093,6 +1221,7 @@ export default function SummarizerPage() {
                       </div>
                     </div>
                   )}
+                  </div>
 
                   {/* Transparency & Non-Advice Banner */}
                   <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 flex items-start gap-2">

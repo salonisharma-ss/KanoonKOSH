@@ -228,35 +228,54 @@ export default function LawyerDashboardView() {
           </section>
         )}
 
-        {/* Verification Status Notice when pending or rejected */}
+        {/* Verification Status Notice when pending, under review, more info required, rejected, or revoked */}
         {!isVerified && (
           <div
             className={`rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-              lawyerProfile?.verificationStatus === "rejected"
+              lawyerProfile?.verificationStatus === "rejected" ||
+              lawyerProfile?.verificationStatus === "revoked"
                 ? "border-rose-200 bg-rose-50/90 text-rose-950"
-                : "border-amber-200 bg-amber-50/80 text-amber-950"
+                : lawyerProfile?.verificationStatus === "more_info_required"
+                  ? "border-orange-200 bg-orange-50/90 text-orange-950"
+                  : lawyerProfile?.verificationStatus === "under_review"
+                    ? "border-blue-200 bg-blue-50/90 text-blue-950"
+                    : "border-amber-200 bg-amber-50/80 text-amber-950"
             }`}
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle
                 size={18}
                 className={`shrink-0 mt-0.5 ${
-                  lawyerProfile?.verificationStatus === "rejected"
+                  lawyerProfile?.verificationStatus === "rejected" ||
+                  lawyerProfile?.verificationStatus === "revoked"
                     ? "text-rose-600"
-                    : "text-amber-600"
+                    : lawyerProfile?.verificationStatus === "more_info_required"
+                      ? "text-orange-600"
+                      : lawyerProfile?.verificationStatus === "under_review"
+                        ? "text-blue-600"
+                        : "text-amber-600"
                 }`}
               />
               <div>
                 <p className="font-bold">
                   {lawyerProfile?.verificationStatus === "rejected"
                     ? "Verification Rejected — Action Required"
-                    : "Profile Verification Pending"}
+                    : lawyerProfile?.verificationStatus === "revoked"
+                      ? "Verification Revoked"
+                      : lawyerProfile?.verificationStatus === "more_info_required"
+                        ? "Additional Information Required for Verification"
+                        : lawyerProfile?.verificationStatus === "under_review"
+                          ? "Bar Council Credentials Under Review"
+                          : "Profile Verification Pending"}
                 </p>
                 <p className="mt-0.5 opacity-90">
-                  {lawyerProfile?.verificationStatus === "rejected"
+                  {lawyerProfile?.verificationStatus === "rejected" ||
+                  lawyerProfile?.verificationStatus === "more_info_required"
                     ? lawyerProfile?.verificationRemarks ||
-                      "Your KYC or Bar Council documents require correction before approval."
-                    : `Your Bar Council credentials (${lawyerProfile?.bciEnrolmentNo || "not provided yet"}), photo, and KYC documents are awaiting admin review. Your chambers will automatically appear in the public Lawyer Chamber once verified.`}
+                      "Your KYC or Bar Council documents require additional proof or correction before approval."
+                    : lawyerProfile?.verificationStatus === "under_review"
+                      ? `An administrator is actively reviewing your Bar Council credentials (${lawyerProfile?.bciEnrolmentNo || "not provided yet"}) and uploaded documents.`
+                      : `Your Bar Council credentials (${lawyerProfile?.bciEnrolmentNo || "not provided yet"}), photo, and KYC documents are awaiting admin review. Your chambers will automatically appear in the public Lawyer Chamber once verified.`}
                 </p>
               </div>
             </div>
@@ -265,7 +284,8 @@ export default function LawyerDashboardView() {
               onClick={() => setActiveTab("profile")}
               className="btn-outline text-xs py-1.5 px-3 shrink-0"
             >
-              {lawyerProfile?.verificationStatus === "rejected"
+              {lawyerProfile?.verificationStatus === "rejected" ||
+              lawyerProfile?.verificationStatus === "more_info_required"
                 ? "Fix & Resubmit KYC"
                 : "Manage Profile & KYC"}
             </button>

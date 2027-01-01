@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAction, useQuery, useMutation, Authenticated, Unauthenticated } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Suspense, useState, useEffect } from "react";
@@ -9,6 +9,7 @@ import { api } from "@/convex/_generated/api";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import AuthLoadingState from "@/components/ui/AuthLoadingState";
 import BillingWorkspacePanel from "@/components/billing/BillingWorkspacePanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
@@ -100,6 +101,7 @@ export default function ProfilePage() {
 }
 
 function ProfileContent() {
+  const router = useRouter();
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const account = useQuery(api.accounts.me);
@@ -247,6 +249,16 @@ function ProfileContent() {
     } finally {
       setSaving(false);
     }
+  }
+
+  useEffect(() => {
+    if (account !== undefined && (account === null || !account.onboardingComplete)) {
+      router.replace(`/onboarding?redirect=${encodeURIComponent("/profile")}`);
+    }
+  }, [account, router]);
+
+  if (account === undefined || account === null || !account.onboardingComplete) {
+    return <AuthLoadingState label="Checking workspace profile..." />;
   }
 
   const navItems = isAdvocate

@@ -116,7 +116,7 @@ export default function Home() {
   }, []);
 
   function gatePortalHref(target: string): string {
-    const protectedPrefixes = ["/citizen", "/summarizer", "/dashboard", "/updates"];
+    const protectedPrefixes = ["/citizen", "/summarizer", "/dashboard", "/marketplace", "/updates"];
     const isProtected = protectedPrefixes.some((prefix) => target.startsWith(prefix));
     if (!isAuthenticated && isProtected) {
       const roleHint = target.startsWith("/dashboard") ? "role=advocate&" : "";

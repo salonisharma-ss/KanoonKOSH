@@ -5,7 +5,7 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     page,
     request,
   }) => {
-    const publicRoutes = ["/", "/about", "/services", "/marketplace", "/updates", "/contact", "/privacy", "/pricing"];
+    const publicRoutes = ["/", "/about", "/services", "/contact", "/privacy", "/pricing"];
     for (const route of publicRoutes) {
       const res = await request.get(route);
       expect(res.status(), `Route ${route} should return 200`).toBe(200);
@@ -88,7 +88,7 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
         await hiChoice.click();
         await expect(page.locator("html")).toHaveAttribute("lang", "hi");
       }
-      await page.goto("/marketplace", { waitUntil: "domcontentloaded" });
+      await page.goto("/pricing", { waitUntil: "domcontentloaded" });
       await expect(page.locator("html")).toHaveAttribute("lang", "hi");
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.locator("html")).toHaveAttribute("lang", "hi");
@@ -108,10 +108,23 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     await expect(page.locator("#auth-name:visible").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Sign up with Google/i })).toBeVisible();
 
+    // Verify 4-role selector on Sign-Up page
+    await expect(page.getByRole("button", { name: /Citizens & Individuals/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Law Firms/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Law Students & Researchers/i })).toBeVisible();
+
     // Switch to Lawyer / Advocate portal tab and verify Bar Council Enrollment fields appear
     const lawyerTabBtn = page.getByRole("button", { name: /Lawyer \/ Advocate|Advocate/i }).locator("visible=true").first();
     await lawyerTabBtn.click();
     await expect(page.getByText(/Bar Council/i).locator("visible=true").first()).toBeVisible();
+
+    // Switch to Law Firm role and verify Firm Name field appears
+    await page.getByRole("button", { name: /Law Firms/i }).first().click();
+    await expect(page.locator("#auth-firm-name")).toBeVisible();
+
+    // Switch to Law Student role and verify Institution field appears
+    await page.getByRole("button", { name: /Law Students & Researchers/i }).first().click();
+    await expect(page.locator("#auth-institution")).toBeVisible();
 
     const loginConvexErrors: string[] = [];
     page.on("console", (msg) => {
@@ -138,6 +151,17 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     );
     expect(loginConvexErrors).toEqual([]);
 
+    const googleBtn = page.getByRole("button", { name: /Continue with Google/i });
+    await expect(googleBtn).toBeEnabled();
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_CONVEX_SITE_URL || "";
+    if (configuredSiteUrl && !/placeholder\.convex\.site/i.test(configuredSiteUrl)) {
+      await googleBtn.click();
+      await page.waitForURL(
+        /\.convex\.site\/api\/auth\/signin\/google|accounts\.google\.com/,
+        { timeout: 15_000 },
+      );
+    }
+
     // Cancelled & duplicate-account OAuth callback errors display calm, user-friendly guidance
     await page.goto("/login?oauthError=cancelled", { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/Google sign-in was cancelled/i)).toBeVisible();
@@ -158,32 +182,29 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
       ).toBeVisible({ timeout: 15_000 });
     }
 
-    // Summarizer redirects unauthenticated visitors to /signup cleanly
-    await page.goto("/summarizer", { waitUntil: "domcontentloaded" });
-    await page.waitForURL(/\/(signup|summarizer)/, { timeout: 15_000 });
+    // Summarizer, Citizen Assistant, Advocate Directory & Legal Updates enforce auth with ?redirect= preservation
+    for (const protectedPath of ["/summarizer", "/citizen", "/marketplace", "/updates"]) {
+      await page.goto(protectedPath, { waitUntil: "domcontentloaded" });
+      await page.waitForURL(new RegExp(`\\/login\\?redirect=${encodeURIComponent(protectedPath)}`), {
+        timeout: 15_000,
+      });
+    }
 
     // Admin console stays locked behind Security Key / Admin Auth gate
     await page.goto("/admin", { waitUntil: "domcontentloaded" });
     await expect(page.getByPlaceholder(/security key/i)).toBeVisible({ timeout: 15_000 });
   });
 
-  test("Marketplace Dual Directory enforces Verified Chambers vs Public Discovery scope switcher", async ({
+  test("Unauthenticated users visiting directory or updates are gated before any records load", async ({
     page,
   }) => {
     await page.goto("/marketplace", { waitUntil: "domcontentloaded" });
-    await expect(
-      page.getByRole("heading", { name: /Advanced Advocate Discovery/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await page.waitForURL(/\/login\?redirect=%2Fmarketplace/, { timeout: 15_000 });
+    await expect(page.locator("input[type='email']").first()).toBeVisible();
 
-    const regBtn = page.getByRole("button", { name: /Registered Verified Advocates/i });
-    const pubBtn = page.getByRole("button", { name: /Publicly Discovered Only/i });
-    await expect(regBtn).toBeVisible();
-    await expect(pubBtn).toBeVisible();
-
-    await pubBtn.click();
-    await expect(page.locator("body")).toContainText(/unaffiliated and non-bookable/i);
-    await regBtn.click();
-    await expect(page.locator("body")).toContainText(/Registered Bar Council/i);
+    await page.goto("/updates", { waitUntil: "domcontentloaded" });
+    await page.waitForURL(/\/login\?redirect=%2Fupdates/, { timeout: 15_000 });
+    await expect(page.locator("input[type='email']").first()).toBeVisible();
   });
 
   test("Document upload extraction API enforces authentication and rejects anonymous uploads", async ({
