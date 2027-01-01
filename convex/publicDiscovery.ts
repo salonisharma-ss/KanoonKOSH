@@ -43,7 +43,7 @@ export const searchPublicDirectory = query({
     preferredState: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /marketplace queries public directory pre-login; locked in Stage C.
+    await requireOnboardedUser(ctx);
     const active = await ctx.db
       .query("publicAdvocateDirectory")
       .withIndex("by_status", (q) => q.eq("status", "active"))

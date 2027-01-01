@@ -27,6 +27,19 @@ describe("legal updates feed", () => {
 
     await expect(t.query(api.updates.feed, {})).rejects.toThrow(/Not authenticated|Sign in/i);
     await expect(t.query(api.updates.practiceAreas, {})).rejects.toThrow(/Not authenticated|Sign in/i);
+    await expect(t.query(api.updates.getSyncStatus, {})).rejects.toThrow(/Not authenticated|Sign in/i);
+
+    const incompleteId = await t.run(async (ctx) =>
+      ctx.db.insert("users", { email: "inc.feed@example.com", name: "Incomplete Feed User" }),
+    );
+    const asIncomplete = t.withIdentity({ subject: `${incompleteId}|inc1` });
+    await expect(asIncomplete.query(api.updates.feed, {})).rejects.toThrow(/Account setup incomplete/i);
+    await expect(asIncomplete.query(api.updates.practiceAreas, {})).rejects.toThrow(
+      /Account setup incomplete/i,
+    );
+    await expect(asIncomplete.query(api.updates.getSyncStatus, {})).rejects.toThrow(
+      /Account setup incomplete/i,
+    );
 
     const previewEmpty = await t.query(api.updates.tickerPreview, { limit: 4 });
     expect(previewEmpty).toEqual([]);

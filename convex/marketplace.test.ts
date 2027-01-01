@@ -56,10 +56,33 @@ describe("Marketplace Discovery, Verification Gate, Bookings & Reviews", () => {
     const verifiedProfile = await asVerifiedAdv.query(api.marketplace.myLawyerProfile, {});
     expect(verifiedProfile).toBeTruthy();
 
-    // Anonymous callers are rejected; before Admin approval, neither advocate appears in verified searchDirectory
+    // Unauthenticated & incomplete-onboarding callers are blocked on searchDirectory, getLawyerReviews, and mutations
     await expect(t.query(api.marketplace.searchDirectory, { city: "Jaipur" })).rejects.toThrow(
       /Not authenticated|Sign in/i,
     );
+    await expect(
+      t.query(api.marketplace.getLawyerReviews, { lawyerProfileId: verifiedProfile!._id }),
+    ).rejects.toThrow(/Not authenticated|Sign in/i);
+    const incMktUserId = await t.run(async (ctx) =>
+      ctx.db.insert("users", { email: "inc.mkt@example.com", name: "Incomplete MKT" }),
+    );
+    const asIncMkt = t.withIdentity({ subject: `${incMktUserId}|im1` });
+    await expect(
+      asIncMkt.query(api.marketplace.searchDirectory, { city: "Jaipur" }),
+    ).rejects.toThrow(/Account setup incomplete/i);
+    await expect(
+      asIncMkt.query(api.marketplace.getLawyerReviews, { lawyerProfileId: verifiedProfile!._id }),
+    ).rejects.toThrow(/Account setup incomplete/i);
+    await expect(
+      asIncMkt.mutation(api.marketplace.toggleSavedLawyer, { lawyerProfileId: verifiedProfile!._id }),
+    ).rejects.toThrow(/Account setup incomplete/i);
+    await expect(
+      asIncMkt.mutation(api.marketplace.requestBooking, {
+        lawyerUserId: verifiedAdvId,
+        slot: "Tomorrow 10 AM",
+        intakePayload: { issue: "Test" },
+      }),
+    ).rejects.toThrow(/Account setup incomplete/i);
     const beforeDir = await asCitizen.query(api.marketplace.searchDirectory, { city: "Jaipur" });
     expect(beforeDir.length).toBe(0);
 
@@ -207,6 +230,13 @@ describe("Marketplace Discovery, Verification Gate, Bookings & Reviews", () => {
       });
     });
     const asReader = t.withIdentity({ subject: `${readerId}|r1` });
+    await expect(
+      t.query(api.publicDiscovery.searchPublicDirectory, { state: "Rajasthan" }),
+    ).rejects.toThrow(/Not authenticated|Sign in/i);
+    await expect(
+      asReader.query(api.publicDiscovery.searchPublicDirectory, { state: "Rajasthan" }),
+    ).rejects.toThrow(/Account setup incomplete/i);
+
     await asReader.mutation(api.accounts.completeRegistration, {
       accountType: "citizen",
       displayName: "MKT Reader",

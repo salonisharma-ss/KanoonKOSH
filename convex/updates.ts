@@ -219,7 +219,7 @@ export const feed = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 LegalUpdatesTicker calls updates:feed pre-login; locked in Stage C.
+    await requireOnboardedUser(ctx);
     let items = await ctx.db
       .query("legalUpdates")
       .withIndex("by_published")
@@ -236,7 +236,7 @@ export const feed = query({
 export const practiceAreas = query({
   args: {},
   handler: async (ctx) => {
-    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /updates subscribes pre-onboarding; locked in Stage C.
+    await requireOnboardedUser(ctx);
     const items = await ctx.db.query("legalUpdates").take(500);
     const set = new Set<string>();
     for (const i of items) for (const a of i.practiceAreas) set.add(a);

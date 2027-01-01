@@ -270,7 +270,7 @@ export const searchDirectory = query({
     minExperience: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /marketplace loads searchDirectory pre-login; locked in Stage C.
+    await requireOnboardedUser(ctx);
     let profiles = await ctx.db
       .query("lawyerProfiles")
       .withIndex("by_listed_verified", (q) => q.eq("listed", true).eq("verified", true))
@@ -390,7 +390,7 @@ export const searchDirectory = query({
 export const getLawyerReviews = query({
   args: { lawyerProfileId: v.id("lawyerProfiles") },
   handler: async (ctx, { lawyerProfileId }) => {
-    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /marketplace modal reads reviews pre-login; locked in Stage C.
+    await requireOnboardedUser(ctx);
     return ctx.db
       .query("lawyerReviews")
       .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", lawyerProfileId))
