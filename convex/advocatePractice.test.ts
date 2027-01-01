@@ -14,6 +14,22 @@ describe("Advocate Practice Management, Drafting, Firm Permissions & Auth Edge C
       const a = await ctx.db.insert("users", { email: "assoc@apexlaw.in", name: "Associate Counsel" });
       const o = await ctx.db.insert("users", { email: "other@rival.in", name: "Rival Advocate" });
 
+      for (const [uid, dn, em] of [
+        [p, "Senior Partner", "partner@apexlaw.in"],
+        [a, "Associate Counsel", "assoc@apexlaw.in"],
+        [o, "Rival Advocate", "other@rival.in"],
+      ] as const) {
+        await ctx.db.insert("userProfiles", {
+          userId: uid,
+          accountType: "advocate",
+          roleCategory: "advocate",
+          displayName: dn,
+          email: em,
+          onboardingComplete: true,
+          createdAt: Date.now(),
+        });
+      }
+
       const f1 = await ctx.db.insert("firms", { name: "Apex Law Chambers", ownerUserId: p, plan: "pro" });
       const f2 = await ctx.db.insert("firms", { name: "Rival Chambers", ownerUserId: o, plan: "basic" });
 

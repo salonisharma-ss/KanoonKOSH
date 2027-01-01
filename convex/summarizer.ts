@@ -11,6 +11,11 @@ import {
   splitIntoNumberedParagraphs,
 } from "./lib/legalNlp";
 import { redactPii } from "./lib/pii";
+import {
+  getLanguageMeta,
+  hasExpectedScriptCharacters,
+  normalizeLanguageCode,
+} from "../lib/indianLanguages";
 import { currentUserId, getUserProfile, requireUser } from "./model/access";
 
 const CITIZEN_SYS = `You are KanoonKOSH's Intelligent Document & Legal Summarizer for everyday users (clients).
@@ -27,7 +32,8 @@ Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
 {
   "documentType": "Concise document classification label",
   "purpose": "1-2 sentence plain statement of why this document exists and what it seeks",
-  "summary": "2 clear paragraphs (6-9 sentences total) explaining core purpose, facts, scope, and takeaways",
+  "summary": "2 clear paragraphs (6-9 sentences total) explaining core purpose, facts, scope, and takeaways in the requested output language",
+  "summaryEn": "Clear English version of the summary when a non-English regional language is requested (for term verification)",
   "summaryHi": "Optional concise Hindi translation when bilingual side-by-side output is requested",
   "extractedParties": ["Named party, court, company, or authority 1", "Party 2"],
   "extractedDates": ["Important date or statutory window 1", "Date 2"],
@@ -76,7 +82,7 @@ Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
   "riskLevel": "Procedural / Maintainability / Exposure Assessment"
 }`;
 
-export type ExplanationLanguage = "EN" | "HI" | "BOTH";
+export type ExplanationLanguage = string;
 export type ExplanationLevel = "very_simple" | "simple" | "detailed" | "professional";
 
 export function detectDocumentLanguage(text: string): string {
@@ -109,11 +115,16 @@ function buildLevelInstruction(level: ExplanationLevel, mode: "citizen" | "advoc
 }
 
 function buildExplanationLangInstruction(explanationLang: ExplanationLanguage): string {
-  if (explanationLang === "HI") {
-    return "OUTPUT LANGUAGE: SIMPLE NATURAL HINDI (Devanagari script). Write ALL explanatory JSON strings in clear, natural, everyday Hindi (not awkward machine literal translation). Preserve original English proper names, Indian Act/Section numbers, dates, and currency amounts cleanly alongside Hindi explanations.";
+  const code = normalizeLanguageCode(explanationLang);
+  if (code === "hi") {
+    return "OUTPUT LANGUAGE: SIMPLE NATURAL HINDI (Devanagari script). Write ALL explanatory JSON strings in clear, natural, everyday Hindi (not awkward machine literal translation). Preserve original English proper names, Indian Act/Section numbers, dates, and currency amounts cleanly alongside Hindi explanations, and provide `summaryEn` in English.";
   }
-  if (explanationLang === "BOTH") {
+  if (code === "en+hi") {
     return "OUTPUT LANGUAGE: BILINGUAL (ENGLISH + HINDI SIDE-BY-SIDE). Write main explanatory fields in clear English AND provide a complete, natural Devanagari Hindi equivalent of the main explanation in `summaryHi`, plus bilingual key takeaways where helpful. Never omit `summaryHi`.";
+  }
+  const meta = getLanguageMeta(code);
+  if (meta && meta.code !== "en") {
+    return `OUTPUT LANGUAGE: ${meta.name.toUpperCase()} (${meta.nativeName} script). Write \`purpose\`, \`summary\`, \`importantPoints\`, \`rightsAndProtections\`, \`obligationsAndResponsibilities\`, \`keyClauses\`, \`risksAndConditions\`, \`requiredActions\`, \`deadlinesAndObligations\`, and \`legalGlossary\` explanations in natural, clear ${meta.name} (${meta.nativeName}). CRITICAL ACCURACY RULE: Never distort statutory meaning; preserve exact proper names, Indian Act/Section citations (e.g. Section 138 NI Act, BNS 2023), dates, and currency amounts verbatim in English/brackets alongside ${meta.name} explanations, and populate \`summaryEn\` with the faithful English summary for term verification.`;
   }
   return "OUTPUT LANGUAGE: CLEAR PLAIN ENGLISH. Preserve exact names, dates, statutory sections, and currency amounts.";
 }
@@ -259,15 +270,16 @@ export function buildSmartDocumentDigest(fullText: string, maxBudget = 13500): s
 export function deterministicFallbackAnalysis(
   rawText: string,
   mode: "citizen" | "advocate",
-  explanationLanguage: ExplanationLanguage = "EN",
+  explanationLanguage: ExplanationLanguage = "en",
 ) {
+  const normalizedLang = normalizeLanguageCode(explanationLanguage);
   const digest = buildSmartDocumentDigest(rawText, 12000);
   const cleanLines = digest
     .split(/\n+/)
     .map((l) => l.trim())
     .filter((l) => !l.startsWith("[") && !isBoilerplateOrIndexLine(l));
   const clean = cleanLines.join(" ").replace(/\s+/g, " ").trim();
-  const hi = explanationLanguage === "HI";
+  const hi = normalizedLang === "hi";
 
   const sentences = clean
     .split(/(?<=[.!?।])\s+/)
@@ -479,7 +491,10 @@ export const getCallerRole = internalQuery({
   args: { userId: v.id("users") },
   handler: async (ctx, { userId }) => {
     const profile = await getUserProfile(ctx, userId);
-    return profile?.accountType ?? null;
+    if (!profile || !profile.onboardingComplete) {
+      throw new Error("Account setup incomplete. Please complete registration first.");
+    }
+    return profile.accountType;
   },
 });
 
@@ -528,8 +543,18 @@ export const saveAnalysis = internalMutation({
       ),
     ),
     missingDateWarnings: v.optional(v.array(v.string())),
-    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    explanationLanguage: v.optional(v.string()),
+    requestedLanguageName: v.optional(v.string()),
     sourceLanguage: v.optional(v.string()),
+    translationStatus: v.optional(
+      v.union(
+        v.literal("verified_native"),
+        v.literal("ai_machine_translation"),
+        v.literal("english_fallback_unavailable"),
+      ),
+    ),
+    translationDisclaimer: v.optional(v.string()),
+    englishReferenceSummary: v.optional(v.string()),
     explanationLevel: v.optional(
       v.union(
         v.literal("very_simple"),
@@ -584,8 +609,18 @@ export const patchReexplainedAnalysis = internalMutation({
   args: {
     analysisId: v.id("documentAnalyses"),
     userId: v.id("users"),
-    explanationLanguage: v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH")),
+    explanationLanguage: v.string(),
+    requestedLanguageName: v.optional(v.string()),
     sourceLanguage: v.string(),
+    translationStatus: v.optional(
+      v.union(
+        v.literal("verified_native"),
+        v.literal("ai_machine_translation"),
+        v.literal("english_fallback_unavailable"),
+      ),
+    ),
+    translationDisclaimer: v.optional(v.string()),
+    englishReferenceSummary: v.optional(v.string()),
     explanationLevel: v.union(
       v.literal("very_simple"),
       v.literal("simple"),
@@ -630,9 +665,12 @@ async function runCoreSummarySynthesis(params: {
   explanationLevel: ExplanationLevel;
 }) {
   const { title, inputText, pageCount, mode, explanationLanguage, explanationLevel } = params;
+  const langCode = normalizeLanguageCode(explanationLanguage);
+  const langMeta = getLanguageMeta(langCode);
+  const requestedLanguageName = langMeta?.name ?? (langCode || "English");
   const sensitivity = mode === "advocate" ? "privileged" : "general";
   const baseSys = mode === "advocate" ? ADVOCATE_SYS : CITIZEN_SYS;
-  const sysPrompt = `${baseSys}\n\n${buildLevelInstruction(explanationLevel, mode)}\n${buildExplanationLangInstruction(explanationLanguage)}`;
+  const sysPrompt = `${baseSys}\n\n${buildLevelInstruction(explanationLevel, mode)}\n${buildExplanationLangInstruction(langCode)}`;
 
   const digest = buildSmartDocumentDigest(inputText, 13500);
   const totalWords = inputText.trim().split(/\s+/).length;
@@ -660,7 +698,7 @@ async function runCoreSummarySynthesis(params: {
     parsed = parseSummaryJson(res.text);
   }
 
-  const fallback = deterministicFallbackAnalysis(inputText, mode, explanationLanguage);
+  const fallback = deterministicFallbackAnalysis(inputText, mode, langCode);
   const strArr = (val: unknown, fb: string[]) =>
     Array.isArray(val) && val.length > 0 ? val.map(String).filter(Boolean) : fb;
   const glossaryArr = (
@@ -681,6 +719,10 @@ async function runCoreSummarySynthesis(params: {
     typeof parsed?.summary === "string" && parsed.summary.trim()
       ? parsed.summary.trim()
       : fallback.summary;
+  const summaryEn =
+    typeof parsed?.summaryEn === "string" && parsed.summaryEn.trim()
+      ? parsed.summaryEn.trim()
+      : undefined;
   const summaryHi =
     typeof parsed?.summaryHi === "string" && parsed.summaryHi.trim()
       ? parsed.summaryHi.trim()
@@ -720,16 +762,58 @@ async function runCoreSummarySynthesis(params: {
       : fallback.riskLevel;
 
   const sideBySideSummary =
-    explanationLanguage === "BOTH"
+    langCode === "en+hi"
       ? {
           en: summary,
           hi: summaryHi,
         }
       : undefined;
 
+  let translationStatus:
+    | "verified_native"
+    | "ai_machine_translation"
+    | "english_fallback_unavailable" = "verified_native";
+  let translationDisclaimer: string | undefined;
+  let englishReferenceSummary: string | undefined = summaryEn;
+
+  if (langCode === "en") {
+    translationStatus = "verified_native";
+    translationDisclaimer = undefined;
+  } else if (langCode === "hi" || langCode === "en+hi") {
+    const checkSample = langCode === "en+hi" ? summaryHi : summary;
+    if (res.provider !== "echo" && hasExpectedScriptCharacters(checkSample, langCode)) {
+      translationStatus = "ai_machine_translation";
+      translationDisclaimer =
+        "AI-assisted Hindi legal explanation. Verify exact statutory sections, names, and dates against the source text or qualified counsel.";
+      if (!englishReferenceSummary) englishReferenceSummary = langCode === "en+hi" ? summary : fallback.summary;
+    } else if (langMeta?.offlineFallbackSupported) {
+      translationStatus = "verified_native";
+      translationDisclaimer =
+        "Offline deterministic Hindi/English summary shown while live AI translation is unavailable.";
+    }
+  } else {
+    const scriptVerified =
+      res.provider !== "echo" &&
+      Boolean(parsed) &&
+      hasExpectedScriptCharacters(summary, langCode);
+    if (scriptVerified) {
+      translationStatus = "ai_machine_translation";
+      translationDisclaimer = `AI-generated ${requestedLanguageName} (${langMeta?.nativeName ?? langCode}) translation. Verify statutory terms against the English summary or source document.`;
+      if (!englishReferenceSummary) englishReferenceSummary = fallback.summary;
+    } else {
+      translationStatus = "english_fallback_unavailable";
+      translationDisclaimer = `Live translation to ${requestedLanguageName} is temporarily unavailable, so a faithful English reference summary is displayed instead. Please retry or switch to English.`;
+      englishReferenceSummary = summary;
+    }
+  }
+
   return {
     documentType,
     sourceLanguage: fallback.sourceLanguage,
+    requestedLanguageName,
+    translationStatus,
+    translationDisclaimer,
+    englishReferenceSummary,
     purpose,
     extractedDates,
     extractedParties,
@@ -764,8 +848,8 @@ export const analyzeDocument = action({
     pageCount: v.optional(v.number()),
     text: v.optional(v.string()),
     mode: v.optional(v.union(v.literal("citizen"), v.literal("advocate"))),
-    language: v.optional(v.union(v.literal("EN"), v.literal("HI"))),
-    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    language: v.optional(v.string()),
+    explanationLanguage: v.optional(v.string()),
     explanationLevel: v.optional(
       v.union(
         v.literal("very_simple"),
@@ -819,8 +903,9 @@ export const analyzeDocument = action({
     const inputText =
       effectiveMode === "citizen" ? redactPii(rawFullText).text : rawFullText;
 
-    const explanationLanguage: ExplanationLanguage =
-      args.explanationLanguage ?? (args.language === "HI" ? "HI" : "EN");
+    const explanationLanguage: ExplanationLanguage = normalizeLanguageCode(
+      args.explanationLanguage ?? (args.language || "en"),
+    );
     const explanationLevel: ExplanationLevel =
       args.explanationLevel ?? (effectiveMode === "advocate" ? "professional" : "simple");
 
@@ -885,7 +970,11 @@ export const analyzeDocument = action({
       timelineEvents,
       missingDateWarnings: timeline.missingDateWarnings,
       explanationLanguage,
+      requestedLanguageName: core.requestedLanguageName,
       sourceLanguage: core.sourceLanguage,
+      translationStatus: core.translationStatus,
+      translationDisclaimer: core.translationDisclaimer,
+      englishReferenceSummary: core.englishReferenceSummary,
       explanationLevel,
       purpose: core.purpose,
       rightsAndProtections: core.rightsAndProtections,
@@ -922,7 +1011,7 @@ export const analyzeDocument = action({
 export const reexplainSavedAnalysis = action({
   args: {
     analysisId: v.id("documentAnalyses"),
-    explanationLanguage: v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH")),
+    explanationLanguage: v.string(),
     explanationLevel: v.union(
       v.literal("very_simple"),
       v.literal("simple"),
@@ -933,6 +1022,7 @@ export const reexplainSavedAnalysis = action({
   handler: async (ctx, args): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Please sign in to customize this document explanation.");
+    await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
 
     const existing = await ctx.runQuery(internal.summarizer.getOwnedAnalysisInternal, {
       userId,
@@ -952,20 +1042,25 @@ export const reexplainSavedAnalysis = action({
       inputText = redactPii(inputText).text;
     }
 
+    const explanationLanguage = normalizeLanguageCode(args.explanationLanguage);
     const core = await runCoreSummarySynthesis({
       title: existing.title,
       inputText,
       pageCount: existing.pageCount,
       mode: existing.role,
-      explanationLanguage: args.explanationLanguage,
+      explanationLanguage,
       explanationLevel: args.explanationLevel,
     });
 
     const updated = await ctx.runMutation(internal.summarizer.patchReexplainedAnalysis, {
       analysisId: args.analysisId,
       userId,
-      explanationLanguage: args.explanationLanguage,
+      explanationLanguage,
+      requestedLanguageName: core.requestedLanguageName,
       sourceLanguage: core.sourceLanguage,
+      translationStatus: core.translationStatus,
+      translationDisclaimer: core.translationDisclaimer,
+      englishReferenceSummary: core.englishReferenceSummary,
       explanationLevel: args.explanationLevel,
       purpose: core.purpose,
       summary: core.summary,
@@ -1009,6 +1104,7 @@ export const getOriginalDocumentExcerpts = action({
   ): Promise<{ paragraphs: Array<{ paraNo: number; text: string }>; totalParagraphs: number }> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Please sign in to inspect original document excerpts.");
+    await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
 
     const existing = await ctx.runQuery(internal.summarizer.getOwnedAnalysisInternal, {
       userId,
@@ -1041,7 +1137,7 @@ export const askDocumentFollowUp = action({
   args: {
     analysisId: v.id("documentAnalyses"),
     question: v.string(),
-    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    explanationLanguage: v.optional(v.string()),
     explanationLevel: v.optional(
       v.union(
         v.literal("very_simple"),
@@ -1054,6 +1150,7 @@ export const askDocumentFollowUp = action({
   handler: async (ctx, args): Promise<{ answer: string; modelUsed: string }> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Please sign in to ask questions about this document.");
+    await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
 
     const q = args.question.trim();
     if (!q) throw new Error("Please enter a question.");
@@ -1092,7 +1189,7 @@ export const askDocumentFollowUp = action({
       .map((p) => `[Para ${p.paraNo}] ${p.text}`)
       .join("\n\n");
 
-    const expLang = args.explanationLanguage ?? existing.explanationLanguage ?? "EN";
+    const expLang = normalizeLanguageCode(args.explanationLanguage ?? existing.explanationLanguage ?? "en");
     const expLevel = args.explanationLevel ?? existing.explanationLevel ?? "simple";
     const sensitivity = existing.role === "advocate" ? "privileged" : "general";
 
@@ -1108,7 +1205,7 @@ export const askDocumentFollowUp = action({
 
     const answer =
       res.provider === "echo"
-        ? expLang === "HI"
+        ? expLang === "hi"
           ? `दस्तावेज़ "${existing.title}" के प्रासंगिक अंशों के आधार पर: ${scored[0]?.p?.text.slice(0, 320) || existing.summary} [Para ${scored[0]?.p?.paraNo ?? 1}] (सूचनात्मक सहायता — कानूनी सलाह नहीं)`
           : `Based on "${existing.title}" [Para ${scored[0]?.p?.paraNo ?? 1}]: ${scored[0]?.p?.text.slice(0, 320) || existing.summary} (Informational explanation — not formal legal advice.)`
         : res.text;

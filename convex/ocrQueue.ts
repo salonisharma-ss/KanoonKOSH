@@ -1,13 +1,13 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action, mutation, query } from "./_generated/server";
+import { action, internalQuery, mutation, query } from "./_generated/server";
 import { complete } from "./lib/llm";
 import { redactPii } from "./lib/pii";
 import {
   audit,
   createNotification,
-  requireUser,
+  requireOnboardedUser,
 } from "./model/access";
 
 /**
@@ -28,7 +28,7 @@ export const createOcrJob = mutation({
     idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const totalPages = Math.max(1, Math.min(1000, Math.round(args.totalPages)));
 
     if (args.firmId) {
@@ -94,10 +94,13 @@ export const updateOcrJobStatus = mutation({
     error: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const job = await ctx.db.get(args.jobId);
     if (!job || job.userId !== userId) {
       throw new Error("OCR job not found.");
+    }
+    if (job.status === "completed" && args.status !== "completed") {
+      throw new Error("Completed OCR jobs cannot be reverted to an active state.");
     }
 
     const now = Date.now();
@@ -132,7 +135,7 @@ export const updateOcrJobStatus = mutation({
 export const retryOcrJob = mutation({
   args: { jobId: v.id("ocrJobs") },
   handler: async (ctx, { jobId }) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const job = await ctx.db.get(jobId);
     if (!job || job.userId !== userId) {
       throw new Error("OCR job not found.");
@@ -152,12 +155,23 @@ export const retryOcrJob = mutation({
 export const listMyOcrJobs = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     return await ctx.db
       .query("ocrJobs")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(25);
+  },
+});
+
+export const assertOwnedOcrJobInternal = internalQuery({
+  args: { jobId: v.id("ocrJobs"), userId: v.id("users") },
+  handler: async (ctx, { jobId, userId }) => {
+    const job = await ctx.db.get(jobId);
+    if (!job || job.userId !== userId) {
+      throw new Error("OCR job not found.");
+    }
+    return job._id;
   },
 });
 
@@ -180,6 +194,10 @@ export const runServerOcrSummaryPass = action({
       throw new Error("Authentication required.");
     }
     const accountType = await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
+    await ctx.runQuery(internal.ocrQueue.assertOwnedOcrJobInternal, {
+      jobId: args.jobId,
+      userId,
+    });
     const mode = accountType === "advocate" ? "advocate" : "citizen";
     const cleanText =
       mode === "citizen" ? redactPii(args.extractedText).text : args.extractedText;

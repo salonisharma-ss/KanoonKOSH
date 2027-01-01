@@ -26,9 +26,27 @@ export const directoryFallback = internalQuery({
       .query("lawyerProfiles")
       .withIndex("by_listed_verified", (q) => q.eq("listed", true).eq("verified", true))
       .collect();
-    if (args.practiceArea) profiles = profiles.filter((p) => p.practiceAreas.includes(args.practiceArea!));
-    if (args.city) profiles = profiles.filter((p) => (p.city ?? "").toLowerCase() === args.city!.toLowerCase());
-    return profiles.map((p) => ({
+    profiles = profiles.filter(
+      (p) => !p.verificationStatus || p.verificationStatus === "approved",
+    );
+    const consentedProfiles = [];
+    for (const p of profiles) {
+      const userProfile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_user", (q) => q.eq("userId", p.userId))
+        .unique();
+      if (userProfile?.deletionRequestedAt) continue;
+      if (userProfile?.consentSettings?.lawyerDiscovery === false) continue;
+      consentedProfiles.push(p);
+    }
+    let filtered = consentedProfiles;
+    if (args.practiceArea) {
+      filtered = filtered.filter((p) => p.practiceAreas.includes(args.practiceArea!));
+    }
+    if (args.city) {
+      filtered = filtered.filter((p) => (p.city ?? "").toLowerCase() === args.city!.toLowerCase());
+    }
+    return filtered.map((p) => ({
       name: p.displayName,
       city: p.city,
       source: "directory",
@@ -76,6 +94,7 @@ export const findAdvocates = action({
     ctx,
     args,
   ): Promise<{ source: string; advocates: Advocate[] }> => {
+    await ctx.runQuery(internal.accounts.assertOnboardedUserInternal, {});
     const area = args.practiceArea || "advocates";
     const city = args.city || "";
     // Try Apify first (real, live results with click-through) when configured.

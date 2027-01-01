@@ -52,7 +52,7 @@ describe("Phase 8 Bilingual UX, Summarizer Re-explanation, Follow-up Q&A & Heari
 
     expect(summaryRes.analysisId).toBeTruthy();
     expect(summaryRes.sourceLanguage).toBe("English");
-    expect(summaryRes.explanationLanguage).toBe("HI");
+    expect(summaryRes.explanationLanguage).toBe("hi");
     expect(summaryRes.explanationLevel).toBe("very_simple");
     expect(summaryRes.purpose).toBeTruthy();
     expect(summaryRes.rightsAndProtections.length).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe("Phase 8 Bilingual UX, Summarizer Re-explanation, Follow-up Q&A & Heari
       explanationLanguage: "BOTH",
       explanationLevel: "detailed",
     });
-    expect(reexplained.explanationLanguage).toBe("BOTH");
+    expect(reexplained.explanationLanguage).toBe("en+hi");
     expect(reexplained.explanationLevel).toBe("detailed");
     expect(reexplained.sideBySideSummary?.en).toBeTruthy();
     expect(reexplained.sideBySideSummary?.hi).toBeTruthy();

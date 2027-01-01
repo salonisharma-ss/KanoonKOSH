@@ -345,4 +345,176 @@ describe("Phase 7 Authentication, Google OAuth Linking, Onboarding & Session Har
       }),
     ).toBe(false);
   });
+
+  test("Phase 1: enforces incomplete onboarding restrictions, 4-role onboarding, and complete advocate verification lifecycle", async () => {
+    const t = convexTest(schema, modules);
+    process.env.ADMIN_ACCESS_KEY = "phase1-admin-key";
+
+    // 1) Incomplete Google/OAuth user cannot access protected workspaces until completing onboarding
+    const incompleteUserId = await t.run(async (ctx) => {
+      return await resolveUserForAuthCallback(ctx as any, {
+        existingUserId: null,
+        type: "oauth",
+        provider: { id: "google", type: "oidc" },
+        profile: {
+          email: "partial.firm@example.com",
+          name: "Incomplete Partner",
+          emailVerified: true,
+        },
+      });
+    });
+    const asIncomplete = t.withIdentity({ subject: `${incompleteUserId}|inc1` });
+    await asIncomplete.mutation(api.accounts.ensureProfile, { accountType: "advocate" });
+
+    const portalGate = await asIncomplete.mutation(api.accounts.verifyPortalLogin, {
+      expectedRole: "advocate",
+    });
+    expect(portalGate.needsOnboarding).toBe(true);
+    expect(portalGate.redirectTo).toContain("/onboarding");
+
+    await expect(asIncomplete.query(api.marketplace.searchDirectory, {})).rejects.toThrow(
+      /Account setup incomplete/i,
+    );
+    await expect(asIncomplete.mutation(api.firms.bootstrap, { firmName: "Bypass" })).rejects.toThrow(
+      /Account setup incomplete/i,
+    );
+
+    // 2) Role-specific validation & 4-role onboarding completion
+    // Missing Law Firm name fails cleanly
+    await expect(
+      asIncomplete.mutation(api.accounts.completeRegistration, {
+        accountType: "advocate",
+        roleCategory: "law_firm",
+        displayName: "Adv. Partner",
+        phone: "9811112233",
+        city: "New Delhi",
+        bciEnrolmentNo: "D/555/2018",
+        stateBarCouncil: "Bar Council of Delhi",
+      }),
+    ).rejects.toThrow(/Law Firm name and authorized representative name/i);
+
+    // Complete Law Firm onboarding -> firm name & roleCategory persisted
+    await asIncomplete.mutation(api.accounts.completeRegistration, {
+      accountType: "advocate",
+      roleCategory: "law_firm",
+      displayName: "Adv. Partner",
+      phone: "9811112233",
+      city: "New Delhi",
+      bciEnrolmentNo: "D/555/2018",
+      stateBarCouncil: "Bar Council of Delhi",
+      firmDetails: {
+        firmName: "Kanoon Chambers LLP",
+        registrationNumber: "LLP-1234",
+        authorizedRepName: "Adv. Partner",
+        authorizedRepTitle: "Managing Partner",
+        firmSize: "11-50 Advocates",
+      },
+    });
+    const firmMe = await asIncomplete.query(api.firms.me, {});
+    expect(firmMe?.firmName).toBe("Kanoon Chambers LLP");
+    expect(firmMe?.roleCategory).toBe("law_firm");
+    expect(firmMe?.onboardingComplete).toBe(true);
+
+    // Law Student onboarding requires institution & degree, and stores studentDetails
+    const studentUserId = await t.run(async (ctx) =>
+      ctx.db.insert("users", { email: "student.phase1@example.com", name: "Riya Student" }),
+    );
+    const asStudent = t.withIdentity({ subject: `${studentUserId}|st1` });
+    await expect(
+      asStudent.mutation(api.accounts.completeRegistration, {
+        accountType: "citizen",
+        roleCategory: "law_student",
+        displayName: "Riya Student",
+        phone: "9811119988",
+      }),
+    ).rejects.toThrow(/University \/ institution name/i);
+
+    await asStudent.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      roleCategory: "law_student",
+      displayName: "Riya Student",
+      phone: "9811119988",
+      city: "Pune",
+      studentDetails: {
+        institutionName: "ILS Law College Pune",
+        degreeProgram: "BA LL.B.",
+        graduationYear: "2027",
+      },
+    });
+    const studentMe = await asStudent.query(api.accounts.me, {});
+    expect(studentMe?.roleCategory).toBe("law_student");
+    expect(studentMe?.onboardingComplete).toBe(true);
+    expect(studentMe?.studentDetails?.institutionName).toBe("ILS Law College Pune");
+
+    // 3) Complete Advocate Verification Lifecycle + Audit Trail
+    const lp = await asIncomplete.query(api.marketplace.myLawyerProfile, {});
+    expect(lp?.verificationStatus).toBe("pending");
+    expect(lp?.verified).toBe(false);
+
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "phase1-admin-key",
+      lawyerProfileId: lp!._id,
+      decision: "under_review",
+      remarks: "Verifying State Bar roll records",
+    });
+    expect((await asIncomplete.query(api.marketplace.myLawyerProfile, {}))?.verificationStatus).toBe(
+      "under_review",
+    );
+
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "phase1-admin-key",
+      lawyerProfileId: lp!._id,
+      decision: "more_info_required",
+      remarks: "Please upload Certificate of Practice copy",
+    });
+    expect((await asIncomplete.query(api.marketplace.myLawyerProfile, {}))?.verificationStatus).toBe(
+      "more_info_required",
+    );
+
+    // Advocate resubmits updated details -> returns to pending, resets verified=false, logs event
+    await asIncomplete.mutation(api.marketplace.upsertLawyerProfile, {
+      displayName: "Adv. Partner",
+      practiceAreas: ["Corporate & Commercial"],
+      languages: ["English", "Hindi"],
+      city: "New Delhi",
+      resubmitForReview: true,
+      listed: true,
+    });
+    expect((await asIncomplete.query(api.marketplace.myLawyerProfile, {}))?.verificationStatus).toBe(
+      "pending",
+    );
+
+    // Approved advocate appears in directory; Revoked disappears immediately
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "phase1-admin-key",
+      lawyerProfileId: lp!._id,
+      decision: "approved",
+      remarks: "Verified active advocate",
+    });
+    expect((await asStudent.query(api.marketplace.searchDirectory, { city: "New Delhi" })).length).toBe(1);
+
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "phase1-admin-key",
+      lawyerProfileId: lp!._id,
+      decision: "revoked",
+      remarks: "Suspended pending audit",
+    });
+    expect((await asStudent.query(api.marketplace.searchDirectory, { city: "New Delhi" })).length).toBe(0);
+
+    const events = await t.run(async (ctx) =>
+      ctx.db
+        .query("advocateVerificationEvents")
+        .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", lp!._id))
+        .collect(),
+    );
+    expect(events.map((e) => e.eventType)).toEqual(
+      expect.arrayContaining([
+        "under_review",
+        "more_info_required",
+        "reverification_requested",
+        "approved",
+        "revoked",
+      ]),
+    );
+  });
 });

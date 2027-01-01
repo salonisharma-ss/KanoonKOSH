@@ -11,6 +11,15 @@ const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts", "!./http.ts", 
 async function setup(t: ReturnType<typeof convexTest>) {
   const ids = await t.run(async (ctx) => {
     const userId = await ctx.db.insert("users", { email: "lawyer@firm.test" });
+    await ctx.db.insert("userProfiles", {
+      userId,
+      accountType: "advocate",
+      roleCategory: "advocate",
+      displayName: "Lawyer",
+      email: "lawyer@firm.test",
+      onboardingComplete: true,
+      createdAt: Date.now(),
+    });
     const firmId = await ctx.db.insert("firms", {
       name: "Test Firm",
       ownerUserId: userId,
@@ -135,6 +144,15 @@ describe("tenant isolation (§9.4)", () => {
     const { matterId } = await setup(t);
     const otherUser = await t.run(async (ctx) => {
       const uid = await ctx.db.insert("users", { email: "other@firm.test" });
+      await ctx.db.insert("userProfiles", {
+        userId: uid,
+        accountType: "advocate",
+        roleCategory: "advocate",
+        displayName: "Other Lawyer",
+        email: "other@firm.test",
+        onboardingComplete: true,
+        createdAt: Date.now(),
+      });
       const fid = await ctx.db.insert("firms", { name: "Other Firm", ownerUserId: uid, plan: "basic" });
       await ctx.db.insert("memberships", { userId: uid, firmId: fid, role: "firm_admin" });
       return uid;

@@ -32,6 +32,14 @@ export default defineSchema({
   userProfiles: defineTable({
     userId: v.id("users"),
     accountType: v.union(v.literal("citizen"), v.literal("advocate")),
+    roleCategory: v.optional(
+      v.union(
+        v.literal("citizen"),
+        v.literal("advocate"),
+        v.literal("law_firm"),
+        v.literal("law_student"),
+      ),
+    ),
     displayName: v.optional(v.string()),
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
@@ -41,6 +49,25 @@ export default defineSchema({
     photoStorageId: v.optional(v.id("_storage")),
     preferredLanguage: v.optional(v.string()),
     legalTopic: v.optional(v.string()),
+    firmDetails: v.optional(
+      v.object({
+        firmName: v.string(),
+        registrationNumber: v.optional(v.string()),
+        authorizedRepName: v.string(),
+        authorizedRepTitle: v.optional(v.string()),
+        firmSize: v.optional(v.string()),
+        officialWebsite: v.optional(v.string()),
+      }),
+    ),
+    studentDetails: v.optional(
+      v.object({
+        institutionName: v.string(),
+        degreeProgram: v.string(),
+        enrolmentOrRollNo: v.optional(v.string()),
+        graduationYear: v.optional(v.string()),
+        researchArea: v.optional(v.string()),
+      }),
+    ),
     emailVerified: v.optional(v.boolean()),
     emailVerifiedAt: v.optional(v.number()),
     mobileVerified: v.optional(v.boolean()),
@@ -291,9 +318,11 @@ export default defineSchema({
     verificationStatus: v.optional(
       v.union(
         v.literal("pending"),
+        v.literal("under_review"),
         v.literal("approved"),
         v.literal("rejected"),
         v.literal("revoked"),
+        v.literal("more_info_required"),
       ),
     ),
     aiVerificationStatus: v.optional(
@@ -411,10 +440,12 @@ export default defineSchema({
     userId: v.id("users"),
     eventType: v.union(
       v.literal("ai_run"),
+      v.literal("under_review"),
       v.literal("approved"),
       v.literal("rejected"),
       v.literal("revoked"),
       v.literal("reinstated"),
+      v.literal("more_info_required"),
       v.literal("reverification_requested"),
       v.literal("expiry_alert"),
       v.literal("impersonation_report"),
@@ -822,6 +853,7 @@ export default defineSchema({
 
   firmDocuments: defineTable({
     firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
     title: v.string(),
     category: v.string(),
     fileName: v.optional(v.string()),
@@ -877,8 +909,18 @@ export default defineSchema({
       ),
     ),
     missingDateWarnings: v.optional(v.array(v.string())),
-    explanationLanguage: v.optional(v.union(v.literal("EN"), v.literal("HI"), v.literal("BOTH"))),
+    explanationLanguage: v.optional(v.string()),
+    requestedLanguageName: v.optional(v.string()),
     sourceLanguage: v.optional(v.string()),
+    translationStatus: v.optional(
+      v.union(
+        v.literal("verified_native"),
+        v.literal("ai_machine_translation"),
+        v.literal("english_fallback_unavailable"),
+      ),
+    ),
+    translationDisclaimer: v.optional(v.string()),
+    englishReferenceSummary: v.optional(v.string()),
     explanationLevel: v.optional(
       v.union(
         v.literal("very_simple"),
@@ -950,10 +992,20 @@ export default defineSchema({
     summary: v.string(),
     url: v.optional(v.string()),
     source: v.string(),
+    sourceCategory: v.optional(
+      v.union(
+        v.literal("supreme_court"),
+        v.literal("high_court"),
+        v.literal("gazette"),
+        v.literal("legislation"),
+        v.literal("news"),
+      ),
+    ),
     kind: v.union(v.literal("judgment"), v.literal("legislation"), v.literal("news")),
     jurisdiction: v.optional(v.string()),
     practiceAreas: v.array(v.string()),
     publishedAt: v.number(),
+    fetchedAt: v.optional(v.number()),
     contentHash: v.string(),
   })
     .index("by_published", ["publishedAt"])
@@ -999,9 +1051,11 @@ export default defineSchema({
   syncState: defineTable({
     source: v.string(),
     lastRunAt: v.number(),
+    lastSuccessAt: v.optional(v.number()),
     lastCursor: v.optional(v.string()),
     itemsIngested: v.number(),
     status: v.string(),
+    lastError: v.optional(v.string()),
   }).index("by_source", ["source"]),
 
   // Phase 3: Approved External Public Discovery Sources & Governance

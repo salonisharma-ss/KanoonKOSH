@@ -104,16 +104,24 @@ export async function getUserProfile(
     .unique();
 }
 
-/** Assert the caller is authenticated and holds the required platform accountType. */
+/** Assert caller is authenticated AND has completed role onboarding. */
+export async function requireOnboardedUser(
+  ctx: QueryCtx | MutationCtx,
+): Promise<{ userId: Id<"users">; profile: Doc<"userProfiles"> }> {
+  const userId = await requireUser(ctx);
+  const profile = await getUserProfile(ctx, userId);
+  if (!profile || !profile.onboardingComplete) {
+    throw new Error("Account setup incomplete. Please complete registration first.");
+  }
+  return { userId, profile };
+}
+
+/** Assert the caller is authenticated, onboarded, and holds the required platform accountType. */
 export async function requireRole(
   ctx: QueryCtx | MutationCtx,
   expectedRole: AccountRole,
 ): Promise<{ userId: Id<"users">; profile: Doc<"userProfiles"> }> {
-  const userId = await requireUser(ctx);
-  const profile = await getUserProfile(ctx, userId);
-  if (!profile) {
-    throw new Error("Account setup incomplete. Please complete registration first.");
-  }
+  const { userId, profile } = await requireOnboardedUser(ctx);
   if (profile.accountType !== expectedRole) {
     const label = expectedRole === "advocate" ? "Lawyer / Advocate" : "Client / Citizen";
     throw new Error(`Forbidden: ${label} access required.`);
@@ -134,9 +142,8 @@ export async function requireFirmMember(
   ctx: QueryCtx | MutationCtx,
   firmId: Id<"firms">,
 ): Promise<{ userId: Id<"users">; role: string }> {
-  const userId = await requireUser(ctx);
-  const profile = await getUserProfile(ctx, userId);
-  if (profile && profile.accountType !== "advocate") {
+  const { userId, profile } = await requireOnboardedUser(ctx);
+  if (profile.accountType !== "advocate") {
     throw new Error("Forbidden: advocate account required to access chambers.");
   }
   const membership = await ctx.db

@@ -18,6 +18,9 @@ import {
 } from "./_generated/server";
 import { assertAdminAccess } from "./admin";
 import { fnv1a } from "./lib/hash";
+import { sha256Hex } from "./lib/otp";
+import { requireOnboardedUser } from "./model/access";
+import { consumeRateLimitBucket } from "./rateLimits";
 import {
   classifyReliability,
   detectDuplicatePublicListing,
@@ -40,6 +43,7 @@ export const searchPublicDirectory = query({
     preferredState: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /marketplace queries public directory pre-login; locked in Stage C.
     const active = await ctx.db
       .query("publicAdvocateDirectory")
       .withIndex("by_status", (q) => q.eq("status", "active"))
@@ -159,14 +163,81 @@ export const submitCorrectionOrRemovalRequest = mutation({
     reason: v.string(),
   },
   handler: async (ctx, args) => {
+    const { userId } = await requireOnboardedUser(ctx);
+
     const advocateName = args.advocateName.trim();
     const requesterEmail = args.requesterEmail.trim().toLowerCase();
     const reason = args.reason.trim();
     const requestedChanges = args.requestedChanges.trim();
+    const requesterPhone = args.requesterPhone?.trim() || undefined;
+    const enrolmentNo = args.enrolmentNo?.trim().toUpperCase() || undefined;
 
-    if (!advocateName || !requesterEmail.includes("@") || !reason || !requestedChanges) {
+    if (
+      advocateName.length < 2 ||
+      advocateName.length > 120 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requesterEmail) ||
+      requesterEmail.length > 160 ||
+      reason.length < 5 ||
+      reason.length > 1000 ||
+      requestedChanges.length < 5 ||
+      requestedChanges.length > 1500
+    ) {
       throw new Error(
-        "Advocate name, valid contact email, requested changes/removal scope, and reason are required.",
+        "Valid advocate name (2-120 chars), contact email, requested changes (5-1500 chars), and reason (5-1000 chars) are required.",
+      );
+    }
+    if (requesterPhone && !/^[+\d\s()-]{7,20}$/.test(requesterPhone)) {
+      throw new Error("Please provide a valid contact phone number.");
+    }
+    if (enrolmentNo && enrolmentNo.length > 40) {
+      throw new Error("Bar enrolment number must be 40 characters or fewer.");
+    }
+
+    if (args.listingId) {
+      const listing = await ctx.db.get(args.listingId);
+      if (!listing) {
+        throw new Error("Referenced public directory listing was not found.");
+      }
+    }
+
+    const emailHash = await sha256Hex(requesterEmail);
+    const [userRate, emailRate] = await Promise.all([
+      consumeRateLimitBucket(ctx, {
+        key: `pub_corr_user:${String(userId)}`,
+        limit: 3,
+        windowMs: 15 * 60_000,
+        blockDurationMs: 15 * 60_000,
+      }),
+      consumeRateLimitBucket(ctx, {
+        key: `pub_corr_email:${emailHash}`,
+        limit: 3,
+        windowMs: 60 * 60_000,
+        blockDurationMs: 60 * 60_000,
+      }),
+    ]);
+    if (!userRate.allowed || !emailRate.allowed) {
+      const wait = Math.max(userRate.retryAfterSeconds, emailRate.retryAfterSeconds);
+      throw new Error(
+        `Too many correction or removal requests submitted. Please retry after ${wait}s.`,
+      );
+    }
+
+    const recentOpen = await ctx.db
+      .query("publicCorrectionRequests")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .order("desc")
+      .take(100);
+    const duplicate = recentOpen.find(
+      (r) =>
+        r.requesterEmail === requesterEmail &&
+        r.requestType === args.requestType &&
+        (args.listingId
+          ? r.listingId === args.listingId
+          : r.advocateName.toLowerCase() === advocateName.toLowerCase()),
+    );
+    if (duplicate) {
+      throw new Error(
+        "An open request for this listing and contact email is already under review.",
       );
     }
 
@@ -175,8 +246,8 @@ export const submitCorrectionOrRemovalRequest = mutation({
       advocateName,
       requestType: args.requestType,
       requesterEmail,
-      requesterPhone: args.requesterPhone?.trim() || undefined,
-      enrolmentNo: args.enrolmentNo?.trim().toUpperCase() || undefined,
+      requesterPhone,
+      enrolmentNo,
       requestedChanges,
       reason,
       status: "open",

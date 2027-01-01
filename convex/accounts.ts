@@ -99,12 +99,40 @@ export const generateKycUploadUrl = mutation({
 export const completeRegistration = mutation({
   args: {
     accountType: v.union(v.literal("citizen"), v.literal("advocate")),
+    roleCategory: v.optional(
+      v.union(
+        v.literal("citizen"),
+        v.literal("advocate"),
+        v.literal("law_firm"),
+        v.literal("law_student"),
+      ),
+    ),
     displayName: v.string(),
     phone: v.optional(v.string()),
     city: v.optional(v.string()),
     state: v.optional(v.string()),
     preferredLanguage: v.optional(v.string()),
     legalTopic: v.optional(v.string()),
+    // Role-specific Law Firm & Student/Researcher fields
+    firmDetails: v.optional(
+      v.object({
+        firmName: v.string(),
+        registrationNumber: v.optional(v.string()),
+        authorizedRepName: v.string(),
+        authorizedRepTitle: v.optional(v.string()),
+        firmSize: v.optional(v.string()),
+        officialWebsite: v.optional(v.string()),
+      }),
+    ),
+    studentDetails: v.optional(
+      v.object({
+        institutionName: v.string(),
+        degreeProgram: v.string(),
+        enrolmentOrRollNo: v.optional(v.string()),
+        graduationYear: v.optional(v.string()),
+        researchArea: v.optional(v.string()),
+      }),
+    ),
     // Lawyer-specific fields
     bciEnrolmentNo: v.optional(v.string()),
     stateBarCouncil: v.optional(v.string()),
@@ -147,11 +175,18 @@ export const completeRegistration = mutation({
     copExtractedText: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const resolvedCategory =
+      args.roleCategory ?? (args.accountType === "advocate" ? "advocate" : "citizen");
+    const effectiveAccountType: "citizen" | "advocate" =
+      resolvedCategory === "advocate" || resolvedCategory === "law_firm"
+        ? "advocate"
+        : "citizen";
+
     const userId = await requireUser(ctx);
     const user = await ctx.db.get(userId);
     const existing = await getUserProfile(ctx, userId);
 
-    if (existing && existing.accountType !== args.accountType) {
+    if (existing && existing.onboardingComplete && existing.accountType !== effectiveAccountType) {
       throw new Error(
         `This email is already registered as a ${
           existing.accountType === "advocate" ? "Lawyer / Advocate" : "Client / Citizen"
@@ -168,12 +203,30 @@ export const completeRegistration = mutation({
 
     if (!cleanName) throw new Error("Full name is required.");
 
-    if (args.accountType === "advocate") {
+    if (effectiveAccountType === "advocate") {
       if (!args.bciEnrolmentNo?.trim()) {
-        throw new Error("Bar Council Enrollment Number is required for lawyer accounts.");
+        throw new Error(
+          resolvedCategory === "law_firm"
+            ? "Lead Advocate / Partner Bar Council Enrollment Number is required."
+            : "Bar Council Enrollment Number is required for lawyer accounts.",
+        );
       }
       if (!args.stateBarCouncil?.trim()) {
-        throw new Error("State Bar Council is required for lawyer accounts.");
+        throw new Error("State Bar Council is required for advocate & firm accounts.");
+      }
+      if (resolvedCategory === "law_firm") {
+        if (!args.firmDetails?.firmName?.trim() || !args.firmDetails?.authorizedRepName?.trim()) {
+          throw new Error("Law Firm name and authorized representative name are required.");
+        }
+      }
+    }
+
+    if (resolvedCategory === "law_student") {
+      if (
+        !args.studentDetails?.institutionName?.trim() ||
+        !args.studentDetails?.degreeProgram?.trim()
+      ) {
+        throw new Error("University / institution name and degree program are required for law students and researchers.");
       }
     }
 
@@ -182,9 +235,34 @@ export const completeRegistration = mutation({
       ...(cleanPhone ? { phone: cleanPhone } : {}),
     });
 
+    const cleanFirmDetails =
+      resolvedCategory === "law_firm" && args.firmDetails
+        ? {
+            firmName: args.firmDetails.firmName.trim(),
+            registrationNumber: args.firmDetails.registrationNumber?.trim() || undefined,
+            authorizedRepName: args.firmDetails.authorizedRepName.trim(),
+            authorizedRepTitle: args.firmDetails.authorizedRepTitle?.trim() || undefined,
+            firmSize: args.firmDetails.firmSize?.trim() || undefined,
+            officialWebsite: args.firmDetails.officialWebsite?.trim() || undefined,
+          }
+        : undefined;
+
+    const cleanStudentDetails =
+      resolvedCategory === "law_student" && args.studentDetails
+        ? {
+            institutionName: args.studentDetails.institutionName.trim(),
+            degreeProgram: args.studentDetails.degreeProgram.trim(),
+            enrolmentOrRollNo: args.studentDetails.enrolmentOrRollNo?.trim() || undefined,
+            graduationYear: args.studentDetails.graduationYear?.trim() || undefined,
+            researchArea: args.studentDetails.researchArea?.trim() || undefined,
+          }
+        : undefined;
+
     let profileId: Id<"userProfiles">;
     if (existing) {
       await ctx.db.patch(existing._id, {
+        accountType: effectiveAccountType,
+        roleCategory: resolvedCategory,
         displayName: cleanName,
         email: user?.email ?? existing.email,
         phone: cleanPhone,
@@ -192,13 +270,16 @@ export const completeRegistration = mutation({
         state: cleanState,
         preferredLanguage: args.preferredLanguage?.trim() || existing.preferredLanguage || "English",
         legalTopic: args.legalTopic?.trim() || existing.legalTopic,
+        ...(cleanFirmDetails ? { firmDetails: cleanFirmDetails } : {}),
+        ...(cleanStudentDetails ? { studentDetails: cleanStudentDetails } : {}),
         onboardingComplete: true,
       });
       profileId = existing._id;
     } else {
       profileId = await ctx.db.insert("userProfiles", {
         userId,
-        accountType: args.accountType,
+        accountType: effectiveAccountType,
+        roleCategory: resolvedCategory,
         displayName: cleanName,
         email: user?.email ?? undefined,
         phone: cleanPhone,
@@ -206,6 +287,8 @@ export const completeRegistration = mutation({
         state: cleanState,
         preferredLanguage: args.preferredLanguage?.trim() || "English",
         legalTopic: args.legalTopic?.trim() || undefined,
+        ...(cleanFirmDetails ? { firmDetails: cleanFirmDetails } : {}),
+        ...(cleanStudentDetails ? { studentDetails: cleanStudentDetails } : {}),
         emailVerified: Boolean(user?.emailVerificationTime),
         ...(user?.emailVerificationTime ? { emailVerifiedAt: user.emailVerificationTime } : {}),
         mobileVerified: false,
@@ -219,7 +302,7 @@ export const completeRegistration = mutation({
       });
     }
 
-    if (args.accountType === "advocate") {
+    if (effectiveAccountType === "advocate") {
       const existingMembership = await ctx.db
         .query("memberships")
         .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -227,11 +310,13 @@ export const completeRegistration = mutation({
 
       if (!existingMembership) {
         const firmId = await ctx.db.insert("firms", {
-          name: `Chambers of ${cleanName}`,
+          name: cleanFirmDetails?.firmName || `Chambers of ${cleanName}`,
           ownerUserId: userId,
           plan: "basic",
         });
         await ctx.db.insert("memberships", { userId, firmId, role: "firm_admin" });
+      } else if (cleanFirmDetails?.firmName) {
+        await ctx.db.patch(existingMembership.firmId, { name: cleanFirmDetails.firmName });
       }
 
       const existingLawyer = await ctx.db
@@ -325,12 +410,14 @@ export const completeRegistration = mutation({
     }
 
     await audit(ctx, "account.register", `userProfiles/${profileId}`, undefined, {
-      accountType: args.accountType,
+      accountType: effectiveAccountType,
+      roleCategory: resolvedCategory,
     });
 
     return {
       profileId,
-      accountType: args.accountType,
+      accountType: effectiveAccountType,
+      roleCategory: resolvedCategory,
     };
   },
 });
@@ -357,15 +444,16 @@ export const verifyPortalLogin = mutation({
     const user = await ctx.db.get(userId);
     const profile = await getUserProfile(ctx, userId);
 
-    if (!profile) {
+    if (!profile || !profile.onboardingComplete) {
       return {
         needsOnboarding: true as const,
-        accountType: null,
-        redirectTo: expectedRole ? `/signup?role=${expectedRole}` : "/signup",
+        accountType: profile?.accountType ?? null,
+        roleCategory: profile?.roleCategory ?? null,
+        redirectTo: expectedRole ? `/onboarding?role=${expectedRole}` : "/onboarding",
         mfaRequired: false,
         mfaChannel: "email" as const,
-        suggestedName: user?.name ?? "",
-        suggestedEmail: user?.email ?? "",
+        suggestedName: profile?.displayName ?? user?.name ?? "",
+        suggestedEmail: profile?.email ?? user?.email ?? "",
       };
     }
 
@@ -381,6 +469,7 @@ export const verifyPortalLogin = mutation({
     return {
       needsOnboarding: false as const,
       accountType: profile.accountType,
+      roleCategory: profile.roleCategory ?? profile.accountType,
       redirectTo: profile.accountType === "advocate" ? "/dashboard" : "/user-dashboard",
       mfaRequired: false,
       mfaChannel: (profile.mfaChannel ?? "email") as "email" | "phone",
@@ -407,6 +496,7 @@ export const getPendingOnboardingContext = query({
       userId,
       hasProfile: Boolean(profile),
       accountType: profile?.accountType ?? null,
+      roleCategory: profile?.roleCategory ?? null,
       onboardingComplete: Boolean(profile?.onboardingComplete),
       name: profile?.displayName ?? user?.name ?? "",
       email: profile?.email ?? user?.email ?? "",
@@ -421,6 +511,22 @@ export const verifySessionToken = query({
   args: {},
   handler: async (ctx) => {
     return currentUserId(ctx);
+  },
+});
+
+export const assertOnboardedUserInternal = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUser(ctx);
+    const profile = await getUserProfile(ctx, userId);
+    if (!profile || !profile.onboardingComplete) {
+      throw new Error("Account setup incomplete. Please complete registration first.");
+    }
+    return {
+      userId,
+      accountType: profile.accountType,
+      roleCategory: profile.roleCategory ?? profile.accountType,
+    };
   },
 });
 
@@ -477,6 +583,9 @@ export const me = query({
         caseUpdates: true,
       },
       accountType: profile.accountType,
+      roleCategory: profile.roleCategory ?? profile.accountType,
+      firmDetails: profile.firmDetails ?? null,
+      studentDetails: profile.studentDetails ?? null,
       onboardingComplete: profile.onboardingComplete,
       firmId: membership?.firmId ?? null,
       role: membership?.role ?? null,

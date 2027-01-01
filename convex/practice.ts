@@ -1,6 +1,33 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { audit, createNotification, currentUserId, requireAdvocate, requireFirmMember } from "./model/access";
+import { Id } from "./_generated/dataModel";
+import { MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
+import { audit, createNotification, requireAdvocate, requireFirmMember } from "./model/access";
+
+/** Ensure a matter belongs strictly to the caller's authorized firm. */
+async function assertFirmMatter(
+  ctx: QueryCtx | MutationCtx,
+  firmId: Id<"firms">,
+  matterId: Id<"matters">,
+) {
+  const matter = await ctx.db.get(matterId);
+  if (!matter || matter.firmId !== firmId) {
+    throw new Error("Matter does not belong to your firm.");
+  }
+  return matter;
+}
+
+/** Ensure a client belongs strictly to the caller's authorized firm. */
+async function assertFirmClient(
+  ctx: QueryCtx | MutationCtx,
+  firmId: Id<"firms">,
+  clientId: Id<"clients">,
+) {
+  const client = await ctx.db.get(clientId);
+  if (!client || client.firmId !== firmId) {
+    throw new Error("Client does not belong to your firm.");
+  }
+  return client;
+}
 
 const DEFAULT_CLAUSES = [
   {
@@ -212,6 +239,7 @@ export const createTask = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    if (args.matterId) await assertFirmMatter(ctx, args.firmId, args.matterId);
     const user = await ctx.db.get(userId);
     const id = await ctx.db.insert("matterTasks", {
       firmId: args.firmId,
@@ -237,6 +265,7 @@ export const listFirmTasks = query({
   args: { firmId: v.id("firms"), matterId: v.optional(v.id("matters")) },
   handler: async (ctx, { firmId, matterId }) => {
     await requireFirmMember(ctx, firmId);
+    if (matterId) await assertFirmMatter(ctx, firmId, matterId);
     const rows = matterId
       ? await ctx.db.query("matterTasks").withIndex("by_matter", (q) => q.eq("matterId", matterId)).order("desc").collect()
       : await ctx.db.query("matterTasks").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").collect();
@@ -291,6 +320,7 @@ export const createHearing = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    await assertFirmMatter(ctx, args.firmId, args.matterId);
     const id = await ctx.db.insert("matterHearings", {
       firmId: args.firmId,
       matterId: args.matterId,
@@ -317,6 +347,7 @@ export const listFirmHearings = query({
   args: { firmId: v.id("firms"), matterId: v.optional(v.id("matters")) },
   handler: async (ctx, { firmId, matterId }) => {
     await requireFirmMember(ctx, firmId);
+    if (matterId) await assertFirmMatter(ctx, firmId, matterId);
     const rows = matterId
       ? await ctx.db.query("matterHearings").withIndex("by_matter", (q) => q.eq("matterId", matterId)).order("desc").collect()
       : await ctx.db.query("matterHearings").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").collect();
@@ -360,6 +391,7 @@ export const addMatterNote = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    await assertFirmMatter(ctx, args.firmId, args.matterId);
     const user = await ctx.db.get(userId);
     const now = Date.now();
     return ctx.db.insert("matterNotes", {
@@ -404,6 +436,7 @@ export const sendMatterMessage = mutation({
   },
   handler: async (ctx, args) => {
     const { userId, role } = await requireFirmMember(ctx, args.firmId);
+    await assertFirmMatter(ctx, args.firmId, args.matterId);
     const user = await ctx.db.get(userId);
     return ctx.db.insert("matterMessages", {
       firmId: args.firmId,
@@ -446,6 +479,8 @@ export const createInvoice = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    if (args.matterId) await assertFirmMatter(ctx, args.firmId, args.matterId);
+    if (args.clientId) await assertFirmClient(ctx, args.firmId, args.clientId);
     const existing = await ctx.db
       .query("matterInvoices")
       .withIndex("by_firm", (q) => q.eq("firmId", args.firmId))
@@ -474,6 +509,7 @@ export const listFirmInvoices = query({
   args: { firmId: v.id("firms"), matterId: v.optional(v.id("matters")) },
   handler: async (ctx, { firmId, matterId }) => {
     await requireFirmMember(ctx, firmId);
+    if (matterId) await assertFirmMatter(ctx, firmId, matterId);
     const rows = matterId
       ? await ctx.db.query("matterInvoices").withIndex("by_matter", (q) => q.eq("matterId", matterId)).order("desc").collect()
       : await ctx.db.query("matterInvoices").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").collect();
@@ -524,6 +560,7 @@ export const logTimeEntry = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    await assertFirmMatter(ctx, args.firmId, args.matterId);
     const user = await ctx.db.get(userId);
     return ctx.db.insert("matterTimeEntries", {
       firmId: args.firmId,
@@ -545,6 +582,7 @@ export const listTimeEntries = query({
   args: { firmId: v.id("firms"), matterId: v.optional(v.id("matters")) },
   handler: async (ctx, { firmId, matterId }) => {
     await requireFirmMember(ctx, firmId);
+    if (matterId) await assertFirmMatter(ctx, firmId, matterId);
     const rows = matterId
       ? await ctx.db.query("matterTimeEntries").withIndex("by_matter", (q) => q.eq("matterId", matterId)).order("desc").collect()
       : await ctx.db.query("matterTimeEntries").withIndex("by_firm", (q) => q.eq("firmId", firmId)).order("desc").collect();
@@ -620,6 +658,10 @@ export const restoreDraftVersion = mutation({
     const ver = await ctx.db.get(versionId);
     if (!ver) throw new Error("Draft version not found.");
     await requireFirmMember(ctx, ver.firmId);
+    const draft = await ctx.db.get(ver.draftId);
+    if (!draft || draft.firmId !== ver.firmId) {
+      throw new Error("Draft does not belong to your firm.");
+    }
     await ctx.db.patch(ver.draftId, {
       title: ver.title,
       content: ver.content,
@@ -682,8 +724,7 @@ export const submitClientOnboarding = mutation({
   },
   handler: async (ctx, args) => {
     await requireFirmMember(ctx, args.firmId);
-    const client = await ctx.db.get(args.clientId);
-    if (!client) throw new Error("Client not found.");
+    const client = await assertFirmClient(ctx, args.firmId, args.clientId);
     return ctx.db.insert("clientOnboardings", {
       firmId: args.firmId,
       clientId: args.clientId,
@@ -752,8 +793,7 @@ export const saveSummaryAnnotation = mutation({
     annotation: v.string(),
   },
   handler: async (ctx, { analysisId, annotation }) => {
-    const userId = await currentUserId(ctx);
-    if (!userId) throw new Error("Authentication required.");
+    const { userId } = await requireAdvocate(ctx);
     const doc = await ctx.db.get(analysisId);
     if (!doc || doc.userId !== userId) throw new Error("Analysis not found.");
     await ctx.db.patch(analysisId, { advocateAnnotation: annotation.trim() });
@@ -782,6 +822,7 @@ export const createCalendarEvent = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    if (args.matterId) await assertFirmMatter(ctx, args.firmId, args.matterId);
     const id = await ctx.db.insert("matterCalendarEvents", {
       firmId: args.firmId,
       matterId: args.matterId,
@@ -856,15 +897,16 @@ export const addFirmDocument = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
-    const matter = await ctx.db.get(args.matterId);
-    if (!matter || matter.firmId !== args.firmId) throw new Error("Matter not found.");
+    const matter = await assertFirmMatter(ctx, args.firmId, args.matterId);
+    if (args.clientId) await assertFirmClient(ctx, args.firmId, args.clientId);
 
     let versionNumber = 1;
     if (args.parentDocId) {
       const parent = await ctx.db.get(args.parentDocId);
-      if (parent && parent.firmId === args.firmId) {
-        versionNumber = (parent.versionNumber ?? 1) + 1;
+      if (!parent || parent.firmId !== args.firmId) {
+        throw new Error("Parent document does not belong to your firm.");
       }
+      versionNumber = (parent.versionNumber ?? 1) + 1;
     }
 
     const id = await ctx.db.insert("documents", {
@@ -900,6 +942,7 @@ export const listFirmDocuments = query({
   },
   handler: async (ctx, args) => {
     await requireFirmMember(ctx, args.firmId);
+    if (args.matterId) await assertFirmMatter(ctx, args.firmId, args.matterId);
     const rows = args.matterId
       ? await ctx.db
           .query("documents")

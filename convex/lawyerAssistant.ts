@@ -54,8 +54,8 @@ export const checkAdvocateAndChunks = internalQuery({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
     const profile = await getUserProfile(ctx, userId);
-    if (!profile || profile.accountType !== "advocate") {
-      throw new Error("Forbidden: Advocate account required.");
+    if (!profile || !profile.onboardingComplete || profile.accountType !== "advocate") {
+      throw new Error("Forbidden: Completed Advocate registration required.");
     }
     const passages: { caseName: string; text: string; sourceUrl?: string }[] = [];
     for (const id of ids) {

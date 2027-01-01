@@ -283,6 +283,15 @@ export const assignMatterToAdvocate = mutation({
     await requireFirmAdmin(ctx, args.firmId);
     const matter = await ctx.db.get(args.matterId);
     if (!matter || matter.firmId !== args.firmId) throw new Error("Matter not found in firm.");
+    const assigneeMem = await ctx.db
+      .query("memberships")
+      .withIndex("by_user_firm", (q) =>
+        q.eq("userId", args.assignedToUserId).eq("firmId", args.firmId),
+      )
+      .unique();
+    if (!assigneeMem || assigneeMem.active === false) {
+      throw new Error("Assigned advocate must be an active member of your firm.");
+    }
     const u = await ctx.db.get(args.assignedToUserId);
     const assigneeName = u?.name || "Advocate";
     await ctx.db.patch(args.matterId, {
@@ -315,6 +324,7 @@ export const generateFirmDocUploadUrl = mutation({
 export const addFirmDocument = mutation({
   args: {
     firmId: v.id("firms"),
+    matterId: v.optional(v.id("matters")),
     title: v.string(),
     category: v.string(),
     fileName: v.optional(v.string()),
@@ -323,9 +333,16 @@ export const addFirmDocument = mutation({
   },
   handler: async (ctx, args) => {
     const { userId } = await requireFirmMember(ctx, args.firmId);
+    if (args.matterId) {
+      const matter = await ctx.db.get(args.matterId);
+      if (!matter || matter.firmId !== args.firmId) {
+        throw new Error("Matter does not belong to your firm.");
+      }
+    }
     const u = await ctx.db.get(userId);
     const id = await ctx.db.insert("firmDocuments", {
       firmId: args.firmId,
+      ...(args.matterId ? { matterId: args.matterId } : {}),
       title: args.title.trim(),
       category: args.category.trim(),
       fileName: args.fileName?.trim() || undefined,
@@ -337,6 +354,7 @@ export const addFirmDocument = mutation({
     });
     await audit(ctx, "firm.doc_upload", `firmDocuments/${id}`, args.firmId, {
       title: args.title.trim(),
+      ...(args.matterId ? { matterId: args.matterId } : {}),
     });
     return id;
   },
@@ -348,6 +366,9 @@ export const deleteFirmDocument = mutation({
     await requireFirmAdmin(ctx, firmId);
     const doc = await ctx.db.get(docId);
     if (!doc || doc.firmId !== firmId) throw new Error("Document not found.");
+    if (doc.storageId) {
+      await ctx.storage.delete(doc.storageId).catch(() => undefined);
+    }
     await ctx.db.delete(docId);
     await audit(ctx, "firm.doc_delete", `firmDocuments/${docId}`, firmId);
     return { ok: true };

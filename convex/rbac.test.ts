@@ -55,8 +55,11 @@ describe("RBAC, registration, lawyer verification, and workflows", () => {
     });
     expect(lReg.accountType).toBe("advocate");
 
-    // Unverified lawyer must NOT appear in public verified directory
-    const dirBefore = await t.query(api.marketplace.searchDirectory, { city: "Delhi" });
+    // Unauthenticated callers must NOT query directory; unverified lawyer must NOT appear in verified directory
+    await expect(t.query(api.marketplace.searchDirectory, { city: "Delhi" })).rejects.toThrow(
+      /Not authenticated|Sign in/i,
+    );
+    const dirBefore = await asClient.query(api.marketplace.searchDirectory, { city: "Delhi" });
     expect(dirBefore.length).toBe(0);
 
     // 3. RBAC blocks client from lawyer-only mutations/queries
@@ -77,7 +80,7 @@ describe("RBAC, registration, lawyer verification, and workflows", () => {
       status: "approved",
     });
 
-    const dirAfter = await t.query(api.marketplace.searchDirectory, { city: "Delhi" });
+    const dirAfter = await asClient.query(api.marketplace.searchDirectory, { city: "Delhi" });
     expect(dirAfter.length).toBe(1);
     expect(dirAfter[0].verified).toBe(true);
 
@@ -141,5 +144,61 @@ describe("RBAC, registration, lawyer verification, and workflows", () => {
     expect(chatReply.category).toBe("cheque_bounce");
     expect(chatReply.location).toBe("Mumbai");
     expect(chatReply.answer).toContain("138");
+
+    // 8. Law Firm & Law Student roleCategory onboarding + incomplete onboarding login gate
+    const { firmId, studentId, pendingGoogleId } = await t.run(async (ctx) => {
+      const fId = await ctx.db.insert("users", { email: "firm@example.com", name: "Lex Chambers" });
+      const sId = await ctx.db.insert("users", { email: "student@example.com", name: "Asha Law" });
+      const gId = await ctx.db.insert("users", { email: "partial@example.com", name: "Partial User" });
+      await ctx.db.insert("userProfiles", {
+        userId: gId,
+        accountType: "citizen",
+        roleCategory: "citizen",
+        displayName: "Partial User",
+        onboardingComplete: false,
+        createdAt: Date.now(),
+      });
+      return { firmId: fId, studentId: sId, pendingGoogleId: gId };
+    });
+
+    const asFirm = t.withIdentity({ subject: `${firmId}|f1` });
+    const fReg = await asFirm.mutation(api.accounts.completeRegistration, {
+      accountType: "advocate",
+      roleCategory: "law_firm",
+      displayName: "Lex Partners",
+      phone: "9811113333",
+      city: "Delhi",
+      bciEnrolmentNo: "D/2002/2015",
+      stateBarCouncil: "Bar Council of Delhi",
+      firmDetails: {
+        firmName: "Lex Partners LLP",
+        authorizedRepName: "Adv. Meera",
+        authorizedRepTitle: "Managing Partner",
+        firmSize: "11-50 Advocates",
+      },
+    });
+    expect(fReg.accountType).toBe("advocate");
+
+    const asStudent = t.withIdentity({ subject: `${studentId}|s1` });
+    const sReg = await asStudent.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      roleCategory: "law_student",
+      displayName: "Asha Law",
+      phone: "9811114444",
+      city: "Lucknow",
+      studentDetails: {
+        institutionName: "Faculty of Law, DU",
+        degreeProgram: "LL.B.",
+        graduationYear: "2027",
+      },
+    });
+    expect(sReg.accountType).toBe("citizen");
+
+    const asPending = t.withIdentity({ subject: `${pendingGoogleId}|p1` });
+    const incompleteCheck = await asPending.mutation(api.accounts.verifyPortalLogin, {
+      expectedRole: "citizen",
+    });
+    expect(incompleteCheck.needsOnboarding).toBe(true);
+    expect(incompleteCheck.redirectTo).toBe("/onboarding?role=citizen");
   });
 });

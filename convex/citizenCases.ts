@@ -7,9 +7,8 @@ import { redactPii } from "./lib/pii";
 import {
   createNotification,
   currentUserId,
-  getUserProfile,
   requireCitizen,
-  requireUser,
+  requireOnboardedUser,
 } from "./model/access";
 
 function extractDatesFromText(text: string): string[] {
@@ -151,7 +150,7 @@ function computeCaseProgress(status: string, explicit?: number): number {
 export const getCaseWorkspace = query({
   args: { caseId: v.id("citizenCases") },
   handler: async (ctx, { caseId }) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const caseItem = await ctx.db.get(caseId);
     if (!caseItem || (caseItem.citizenUserId !== userId && caseItem.lawyerUserId !== userId)) {
       throw new Error("Case not found or unauthorized.");
@@ -348,12 +347,11 @@ export const addCaseNote = mutation({
     body: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId, profile } = await requireOnboardedUser(ctx);
     const item = await ctx.db.get(args.caseId);
     if (!item || (item.citizenUserId !== userId && item.lawyerUserId !== userId)) {
       throw new Error("Case not found or unauthorized.");
     }
-    const profile = await getUserProfile(ctx, userId);
     const body = args.body.trim();
     if (!body) throw new Error("Note content cannot be empty.");
     const authorRole = item.citizenUserId === userId ? ("citizen" as const) : ("advocate" as const);
@@ -458,6 +456,22 @@ export const deleteCase = mutation({
     const item = await ctx.db.get(caseId);
     if (!item || item.citizenUserId !== userId) {
       throw new Error("Case not found or unauthorized.");
+    }
+    const [hearings, events, notes, docs] = await Promise.all([
+      ctx.db.query("citizenCaseHearings").withIndex("by_case", (q) => q.eq("caseId", caseId)).collect(),
+      ctx.db.query("citizenCaseEvents").withIndex("by_case", (q) => q.eq("caseId", caseId)).collect(),
+      ctx.db.query("citizenCaseNotes").withIndex("by_case", (q) => q.eq("caseId", caseId)).collect(),
+      ctx.db.query("citizenVaultDocs").withIndex("by_case", (q) => q.eq("caseId", caseId)).collect(),
+    ]);
+    for (const h of hearings) await ctx.db.delete(h._id);
+    for (const e of events) await ctx.db.delete(e._id);
+    for (const n of notes) await ctx.db.delete(n._id);
+    for (const d of docs) {
+      if (d.storageId) await ctx.storage.delete(d.storageId).catch(() => undefined);
+      if (d.extractedTextStorageId) {
+        await ctx.storage.delete(d.extractedTextStorageId).catch(() => undefined);
+      }
+      await ctx.db.delete(d._id);
     }
     await ctx.db.delete(caseId);
     return { ok: true };
@@ -575,7 +589,7 @@ export const listMyHearings = query({
 export const generateVaultUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireUser(ctx);
+    await requireOnboardedUser(ctx);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -718,6 +732,10 @@ export const deleteVaultDoc = mutation({
     const { userId } = await requireCitizen(ctx);
     const doc = await ctx.db.get(docId);
     if (!doc || doc.citizenUserId !== userId) throw new Error("Document not found.");
+    if (doc.storageId) await ctx.storage.delete(doc.storageId).catch(() => undefined);
+    if (doc.extractedTextStorageId) {
+      await ctx.storage.delete(doc.extractedTextStorageId).catch(() => undefined);
+    }
     await ctx.db.delete(docId);
     return { ok: true };
   },
@@ -807,11 +825,10 @@ export const explainCaseWithAi = action({
     questionsForAdvocate: string[];
     generatedAt: number;
   }> => {
-    const userId: Id<"users"> | null = await ctx.runQuery(
-      internal.citizenCases.currentAuthUserIdInternal,
+    const userId: Id<"users"> = await ctx.runQuery(
+      internal.citizenCases.assertCitizenUserInternal,
       {},
     );
-    if (!userId) throw new Error("Authentication required.");
 
     const data: any = await ctx.runQuery(internal.citizenCases.loadCaseContextInternal, {
       caseId,
@@ -938,11 +955,10 @@ export const askCaseAssistant = action({
     ctx,
     { caseId, question },
   ): Promise<{ answer: string; docsReferenced: string[] }> => {
-    const userId: Id<"users"> | null = await ctx.runQuery(
-      internal.citizenCases.currentAuthUserIdInternal,
+    const userId: Id<"users"> = await ctx.runQuery(
+      internal.citizenCases.assertCitizenUserInternal,
       {},
     );
-    if (!userId) throw new Error("Authentication required.");
 
     const data: any = await ctx.runQuery(internal.citizenCases.loadCaseContextInternal, {
       caseId,
@@ -987,6 +1003,14 @@ export const currentAuthUserIdInternal = internalQuery({
   handler: async (ctx) => currentUserId(ctx),
 });
 
+export const assertCitizenUserInternal = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const { userId } = await requireCitizen(ctx);
+    return userId;
+  },
+});
+
 // ── Support Centre & Privacy Governance ──────────────────────────────────────
 
 export const createSupportTicket = mutation({
@@ -997,12 +1021,11 @@ export const createSupportTicket = mutation({
     description: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
-    const profile = await getUserProfile(ctx, userId);
+    const { userId, profile } = await requireOnboardedUser(ctx);
     const now = Date.now();
     const id = await ctx.db.insert("supportTickets", {
       userId,
-      userRole: profile?.accountType ?? "citizen",
+      userRole: profile.accountType,
       subject: args.subject.trim(),
       category: args.category.trim(),
       priority: args.priority,
@@ -1041,9 +1064,7 @@ export const updatePrivacyControls = mutation({
     analytics: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
-    const profile = await getUserProfile(ctx, userId);
-    if (!profile) throw new Error("Profile not found.");
+    const { userId, profile } = await requireOnboardedUser(ctx);
     const now = Date.now();
     await ctx.db.patch(profile._id, {
       consentSettings: { ...args, updatedAt: now },
@@ -1062,8 +1083,7 @@ export const updatePrivacyControls = mutation({
 export const exportMyPersonalData = mutation({
   args: {},
   handler: async (ctx) => {
-    const userId = await requireUser(ctx);
-    const profile = await getUserProfile(ctx, userId);
+    const { userId, profile } = await requireOnboardedUser(ctx);
     const [cases, hearings, vaultDocs, bookings, tickets] = await Promise.all([
       ctx.db.query("citizenCases").withIndex("by_citizen", (q) => q.eq("citizenUserId", userId)).collect(),
       ctx.db.query("citizenCaseHearings").withIndex("by_citizen", (q) => q.eq("citizenUserId", userId)).collect(),
@@ -1102,9 +1122,7 @@ export const exportMyPersonalData = mutation({
 export const requestAccountDeletion = mutation({
   args: { reason: v.optional(v.string()) },
   handler: async (ctx, { reason }) => {
-    const userId = await requireUser(ctx);
-    const profile = await getUserProfile(ctx, userId);
-    if (!profile) throw new Error("Profile not found.");
+    const { userId, profile } = await requireOnboardedUser(ctx);
     const now = Date.now();
     await ctx.db.patch(profile._id, { deletionRequestedAt: now });
     await ctx.db.insert("privacyRequests", {

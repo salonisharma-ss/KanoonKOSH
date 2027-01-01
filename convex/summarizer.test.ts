@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { buildDocxBytes } from "../lib/wordExport";
+import {
+  INDIAN_SUMMARY_LANGUAGES,
+  getLanguageMeta,
+  hasExpectedScriptCharacters,
+  normalizeLanguageCode,
+} from "../lib/indianLanguages";
 import {
   buildSmartDocumentDigest,
   deterministicFallbackAnalysis,
@@ -40,5 +47,33 @@ describe("summarizer digest and JSON reliability", () => {
     const res = deterministicFallbackAnalysis(book, "citizen");
     expect(res.deadlinesAndObligations).not.toContain("7–30 days in Indian legal practice");
     expect(res.riskLevel).toContain("Informational");
+  });
+
+  it("supports extensible 14+ Indian languages registry, script verification, and RTL metadata", () => {
+    expect(INDIAN_SUMMARY_LANGUAGES.length).toBeGreaterThanOrEqual(15);
+    expect(normalizeLanguageCode("EN")).toBe("en");
+    expect(normalizeLanguageCode("HI")).toBe("hi");
+    expect(normalizeLanguageCode("BOTH")).toBe("en+hi");
+    expect(normalizeLanguageCode("ta")).toBe("ta");
+
+    const urduMeta = getLanguageMeta("ur");
+    expect(urduMeta?.rtl).toBe(true);
+
+    expect(hasExpectedScriptCharacters("இந்த சட்ட அறிவிப்பு 15 நாட்களில் பதில் அளிக்க வேண்டும்.", "ta")).toBe(true);
+    expect(hasExpectedScriptCharacters("This is purely English text with no Tamil script.", "ta")).toBe(false);
+    expect(hasExpectedScriptCharacters("इस कानूनी नोटिस का उत्तर 15 दिनों में देना आवश्यक है।", "hi")).toBe(true);
+  });
+
+  it("generates UTF-8 OpenXML DOCX bytes with RTL bidi tags when Urdu RTL is requested", () => {
+    const bytes = buildDocxBytes({
+      title: "Urdu Legal Notice",
+      dir: "rtl",
+      sections: [{ heading: "Summary", body: "قانونی نوٹس کا خلاصہ" }],
+    });
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    const decoded = new TextDecoder().decode(bytes);
+    expect(decoded).toContain("<w:bidi/>");
+    expect(decoded).toContain("قانونی نوٹس کا خلاصہ");
   });
 });

@@ -4,15 +4,56 @@
 //   - Neutral ordering (city, then name) — NO ranking by engagement/quality.
 //   - Unverified profiles are NEVER presented as verified professionals.
 import { v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { Doc } from "./_generated/dataModel";
+import { QueryCtx, internalMutation, mutation, query } from "./_generated/server";
 import { assertAdminAccess } from "./admin";
 import {
   createNotification,
   currentUserId,
   getUserProfile,
   requireAdvocate,
-  requireUser,
+  requireOnboardedUser,
 } from "./model/access";
+
+/**
+ * Strict public/directory chamber projection:
+ * NEVER exposes KYC storage IDs, extracted KYC text, file hashes, DOB, private phone numbers,
+ * private office addresses, verification remarks, or internal review metadata.
+ */
+async function toPublicLawyerProjection(
+  ctx: QueryCtx,
+  p: Doc<"lawyerProfiles">,
+  stats?: { ratingAvg: number | null; reviewCount: number },
+) {
+  const resolvedPhoto = p.photoStorageId
+    ? (await ctx.storage.getUrl(p.photoStorageId)) ?? p.photoUrl
+    : p.photoUrl;
+  return {
+    _id: p._id,
+    userId: p.userId,
+    displayName: p.displayName,
+    professionalTitle: p.professionalTitle ?? "Advocate",
+    bciEnrolmentNo: p.bciEnrolmentNo,
+    stateBarCouncil: p.stateBarCouncil,
+    yearsOfExperience: p.yearsOfExperience ?? 0,
+    bio: p.bio,
+    qualifications: p.qualifications ?? ["LL.B."],
+    courtAdmissions: p.courtAdmissions ?? [],
+    casesHandledCount: p.casesHandledCount ?? 0,
+    notableCaseHistory: p.notableCaseHistory ?? [],
+    availability: p.availability ?? "By Appointment",
+    availabilityStatus: p.availabilityStatus ?? ("available" as const),
+    state: p.state,
+    practiceLocation: p.practiceLocation,
+    photoUrl: resolvedPhoto,
+    practiceAreas: p.practiceAreas,
+    languages: p.languages,
+    city: p.city,
+    feeRange: p.feeRange,
+    verified: p.verified,
+    ...(stats ? { ratingAvg: stats.ratingAvg, reviewCount: stats.reviewCount } : {}),
+  };
+}
 
 export const upsertLawyerProfile = mutation({
   args: {
@@ -74,11 +115,16 @@ export const upsertLawyerProfile = mutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
 
-    const nextVerificationStatus =
+    const isResubmitting = Boolean(
       args.resubmitForReview &&
-      (existing?.verificationStatus === "rejected" || existing?.verificationStatus === "revoked")
-        ? ("pending" as const)
-        : existing?.verificationStatus ?? ("pending" as const);
+        (existing?.verificationStatus === "rejected" ||
+          existing?.verificationStatus === "revoked" ||
+          existing?.verificationStatus === "more_info_required"),
+    );
+
+    const nextVerificationStatus = isResubmitting
+      ? ("pending" as const)
+      : existing?.verificationStatus ?? ("pending" as const);
 
     const fields = {
       userId,
@@ -132,13 +178,24 @@ export const upsertLawyerProfile = mutation({
       copExtractedText:
         args.copExtractedText?.slice(0, 6000) ?? existing?.copExtractedText,
       listed: args.listed,
-      // Verification is NEVER self-serve — preserved from admin approval state.
-      verified: existing?.verified ?? false,
+      // Verification is NEVER self-serve — preserved from admin approval state or reset on resubmission.
+      verified: isResubmitting ? false : (existing?.verified ?? false),
       verificationStatus: nextVerificationStatus,
-      verifiedAt: existing?.verifiedAt,
+      verifiedAt: isResubmitting ? undefined : existing?.verifiedAt,
     };
     if (existing) {
       await ctx.db.patch(existing._id, fields);
+      if (isResubmitting) {
+        await ctx.db.insert("advocateVerificationEvents", {
+          lawyerProfileId: existing._id,
+          userId,
+          eventType: "reverification_requested",
+          title: "Advocate Resubmitted Verification KYC",
+          detail: "Advocate updated profile/KYC details and resubmitted for verification review.",
+          actor: existing.displayName || "advocate",
+          createdAt: Date.now(),
+        });
+      }
       return existing._id;
     }
     return ctx.db.insert("lawyerProfiles", fields);
@@ -213,10 +270,23 @@ export const searchDirectory = query({
     minExperience: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /marketplace loads searchDirectory pre-login; locked in Stage C.
     let profiles = await ctx.db
       .query("lawyerProfiles")
       .withIndex("by_listed_verified", (q) => q.eq("listed", true).eq("verified", true))
       .collect();
+
+    // Enforce explicit directory visibility consent, non-deleted status, and strict approved status
+    const consentedProfiles = await Promise.all(
+      profiles.map(async (p) => {
+        if (p.verificationStatus && p.verificationStatus !== "approved") return null;
+        const userProf = await getUserProfile(ctx, p.userId);
+        if (userProf?.deletionRequestedAt) return null;
+        if (userProf?.consentSettings?.lawyerDiscovery === false) return null;
+        return p;
+      }),
+    );
+    profiles = consentedProfiles.filter((p): p is NonNullable<typeof p> => Boolean(p));
 
     if (args.practiceArea) {
       const needle = args.practiceArea.toLowerCase();
@@ -299,53 +369,19 @@ export const searchDirectory = query({
       );
     });
 
-    const callerId = await currentUserId(ctx);
     return Promise.all(
       profiles.map(async (p) => {
-        const [resolvedPhoto, reviews] = await Promise.all([
-          p.photoStorageId
-            ? (await ctx.storage.getUrl(p.photoStorageId)) ?? p.photoUrl
-            : Promise.resolve(p.photoUrl),
-          ctx.db
-            .query("lawyerReviews")
-            .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", p._id))
-            .collect(),
-        ]);
+        const reviews = await ctx.db
+          .query("lawyerReviews")
+          .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", p._id))
+          .collect();
         const reviewCount = reviews.length;
         const ratingAvg =
           reviewCount > 0
             ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
             : null;
 
-        // Strictly return permissible public chamber details — NEVER KYC doc storage IDs.
-        // Mask direct chamber phone/address from unauthenticated scrapers.
-        return {
-          _id: p._id,
-          userId: p.userId,
-          displayName: p.displayName,
-          professionalTitle: p.professionalTitle ?? "Advocate",
-          bciEnrolmentNo: p.bciEnrolmentNo,
-          stateBarCouncil: p.stateBarCouncil,
-          yearsOfExperience: p.yearsOfExperience ?? 0,
-          bio: p.bio,
-          qualifications: p.qualifications ?? ["LL.B."],
-          courtAdmissions: p.courtAdmissions ?? [],
-          casesHandledCount: p.casesHandledCount ?? 0,
-          notableCaseHistory: p.notableCaseHistory ?? [],
-          availability: p.availability ?? "By Appointment",
-          availabilityStatus: p.availabilityStatus ?? ("available" as const),
-          state: p.state,
-          phone: callerId ? p.phone : undefined,
-          officeAddress: callerId ? p.officeAddress : undefined,
-          photoUrl: resolvedPhoto,
-          practiceAreas: p.practiceAreas,
-          languages: p.languages,
-          city: p.city,
-          feeRange: p.feeRange,
-          verified: p.verified,
-          ratingAvg,
-          reviewCount,
-        };
+        return toPublicLawyerProjection(ctx, p, { ratingAvg, reviewCount });
       }),
     );
   },
@@ -354,6 +390,7 @@ export const searchDirectory = query({
 export const getLawyerReviews = query({
   args: { lawyerProfileId: v.id("lawyerProfiles") },
   handler: async (ctx, { lawyerProfileId }) => {
+    // STAGE A COMPATIBILITY BRIDGE: live 36b3436 /marketplace modal reads reviews pre-login; locked in Stage C.
     return ctx.db
       .query("lawyerReviews")
       .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", lawyerProfileId))
@@ -369,9 +406,8 @@ export const submitLawyerReview = mutation({
     comment: v.string(),
   },
   handler: async (ctx, args) => {
-    const citizenUserId = await requireUser(ctx);
-    const caller = await getUserProfile(ctx, citizenUserId);
-    if (caller && caller.accountType !== "citizen") {
+    const { userId: citizenUserId, profile: caller } = await requireOnboardedUser(ctx);
+    if (caller.accountType !== "citizen") {
       throw new Error("Only client accounts can submit advocate reviews.");
     }
 
@@ -438,14 +474,33 @@ export const submitLawyerReview = mutation({
 export const getLawyerProfile = query({
   args: { lawyerProfileId: v.id("lawyerProfiles") },
   handler: async (ctx, { lawyerProfileId }) => {
+    await requireOnboardedUser(ctx);
     const profile = await ctx.db.get(lawyerProfileId);
     if (!profile) return null;
-    const callerId = await currentUserId(ctx);
-    // Do not expose unverified profiles publicly except to the profile owner.
-    if (!profile.verified && profile.userId !== callerId) {
+
+    if (!profile.verified || !profile.listed) {
       return null;
     }
-    return profile;
+    if (profile.verificationStatus && profile.verificationStatus !== "approved") {
+      return null;
+    }
+
+    const ownerProfile = await getUserProfile(ctx, profile.userId);
+    if (ownerProfile?.deletionRequestedAt || ownerProfile?.consentSettings?.lawyerDiscovery === false) {
+      return null;
+    }
+
+    const reviews = await ctx.db
+      .query("lawyerReviews")
+      .withIndex("by_lawyer", (q) => q.eq("lawyerProfileId", profile._id))
+      .collect();
+    const reviewCount = reviews.length;
+    const ratingAvg =
+      reviewCount > 0
+        ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
+        : null;
+
+    return toPublicLawyerProjection(ctx, profile, { ratingAvg, reviewCount });
   },
 });
 
@@ -453,7 +508,7 @@ export const getLawyerProfile = query({
 export const toggleSavedLawyer = mutation({
   args: { lawyerProfileId: v.id("lawyerProfiles") },
   handler: async (ctx, { lawyerProfileId }) => {
-    const citizenUserId = await requireUser(ctx);
+    const { userId: citizenUserId } = await requireOnboardedUser(ctx);
     const existing = await ctx.db
       .query("savedLawyers")
       .withIndex("by_citizen_lawyer", (q) =>
@@ -467,8 +522,17 @@ export const toggleSavedLawyer = mutation({
     }
 
     const lawyer = await ctx.db.get(lawyerProfileId);
-    if (!lawyer || !lawyer.verified) {
+    if (
+      !lawyer ||
+      !lawyer.verified ||
+      !lawyer.listed ||
+      (lawyer.verificationStatus && lawyer.verificationStatus !== "approved")
+    ) {
       throw new Error("Only verified lawyer profiles can be saved.");
+    }
+    const ownerProfile = await getUserProfile(ctx, lawyer.userId);
+    if (ownerProfile?.deletionRequestedAt || ownerProfile?.consentSettings?.lawyerDiscovery === false) {
+      throw new Error("This advocate profile is currently unavailable.");
     }
 
     await ctx.db.insert("savedLawyers", {
@@ -494,11 +558,23 @@ export const listSavedLawyers = query({
     const results = await Promise.all(
       saved.map(async (s) => {
         const profile = await ctx.db.get(s.lawyerProfileId);
-        if (!profile || !profile.verified) return null;
+        if (
+          !profile ||
+          !profile.verified ||
+          !profile.listed ||
+          (profile.verificationStatus && profile.verificationStatus !== "approved")
+        ) {
+          return null;
+        }
+        const ownerProfile = await getUserProfile(ctx, profile.userId);
+        if (ownerProfile?.deletionRequestedAt || ownerProfile?.consentSettings?.lawyerDiscovery === false) {
+          return null;
+        }
+        const safeProjection = await toPublicLawyerProjection(ctx, profile);
         return {
           savedId: s._id,
           savedAt: s.createdAt,
-          ...profile,
+          ...safeProjection,
         };
       }),
     );
@@ -517,9 +593,8 @@ export const requestBooking = mutation({
     intakePayload: v.any(),
   },
   handler: async (ctx, args) => {
-    const citizenUserId = await requireUser(ctx);
-    const callerProfile = await getUserProfile(ctx, citizenUserId);
-    if (callerProfile && callerProfile.accountType !== "citizen") {
+    const { userId: citizenUserId, profile: callerProfile } = await requireOnboardedUser(ctx);
+    if (callerProfile.accountType !== "citizen") {
       throw new Error("Only Client / Citizen accounts can initiate consultation or hiring requests.");
     }
 
@@ -527,7 +602,19 @@ export const requestBooking = mutation({
       .query("lawyerProfiles")
       .withIndex("by_user", (q) => q.eq("userId", args.lawyerUserId))
       .unique();
-    if (!lawyerProfile || !lawyerProfile.listed || !lawyerProfile.verified) {
+    if (
+      !lawyerProfile ||
+      !lawyerProfile.listed ||
+      !lawyerProfile.verified ||
+      (lawyerProfile.verificationStatus && lawyerProfile.verificationStatus !== "approved")
+    ) {
+      throw new Error("This lawyer profile is not currently available for verified bookings.");
+    }
+    const lawyerOwnerProfile = await getUserProfile(ctx, lawyerProfile.userId);
+    if (
+      lawyerOwnerProfile?.deletionRequestedAt ||
+      lawyerOwnerProfile?.consentSettings?.lawyerDiscovery === false
+    ) {
       throw new Error("This lawyer profile is not currently available for verified bookings.");
     }
 

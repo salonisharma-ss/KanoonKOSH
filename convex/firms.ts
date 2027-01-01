@@ -52,6 +52,8 @@ export const me = query({
       email: (user as any)?.email ?? profile?.email ?? null,
       name: (user as any)?.name ?? profile?.displayName ?? null,
       accountType: profile?.accountType ?? null,
+      roleCategory: profile?.roleCategory ?? profile?.accountType ?? null,
+      onboardingComplete: Boolean(profile?.onboardingComplete),
       firmId: membership?.firmId ?? null,
       firmName: firm?.name ?? null,
       role: membership?.role ?? null,
