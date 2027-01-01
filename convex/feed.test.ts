@@ -108,29 +108,81 @@ describe("legal updates feed", () => {
 });
 
 describe("advocate directory", () => {
-  test("enforces auth, then seed sample lawyers + search + city filter (admin-seeded)", async () => {
+  test("enforces auth, excludes demo advocates, and returns only genuine approved consented advocates", async () => {
     const t = convexTest(schema, modules);
     process.env.ADMIN_ACCESS_KEY = "feed-test-admin-key";
+    delete process.env.PRODUCTION_STRICT;
+    delete process.env.NEXT_PUBLIC_PRODUCTION_STRICT;
 
     await expect(t.query(api.marketplace.searchDirectory, {})).rejects.toThrow(/Not authenticated|Sign in/i);
 
+    // Even if sample advocates exist in non-strict environments, they must NEVER appear in directory
     const seeded = await t.mutation(api.marketplace.seedSampleLawyers, {
       adminKey: "feed-test-admin-key",
     });
     expect(seeded.inserted).toBeGreaterThan(0);
 
+    const { advDelhiId, advMumbaiId } = await t.run(async (ctx) => {
+      const a1 = await ctx.db.insert("users", { email: "real.delhi@example.com", name: "Adv. Real Delhi" });
+      const a2 = await ctx.db.insert("users", { email: "real.mumbai@example.com", name: "Adv. Real Mumbai" });
+      return { advDelhiId: a1, advMumbaiId: a2 };
+    });
+
+    const asAdv1 = t.withIdentity({ subject: `${advDelhiId}|d1` });
+    const asAdv2 = t.withIdentity({ subject: `${advMumbaiId}|d2` });
+
+    await asAdv1.mutation(api.accounts.completeRegistration, {
+      accountType: "advocate",
+      displayName: "Adv. Real Delhi",
+      city: "Delhi",
+      bciEnrolmentNo: "D/9001/2020",
+      stateBarCouncil: "Bar Council of Delhi",
+      practiceAreas: ["Motor Vehicle"],
+    });
+    await asAdv2.mutation(api.accounts.completeRegistration, {
+      accountType: "advocate",
+      displayName: "Adv. Real Mumbai",
+      city: "Mumbai",
+      bciEnrolmentNo: "MAH/9002/2019",
+      stateBarCouncil: "Bar Council of Maharashtra & Goa",
+      practiceAreas: ["Consumer Dispute"],
+    });
+
+    const lp1 = await asAdv1.query(api.marketplace.myLawyerProfile, {});
+    const lp2 = await asAdv2.query(api.marketplace.myLawyerProfile, {});
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "feed-test-admin-key",
+      lawyerProfileId: lp1!._id,
+      decision: "approved",
+    });
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "feed-test-admin-key",
+      lawyerProfileId: lp2!._id,
+      decision: "approved",
+    });
+
     const asUser = await createOnboardedUser(t, "dir.reader@example.com");
     const all = await asUser.query(api.marketplace.searchDirectory, {});
-    expect(all.length).toBeGreaterThan(0);
-    expect(all[0]).toHaveProperty("displayName");
+    expect(all.length).toBe(2);
+    expect(all.some((p: any) => /\(demo\)|^DEMO\//i.test(`${p.displayName} ${p.bciEnrolmentNo}`))).toBe(false);
 
     const delhi = await asUser.query(api.marketplace.searchDirectory, { city: "Delhi" });
-    expect(delhi.every((p: any) => p.city === "Delhi")).toBe(true);
+    expect(delhi.length).toBe(1);
+    expect(delhi[0].displayName).toBe("Adv. Real Delhi");
 
     const byArea = await asUser.query(api.marketplace.searchDirectory, {
       practiceArea: "Motor Vehicle",
     });
-    expect(byArea.every((p: any) => p.practiceAreas.includes("Motor Vehicle"))).toBe(true);
+    expect(byArea.length).toBe(1);
+    expect(byArea[0].displayName).toBe("Adv. Real Delhi");
+
+    // Assistant fallback must also exclude demo profiles and return genuine advocates only
+    const fallback = await asUser.action(api.advocates.findAdvocates, {
+      practiceArea: "Motor Vehicle",
+      city: "Delhi",
+    });
+    expect(fallback.advocates.length).toBe(1);
+    expect(fallback.advocates[0].name).toBe("Adv. Real Delhi");
   });
 
   test("empty directory returns [] for authenticated onboarded user", async () => {

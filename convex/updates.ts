@@ -10,7 +10,7 @@ import { internal } from "./_generated/api";
 import { action, internalAction, internalMutation, mutation, query } from "./_generated/server";
 import { assertAdminAccess } from "./admin";
 import { fnv1a } from "./lib/hash";
-import { requireOnboardedUser } from "./model/access";
+import { assertNotStrictProduction, requireOnboardedUser } from "./model/access";
 
 const updateItem = v.object({
   title: v.string(),
@@ -576,9 +576,7 @@ export const seedDemoUpdates = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey, ["super_admin"]);
-    if (process.env.PRODUCTION_STRICT === "true") {
-      throw new Error("Demo update seeding is disabled in strict production mode.");
-    }
+    assertNotStrictProduction("Demo update seeding");
     const now = Date.now();
     const day = 86400000;
     const demo = [

@@ -85,7 +85,28 @@ describe("advocate search", () => {
   test("falls back to the directory when Apify is not configured", async () => {
     const t = convexTest(schema, modules);
     process.env.ADMIN_ACCESS_KEY = "chat-test-admin-key";
+    delete process.env.PRODUCTION_STRICT;
+    delete process.env.NEXT_PUBLIC_PRODUCTION_STRICT;
     await t.mutation(api.marketplace.seedSampleLawyers, { adminKey: "chat-test-admin-key" });
+
+    const delhiAdvId = await t.run(async (ctx) =>
+      ctx.db.insert("users", { email: "delhi.adv@example.com", name: "Adv. Delhi Genuine" }),
+    );
+    const asDelhiAdv = t.withIdentity({ subject: `${delhiAdvId}|da1` });
+    await asDelhiAdv.mutation(api.accounts.completeRegistration, {
+      accountType: "advocate",
+      displayName: "Adv. Delhi Genuine",
+      city: "Delhi",
+      bciEnrolmentNo: "D/7771/2018",
+      stateBarCouncil: "Bar Council of Delhi",
+      practiceAreas: ["Motor Vehicle"],
+    });
+    const lpDelhi = await asDelhiAdv.query(api.marketplace.myLawyerProfile, {});
+    await t.mutation(api.admin.reviewLawyerProfile, {
+      adminKey: "chat-test-admin-key",
+      lawyerProfileId: lpDelhi!._id,
+      decision: "approved",
+    });
 
     // Anonymous search rejected
     await expect(

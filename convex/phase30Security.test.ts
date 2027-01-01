@@ -730,4 +730,144 @@ describe("Phase 30 Security Hardening & IDOR Regression Suite", () => {
       }),
     ).rejects.toThrow(/OCR job not found/i);
   });
+
+  test("hardens public contact form (validation, bounds, dedup, rate limiting), strict demo blocks, and auth/onboarding guards", async () => {
+    const t = convexTest(schema, modules);
+    process.env.ADMIN_ACCESS_KEY = "phase30-admin-secret";
+
+    // 1. Contact form validation, oversized payload, duplicate spam & rate limiting
+    await expect(
+      t.mutation(api.contact.submitMessage, {
+        name: "A",
+        email: "user@example.com",
+        userType: "citizen",
+        subject: "Help",
+        message: "Valid message body text here.",
+      }),
+    ).rejects.toThrow(/valid name/i);
+
+    await expect(
+      t.mutation(api.contact.submitMessage, {
+        name: "Priya Sharma",
+        email: "not-an-email",
+        userType: "citizen",
+        subject: "Verification Question",
+        message: "Valid message body text here.",
+      }),
+    ).rejects.toThrow(/valid email/i);
+
+    await expect(
+      t.mutation(api.contact.submitMessage, {
+        name: "Priya Sharma",
+        email: "priya@example.com",
+        userType: "citizen",
+        subject: "Oversized message",
+        message: "X".repeat(4001),
+      }),
+    ).rejects.toThrow(/between 10 and 4000/i);
+
+    // Valid public submission succeeds & normalizes email
+    const okRes = await t.mutation(api.contact.submitMessage, {
+      name: "Priya Sharma",
+      email: "Priya.Sharma@Example.COM ",
+      phone: "+91 9811223344",
+      userType: "citizen",
+      subject: "Account verification help",
+      message: "Hello team, I need assistance checking my Bar Council status.",
+    });
+    expect(okRes.ok).toBe(true);
+
+    // Exact duplicate within 10 minutes is rejected
+    await expect(
+      t.mutation(api.contact.submitMessage, {
+        name: "Priya Sharma",
+        email: "priya.sharma@example.com",
+        userType: "citizen",
+        subject: "Account verification help",
+        message: "Hello team, I need assistance checking my Bar Council status.",
+      }),
+    ).rejects.toThrow(/already received recently/i);
+
+    // Distinct valid submissions hit rate limit on 4th attempt within 15 minutes
+    await t.mutation(api.contact.submitMessage, {
+      name: "Priya Sharma",
+      email: "priya.sharma@example.com",
+      userType: "citizen",
+      subject: "Second inquiry",
+      message: "Follow-up message number two regarding profile status.",
+    });
+    await t.mutation(api.contact.submitMessage, {
+      name: "Priya Sharma",
+      email: "priya.sharma@example.com",
+      userType: "citizen",
+      subject: "Third inquiry",
+      message: "Follow-up message number three regarding support ticket.",
+    });
+    await expect(
+      t.mutation(api.contact.submitMessage, {
+        name: "Priya Sharma",
+        email: "priya.sharma@example.com",
+        userType: "citizen",
+        subject: "Fourth spam burst",
+        message: "Fourth distinct submission within 15 minutes should be rate limited.",
+      }),
+    ).rejects.toThrow(/Too many contact submissions/i);
+
+    // 2. NEXT_PUBLIC_PRODUCTION_STRICT blocks all 5 demo seeders consistently
+    process.env.NEXT_PUBLIC_PRODUCTION_STRICT = "true";
+    await expect(
+      t.mutation(api.marketplace.seedSampleLawyers, { adminKey: "phase30-admin-secret" }),
+    ).rejects.toThrow(/strict production/i);
+    await expect(
+      t.mutation(api.publicDiscovery.seedDemoPublicSourcesAndListings, { adminKey: "phase30-admin-secret" }),
+    ).rejects.toThrow(/strict production/i);
+    await expect(
+      t.mutation(api.updates.seedDemoUpdates, { adminKey: "phase30-admin-secret" }),
+    ).rejects.toThrow(/strict production/i);
+    await expect(
+      t.action(api.seed.loadDemoCorpus, { adminKey: "phase30-admin-secret" }),
+    ).rejects.toThrow(/strict production/i);
+    await expect(
+      t.mutation(api.admin.seedSampleBarCouncilRolls, { adminKey: "phase30-admin-secret" }),
+    ).rejects.toThrow(/strict production/i);
+    delete process.env.NEXT_PUBLIC_PRODUCTION_STRICT;
+
+    // 3. Login throttle reset bypass prevention + bookingMessages/billing/chat onboarding enforcement
+    const { victimId, attackerId, incompleteId } = await t.run(async (ctx) => {
+      const vId = await ctx.db.insert("users", { email: "victim@example.com", name: "Victim" });
+      const aId = await ctx.db.insert("users", { email: "attacker@example.com", name: "Attacker" });
+      const incId = await ctx.db.insert("users", { email: "inc.t3@example.com", name: "Incomplete" });
+      return { victimId: vId, attackerId: aId, incompleteId: incId };
+    });
+
+    const asVictim = t.withIdentity({ subject: `${victimId}|v1` });
+    const asAttacker = t.withIdentity({ subject: `${attackerId}|a1` });
+    const asIncomplete = t.withIdentity({ subject: `${incompleteId}|i1` });
+
+    // Unauthenticated & mismatched email callers cannot reset victim's login throttle
+    await expect(
+      t.mutation(api.security.checkLoginThrottleAndRecordFailure, {
+        email: "victim@example.com",
+        outcome: "succeeded",
+      }),
+    ).rejects.toThrow(/Authentication required/i);
+    await expect(
+      asAttacker.mutation(api.security.checkLoginThrottleAndRecordFailure, {
+        email: "victim@example.com",
+        outcome: "succeeded",
+      }),
+    ).rejects.toThrow(/email mismatch/i);
+    await asVictim.mutation(api.security.checkLoginThrottleAndRecordFailure, {
+      email: "victim@example.com",
+      outcome: "succeeded",
+    });
+
+    // Incomplete-onboarding user rejected on bookingMessages, billing, and chat session actions
+    await expect(
+      asIncomplete.mutation(api.bookingMessages.generateChatAttachmentUrl, {}),
+    ).rejects.toThrow(/Account setup incomplete/i);
+    await expect(
+      asIncomplete.mutation(api.billing.activateFreePlanDirect, {}),
+    ).rejects.toThrow(/Account setup incomplete/i);
+  });
 });

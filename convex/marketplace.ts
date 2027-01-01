@@ -5,15 +5,48 @@
 //   - Unverified profiles are NEVER presented as verified professionals.
 import { v } from "convex/values";
 import { Doc } from "./_generated/dataModel";
-import { QueryCtx, internalMutation, mutation, query } from "./_generated/server";
+import { MutationCtx, QueryCtx, internalMutation, mutation, query } from "./_generated/server";
 import { assertAdminAccess } from "./admin";
 import {
+  assertNotStrictProduction,
   createNotification,
   currentUserId,
   getUserProfile,
   requireAdvocate,
   requireOnboardedUser,
 } from "./model/access";
+
+/** Identify synthetic demo/placeholder advocate records so they never surface in production discovery. */
+export function isDemoAdvocateProfile(p: {
+  displayName?: string;
+  bciEnrolmentNo?: string;
+}): boolean {
+  const name = (p.displayName ?? "").trim();
+  const bci = (p.bciEnrolmentNo ?? "").trim();
+  return /\(demo\)/i.test(name) || /^DEMO\//i.test(bci);
+}
+
+/**
+ * Single source of truth determining whether a platform advocate may appear in
+ * public directory / bookings / saved lists / AI fallback recommendations:
+ * - Never demo/placeholder records
+ * - Strictly verified === true, listed === true, verificationStatus === "approved"
+ * - Associated userProfiles record must have completed onboarding, not requested deletion,
+ *   and must NOT have disabled `consentSettings.lawyerDiscovery`.
+ */
+export async function isEligiblePublicAdvocate(
+  ctx: QueryCtx | MutationCtx,
+  p: Doc<"lawyerProfiles">,
+): Promise<boolean> {
+  if (!p.verified || !p.listed) return false;
+  if (p.verificationStatus !== "approved") return false;
+  if (isDemoAdvocateProfile(p)) return false;
+  const ownerProfile = await getUserProfile(ctx, p.userId);
+  if (!ownerProfile || !ownerProfile.onboardingComplete) return false;
+  if (ownerProfile.deletionRequestedAt) return false;
+  if (ownerProfile.consentSettings?.lawyerDiscovery === false) return false;
+  return true;
+}
 
 /**
  * Strict public/directory chamber projection:
@@ -276,15 +309,9 @@ export const searchDirectory = query({
       .withIndex("by_listed_verified", (q) => q.eq("listed", true).eq("verified", true))
       .collect();
 
-    // Enforce explicit directory visibility consent, non-deleted status, and strict approved status
+    // Enforce explicit directory visibility consent, onboarding, non-demo, and strict approved status
     const consentedProfiles = await Promise.all(
-      profiles.map(async (p) => {
-        if (p.verificationStatus && p.verificationStatus !== "approved") return null;
-        const userProf = await getUserProfile(ctx, p.userId);
-        if (userProf?.deletionRequestedAt) return null;
-        if (userProf?.consentSettings?.lawyerDiscovery === false) return null;
-        return p;
-      }),
+      profiles.map(async (p) => ((await isEligiblePublicAdvocate(ctx, p)) ? p : null)),
     );
     profiles = consentedProfiles.filter((p): p is NonNullable<typeof p> => Boolean(p));
 
@@ -476,17 +503,7 @@ export const getLawyerProfile = query({
   handler: async (ctx, { lawyerProfileId }) => {
     await requireOnboardedUser(ctx);
     const profile = await ctx.db.get(lawyerProfileId);
-    if (!profile) return null;
-
-    if (!profile.verified || !profile.listed) {
-      return null;
-    }
-    if (profile.verificationStatus && profile.verificationStatus !== "approved") {
-      return null;
-    }
-
-    const ownerProfile = await getUserProfile(ctx, profile.userId);
-    if (ownerProfile?.deletionRequestedAt || ownerProfile?.consentSettings?.lawyerDiscovery === false) {
+    if (!profile || !(await isEligiblePublicAdvocate(ctx, profile))) {
       return null;
     }
 
@@ -522,17 +539,8 @@ export const toggleSavedLawyer = mutation({
     }
 
     const lawyer = await ctx.db.get(lawyerProfileId);
-    if (
-      !lawyer ||
-      !lawyer.verified ||
-      !lawyer.listed ||
-      (lawyer.verificationStatus && lawyer.verificationStatus !== "approved")
-    ) {
-      throw new Error("Only verified lawyer profiles can be saved.");
-    }
-    const ownerProfile = await getUserProfile(ctx, lawyer.userId);
-    if (ownerProfile?.deletionRequestedAt || ownerProfile?.consentSettings?.lawyerDiscovery === false) {
-      throw new Error("This advocate profile is currently unavailable.");
+    if (!lawyer || !(await isEligiblePublicAdvocate(ctx, lawyer))) {
+      throw new Error("Only verified, consented advocate profiles can be saved.");
     }
 
     await ctx.db.insert("savedLawyers", {
@@ -558,16 +566,7 @@ export const listSavedLawyers = query({
     const results = await Promise.all(
       saved.map(async (s) => {
         const profile = await ctx.db.get(s.lawyerProfileId);
-        if (
-          !profile ||
-          !profile.verified ||
-          !profile.listed ||
-          (profile.verificationStatus && profile.verificationStatus !== "approved")
-        ) {
-          return null;
-        }
-        const ownerProfile = await getUserProfile(ctx, profile.userId);
-        if (ownerProfile?.deletionRequestedAt || ownerProfile?.consentSettings?.lawyerDiscovery === false) {
+        if (!profile || !(await isEligiblePublicAdvocate(ctx, profile))) {
           return null;
         }
         const safeProjection = await toPublicLawyerProjection(ctx, profile);
@@ -602,19 +601,7 @@ export const requestBooking = mutation({
       .query("lawyerProfiles")
       .withIndex("by_user", (q) => q.eq("userId", args.lawyerUserId))
       .unique();
-    if (
-      !lawyerProfile ||
-      !lawyerProfile.listed ||
-      !lawyerProfile.verified ||
-      (lawyerProfile.verificationStatus && lawyerProfile.verificationStatus !== "approved")
-    ) {
-      throw new Error("This lawyer profile is not currently available for verified bookings.");
-    }
-    const lawyerOwnerProfile = await getUserProfile(ctx, lawyerProfile.userId);
-    if (
-      lawyerOwnerProfile?.deletionRequestedAt ||
-      lawyerOwnerProfile?.consentSettings?.lawyerDiscovery === false
-    ) {
+    if (!lawyerProfile || !(await isEligiblePublicAdvocate(ctx, lawyerProfile))) {
       throw new Error("This lawyer profile is not currently available for verified bookings.");
     }
 
@@ -764,9 +751,7 @@ export const seedSampleLawyers = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey, ["super_admin"]);
-    if (process.env.PRODUCTION_STRICT === "true") {
-      throw new Error("Sample advocate seeding is disabled in strict production mode.");
-    }
+    assertNotStrictProduction("Sample advocate seeding");
     const samples = [
       {
         displayName: "Adv. A. Sample (demo)",

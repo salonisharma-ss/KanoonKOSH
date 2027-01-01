@@ -9,6 +9,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalQuery } from "./_generated/server";
+import { isEligiblePublicAdvocate } from "./marketplace";
 
 export interface Advocate {
   name: string;
@@ -22,22 +23,15 @@ export interface Advocate {
 export const directoryFallback = internalQuery({
   args: { practiceArea: v.optional(v.string()), city: v.optional(v.string()) },
   handler: async (ctx, args): Promise<Advocate[]> => {
-    let profiles = await ctx.db
+    const profiles = await ctx.db
       .query("lawyerProfiles")
       .withIndex("by_listed_verified", (q) => q.eq("listed", true).eq("verified", true))
       .collect();
-    profiles = profiles.filter(
-      (p) => !p.verificationStatus || p.verificationStatus === "approved",
-    );
     const consentedProfiles = [];
     for (const p of profiles) {
-      const userProfile = await ctx.db
-        .query("userProfiles")
-        .withIndex("by_user", (q) => q.eq("userId", p.userId))
-        .unique();
-      if (userProfile?.deletionRequestedAt) continue;
-      if (userProfile?.consentSettings?.lawyerDiscovery === false) continue;
-      consentedProfiles.push(p);
+      if (await isEligiblePublicAdvocate(ctx, p)) {
+        consentedProfiles.push(p);
+      }
     }
     let filtered = consentedProfiles;
     if (args.practiceArea) {

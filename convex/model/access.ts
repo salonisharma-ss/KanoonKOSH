@@ -7,6 +7,19 @@ import { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 
 export type AccountRole = "citizen" | "advocate";
 
+export function isStrictProductionEnv(): boolean {
+  return (
+    process.env.PRODUCTION_STRICT === "true" ||
+    process.env.NEXT_PUBLIC_PRODUCTION_STRICT === "true"
+  );
+}
+
+export function assertNotStrictProduction(featureLabel: string): void {
+  if (isStrictProductionEnv()) {
+    throw new Error(`${featureLabel} is disabled in strict production mode.`);
+  }
+}
+
 export async function requireUser(ctx: QueryCtx | MutationCtx): Promise<Id<"users">> {
   const userId = await getAuthUserId(ctx);
   if (!userId) throw new Error("Not authenticated");

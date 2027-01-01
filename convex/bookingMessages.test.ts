@@ -25,6 +25,11 @@ describe("client-lawyer booking chat, hearing schedule, and admin inbox", () => 
       displayName: "Citizen A",
       phone: "9876500001",
     });
+    await asOutsider.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      displayName: "Outsider C",
+      phone: "9876500003",
+    });
     await asLawyer.mutation(api.accounts.completeRegistration, {
       accountType: "advocate",
       displayName: "Advocate B",

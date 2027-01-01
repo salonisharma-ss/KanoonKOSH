@@ -26,7 +26,7 @@ import {
   createNotification,
   currentUserId,
   getUserProfile,
-  requireUser,
+  requireOnboardedUser,
 } from "./model/access";
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -516,7 +516,7 @@ export const upsertBillingCustomerDetails = mutation({
     billingAddress: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const ownerCtx = await resolveBillingContextForUser(ctx, userId, args.firmId);
     if (!ownerCtx.isBillingAdmin) {
       throw new Error("Forbidden: Only the Law Firm Admin may update billing details.");
@@ -574,7 +574,7 @@ export const cancelOrScheduleDowngrade = mutation({
     action: v.union(v.literal("cancel_at_period_end"), v.literal("resume"), v.literal("downgrade_free")),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const ownerCtx = await resolveBillingContextForUser(ctx, userId, args.firmId);
     if (!ownerCtx.isBillingAdmin) {
       throw new Error("Forbidden: Only authorized billing administrators can modify subscriptions.");
@@ -747,7 +747,7 @@ export const upsertPlanConfigAdmin = mutation({
 export const activateFreePlanDirect = mutation({
   args: { firmId: v.optional(v.id("firms")) },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const ownerCtx = await resolveBillingContextForUser(ctx, userId, args.firmId);
     if (!ownerCtx.isBillingAdmin) {
       throw new Error("Forbidden: Only Firm Admin can adjust plan settings.");

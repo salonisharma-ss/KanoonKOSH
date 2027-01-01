@@ -10,7 +10,12 @@ import { action, internalMutation, internalQuery, mutation, query } from "./_gen
 import { ChatTurn, completeChat } from "./lib/llm";
 import { redactPii } from "./lib/pii";
 import { normalizeChatReply } from "./lib/sanitizeReply";
-import { currentUserId, getUserProfile, requireAdvocate, requireUser } from "./model/access";
+import {
+  currentUserId,
+  getUserProfile,
+  requireAdvocate,
+  requireOnboardedUser,
+} from "./model/access";
 import { consumeRateLimitBucket } from "./rateLimits";
 
 const CATEGORIES = [
@@ -687,7 +692,7 @@ export const mySessions = query({
 export const togglePinSession = mutation({
   args: { sessionId: v.id("chatSessions") },
   handler: async (ctx, { sessionId }) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const session = await ctx.db.get(sessionId);
     if (!session || session.userId !== userId) throw new Error("Conversation not found.");
     await ctx.db.patch(sessionId, { pinned: !session.pinned });
@@ -698,7 +703,7 @@ export const togglePinSession = mutation({
 export const renameSession = mutation({
   args: { sessionId: v.id("chatSessions"), title: v.string() },
   handler: async (ctx, { sessionId, title }) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const session = await ctx.db.get(sessionId);
     if (!session || session.userId !== userId) throw new Error("Conversation not found.");
     const clean = title.trim().slice(0, 80);
@@ -710,7 +715,7 @@ export const renameSession = mutation({
 export const deleteSession = mutation({
   args: { sessionId: v.id("chatSessions") },
   handler: async (ctx, { sessionId }) => {
-    const userId = await requireUser(ctx);
+    const { userId } = await requireOnboardedUser(ctx);
     const session = await ctx.db.get(sessionId);
     if (!session || session.userId !== userId) throw new Error("Conversation not found.");
     await ctx.db.delete(sessionId);
@@ -729,6 +734,10 @@ export const consentToShare = internalMutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.userId !== args.userId) {
       throw new Error("Unauthorized: You can only share your own consultation session.");
+    }
+    const profile = await getUserProfile(ctx, args.userId);
+    if (!profile || !profile.onboardingComplete) {
+      throw new Error("Account setup incomplete. Please complete registration first.");
     }
     await ctx.db.patch(args.sessionId, {
       consentToShare: true,

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
+import { assertNotStrictProduction } from "./model/access";
 import { DEMO_CORPUS, EXTRA_CORPUS } from "./lib/demoData";
 
 // Load the demo judgment corpus into the shared vector index. Idempotent — safe to re-run.
@@ -21,9 +22,7 @@ export const loadDemoCorpus = action({
       adminKey,
       requiredRoles: ["super_admin"],
     });
-    if (process.env.PRODUCTION_STRICT === "true") {
-      throw new Error("Demo corpus seeding is disabled in strict production mode.");
-    }
+    assertNotStrictProduction("Demo corpus seeding");
     return ctx.runAction(internal.ingest.ingestRecordsInternal, {
       records: [...DEMO_CORPUS, ...EXTRA_CORPUS],
     });

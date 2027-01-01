@@ -1,7 +1,11 @@
 // Direct real-time Client <-> Lawyer consultation chat & file sharing scoped to a booking.
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { createNotification, currentUserId, getUserProfile, requireUser } from "./model/access";
+import {
+  createNotification,
+  currentUserId,
+  requireOnboardedUser,
+} from "./model/access";
 
 async function loadScopedBooking(ctx: any, bookingId: any, userId: any) {
   const booking = await ctx.db.get(bookingId);
@@ -15,7 +19,7 @@ async function loadScopedBooking(ctx: any, bookingId: any, userId: any) {
 export const generateChatAttachmentUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireUser(ctx);
+    await requireOnboardedUser(ctx);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -55,15 +59,17 @@ export const sendMessage = mutation({
     attachmentName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUser(ctx);
+    const { userId, profile } = await requireOnboardedUser(ctx);
     const booking = await loadScopedBooking(ctx, args.bookingId, userId);
 
     const text = args.body.trim();
     if (!text && !args.attachmentStorageId) {
       throw new Error("Message cannot be empty.");
     }
+    if (text.length > 4000) {
+      throw new Error("Message must be 4000 characters or fewer.");
+    }
 
-    const profile = await getUserProfile(ctx, userId);
     const user = await ctx.db.get(userId);
     const senderRole: "citizen" | "advocate" =
       booking.lawyerUserId === userId ? "advocate" : "citizen";

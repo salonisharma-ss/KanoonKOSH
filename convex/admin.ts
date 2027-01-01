@@ -4,6 +4,7 @@ import { action, internalQuery, mutation, query } from "./_generated/server";
 import { fnv1a } from "./lib/hash";
 import { classifyReliability, parseApprovedSourcePayload } from "./lib/publicDiscovery";
 import {
+  assertNotStrictProduction,
   audit,
   clearAllMfaApprovalsForUser,
   createNotification,
@@ -438,9 +439,7 @@ export const seedSampleBarCouncilRolls = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey, ["super_admin", "verification_officer"]);
-    if (process.env.PRODUCTION_STRICT === "true") {
-      throw new Error("Sample Bar Council roll seeding is disabled in strict production mode.");
-    }
+    assertNotStrictProduction("Sample Bar Council roll seeding");
     const samples = [
       {
         stateBarCouncil: "Bar Council of Rajasthan",

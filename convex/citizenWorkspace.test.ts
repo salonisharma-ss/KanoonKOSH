@@ -130,6 +130,15 @@ describe("Citizen Workspace: cases, hearings, vault, chat ops, summarizer & priv
     const as1 = t.withIdentity({ subject: `${u1}|c1` });
     const as2 = t.withIdentity({ subject: `${u2}|c2` });
 
+    await as1.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      displayName: "Chat User 1",
+    });
+    await as2.mutation(api.accounts.completeRegistration, {
+      accountType: "citizen",
+      displayName: "Chat User 2",
+    });
+
     const res = await as1.action(api.chat.respond, {
       history: [],
       message: "My landlord in Pune withheld INR 60,000 security deposit despite 30 days notice.",

@@ -422,14 +422,28 @@ export const recordSignInActivity = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not authenticated");
-    const profile = await getUserProfile(ctx, userId);
+    const [profile, authUser] = await Promise.all([
+      getUserProfile(ctx, userId),
+      ctx.db.get(userId),
+    ]);
     const now = Date.now();
     if (profile) {
       await ctx.db.patch(profile._id, { lastLoginAt: now });
     }
+    const verifiedEmail = normalizeEmailAddress(profile?.email || authUser?.email || "");
+    if (verifiedEmail) {
+      const emailHash = await sha256Hex(verifiedEmail);
+      const bucket = await ctx.db
+        .query("rateLimits")
+        .withIndex("by_key", (q) => q.eq("key", `login_attempt:${emailHash}`))
+        .unique();
+      if (bucket && (bucket.count > 0 || bucket.blockedUntil)) {
+        await ctx.db.patch(bucket._id, { count: 0, blockedUntil: undefined, updatedAt: now });
+      }
+    }
     await ctx.db.insert("loginEvents", {
       userId,
-      email: profile?.email,
+      email: profile?.email || authUser?.email,
       eventType: "sign_in",
       status: "success",
       detail: args.summary?.trim() || "Authenticated web workspace session",
@@ -629,7 +643,16 @@ export const checkLoginThrottleAndRecordFailure = mutation({
       return { allowed: true, remaining: res.remaining };
     }
 
-    // Clear throttle bucket on valid sign-in
+    // Clear throttle bucket on valid sign-in only for the matching authenticated user
+    const authUserId = await getAuthUserId(ctx);
+    if (!authUserId) {
+      throw new Error("Authentication required to reset login throttle.");
+    }
+    const authUser = await ctx.db.get(authUserId);
+    const authEmail = normalizeEmailAddress(authUser?.email || "");
+    if (!authEmail || authEmail !== email) {
+      throw new Error("Forbidden: Authenticated user email mismatch.");
+    }
     const existing = await ctx.db
       .query("rateLimits")
       .withIndex("by_key", (q) => q.eq("key", key))

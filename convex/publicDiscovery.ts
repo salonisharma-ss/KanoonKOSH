@@ -19,7 +19,7 @@ import {
 import { assertAdminAccess } from "./admin";
 import { fnv1a } from "./lib/hash";
 import { sha256Hex } from "./lib/otp";
-import { requireOnboardedUser } from "./model/access";
+import { assertNotStrictProduction, requireOnboardedUser } from "./model/access";
 import { consumeRateLimitBucket } from "./rateLimits";
 import {
   classifyReliability,
@@ -525,9 +525,7 @@ export const seedDemoPublicSourcesAndListings = mutation({
   args: { adminKey: v.optional(v.string()) },
   handler: async (ctx, { adminKey }) => {
     await assertAdminAccess(ctx, adminKey, ["super_admin", "compliance_auditor"]);
-    if (process.env.PRODUCTION_STRICT === "true") {
-      throw new Error("Public discovery demo seeding is disabled in strict production mode.");
-    }
+    assertNotStrictProduction("Public discovery demo seeding");
     const existingSources = await ctx.db.query("publicDiscoverySources").take(50);
     const existingListings = await ctx.db.query("publicAdvocateDirectory").take(50);
     if (existingSources.length > 0 && existingListings.length > 0) {
