@@ -38,6 +38,7 @@ import type * as lib_citation from "../lib/citation.js";
 import type * as lib_clean from "../lib/clean.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_demoData from "../lib/demoData.js";
+import type * as lib_docClassifier from "../lib/docClassifier.js";
 import type * as lib_embeddings from "../lib/embeddings.js";
 import type * as lib_hash from "../lib/hash.js";
 import type * as lib_legalNlp from "../lib/legalNlp.js";
@@ -105,6 +106,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clean": typeof lib_clean;
   "lib/constants": typeof lib_constants;
   "lib/demoData": typeof lib_demoData;
+  "lib/docClassifier": typeof lib_docClassifier;
   "lib/embeddings": typeof lib_embeddings;
   "lib/hash": typeof lib_hash;
   "lib/legalNlp": typeof lib_legalNlp;
