@@ -10,7 +10,8 @@
 [![Convex](https://img.shields.io/badge/Convex-73%20Tables-EE342F?style=for-the-badge)](https://convex.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Vitest](https://img.shields.io/badge/Vitest-134%20Tests-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![Playwright](https://img.shields.io/badge/Playwright-17%20E2E%20Specs%20(CI%20Pending)-D97706?style=for-the-badge&logo=playwright&logoColor=white)](https://github.com/salonisharma-ss/KanoonKOSH/actions/workflows/ci.yml)
+[![Playwright](https://img.shields.io/badge/Playwright-E2E%20Verified-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
+[![CI & Quality Gate](https://github.com/salonisharma-ss/KanoonKOSH/actions/workflows/ci.yml/badge.svg)](https://github.com/salonisharma-ss/KanoonKOSH/actions/workflows/ci.yml)
 
 </div>
 
