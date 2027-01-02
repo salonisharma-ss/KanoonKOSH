@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
-import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
+import UnifiedSummarizerWorkspace from "@/components/summarizer/UnifiedSummarizerWorkspace";
 import { prepareAndUploadKycFile } from "@/lib/kycDocumentHelper";
 import TypingMessage from "@/components/TypingMessage";
 import VoiceMicButton from "@/components/VoiceMicButton";
@@ -1128,300 +1128,39 @@ function LawyerAssistantPanel() {
 }
 
 function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
-  const { lang } = useLanguage();
-  const generateUploadUrl = useMutation(api.summarizer.generateUploadUrl);
-  const analyzeDocument = useAction(api.summarizer.analyzeDocument);
-  const deleteAnalysis = useMutation(api.summarizer.deleteAnalysis);
-  const saveAnnotation = useMutation(api.practice.saveSummaryAnnotation);
-
-  const [title, setTitle] = useState("");
-  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
-  const [showManualPaste, setShowManualPaste] = useState(false);
-  const [manualText, setManualText] = useState("");
-  const [extracting, setExtracting] = useState(false);
-  const [extractNotice, setExtractNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<any | null>(null);
-  const [annotationText, setAnnotationText] = useState("");
+  const [activeDoc, setActiveDoc] = useState<any | null>(null);
   const [compareA, setCompareA] = useState("");
   const [compareB, setCompareB] = useState("");
   const [showCompare, setShowCompare] = useState(false);
 
-  async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError(null);
-    setExtracting(true);
-    setPreparedDoc(null);
-    setExtractNotice(`Reading ${file.name}...`);
-    if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ""));
-
-    try {
-      const prepared = await prepareDocumentForBackend(file, {
-        ocrLang: "eng",
-        onStatus: (msg) => setExtractNotice(msg),
-        generateUploadUrl,
-      });
-      setPreparedDoc(prepared);
-      setShowManualPaste(false);
-      setManualText("");
-      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
-      setExtractNotice(
-        `${prepared.fileName} (${pagesLabel}encrypted in private vault) — ready for statutory analysis.`,
-      );
-    } catch (err) {
-      setPreparedDoc(null);
-      setExtractNotice(null);
-      setError(
-        toUserFriendlyError(
-          err,
-          `Could not read ${file.name}. Try a clearer PDF (up to 1,000 pages) or paste text manually.`,
-          lang,
-        ),
-      );
-    } finally {
-      setExtracting(false);
-      e.target.value = "";
-    }
-  }
-
-  async function runAnalyze(e: React.FormEvent) {
-    e.preventDefault();
-    if (!preparedDoc && !manualText.trim()) {
-      setError("Please upload a case filing (up to 1,000 pages) or paste text manually first.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const resolvedTitle = title.trim() || preparedDoc?.title || "Case Document";
-      const res = await analyzeDocument({
-        title: resolvedTitle,
-        fileName: preparedDoc?.fileName,
-        storageId: preparedDoc?.storageId,
-        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
-        pageCount: preparedDoc?.pageCount,
-        text: preparedDoc ? preparedDoc.inlineText : manualText.trim(),
-        mode: "advocate",
-        language: lang,
-      });
-      setResult({ ...res, _id: res.analysisId, title: resolvedTitle });
-    } catch (err) {
-      setError(toUserFriendlyError(err, "Could not summarize case document right now.", lang));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function buildAdvocateSections(item: any) {
-    return [
-      { heading: "Case & Statutory Brief", body: item.summary },
-      { heading: "Applicable Acts & Statutory Provisions", items: item.legalProvisions },
-      { heading: "Material Facts & Legal Arguments", items: item.factsAndArguments },
-      { heading: "Key Clauses & Prayers", items: item.keyClauses },
-      { heading: "Limitation, Deadlines & Exposure", body: item.deadlinesAndObligations },
-    ];
-  }
-
   return (
     <div className="space-y-6">
-      <form onSubmit={runAnalyze} className="kanoon-card space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-black text-[#081a33]">
-              Advocate Statutory &amp; Case Summarizer (Up to 1,000 Pages)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Extracts Indian Acts, Sections, BNS/BNSS/BSA provisions, facts, and limitation exposure. Raw text remains confidential in your private vault.
-            </p>
-          </div>
-          <Link href="/summarizer" className="text-xs font-bold text-blue-600 hover:underline">
-            Full Studio →
-          </Link>
-        </div>
+      <UnifiedSummarizerWorkspace
+        mode="advocate"
+        analysesOverride={analyses}
+        showHistory
+        enableAdvocateAnnotation
+        compactHeader
+        fullStudioHref="/summarizer"
+        onResultChange={setActiveDoc}
+      />
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            className="input text-xs"
-            placeholder="Case Document Title (e.g. Writ Petition WP(C) 1024)"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <input
-            type="file"
-            accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
-            className="input text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-blue-700"
-            disabled={extracting}
-            onChange={(e) => void onFileSelect(e)}
-          />
-        </div>
-
-        {preparedDoc && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-            <span className="truncate font-semibold">
-              {preparedDoc.fileName}
-              {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Encrypted in Private Vault
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setPreparedDoc(null);
-                setExtractNotice(null);
-              }}
-              className="text-emerald-700 hover:text-red-600 shrink-0"
-            >
-              <X size={13} />
-            </button>
-          </div>
-        )}
-
-        {extractNotice && !preparedDoc && (
-          <p className="text-[11px] font-medium text-blue-700">{extractNotice}</p>
-        )}
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-            {error}
-          </div>
-        )}
-
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowManualPaste((v) => !v)}
-            className="text-[11px] font-bold text-blue-600 hover:underline"
-          >
-            {showManualPaste ? "Hide manual text box" : "Or paste case text manually"}
-          </button>
-          {showManualPaste && (
-            <textarea
-              rows={5}
-              className="input mt-2 text-xs"
-              placeholder="Paste judgment, plaint, written statement, or legal notice text..."
-              value={manualText}
-              onChange={(e) => {
-                setPreparedDoc(null);
-                setManualText(e.target.value);
-              }}
-            />
-          )}
-        </div>
-
-        <button type="submit" disabled={busy || extracting} className="btn-primary text-xs">
-          <Sparkles size={14} />
-          <span>
-            {extracting
-              ? "Processing Case Document..."
-              : busy
-                ? "Generating Statutory Brief..."
-                : "Analyze Case Document"}
-          </span>
-        </button>
-      </form>
-
-      {result && (
-        <div className="kanoon-card space-y-3 border-blue-200">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-black text-[#081a33]">{result.title}</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="badge-gold text-[10px]">{result.riskLevel}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  exportSummaryDocx({
-                    title: result.title || "Case Document Analysis",
-                    badge: result.riskLevel,
-                    subtitle: "Advocate Statutory & Case Intelligence Brief",
-                    sections: buildAdvocateSections(result),
-                  })
-                }
-                className="btn-outline py-1 px-2.5 text-[11px]"
-              >
-                <Download size={12} />
-                <span>Word (.docx)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  exportFormattedPdf({
-                    title: result.title || "Case Document Analysis",
-                    badge: result.riskLevel,
-                    subtitle: "Advocate Statutory & Case Intelligence Brief",
-                    sections: buildAdvocateSections(result),
-                  })
-                }
-                className="btn-primary py-1 px-2.5 text-[11px]"
-              >
-                <Download size={12} />
-                <span>Export PDF</span>
-              </button>
-            </div>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-700">{result.summary}</p>
-          <div className="grid gap-3 sm:grid-cols-2 text-xs">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="font-bold text-[#081a33] mb-1">Important Legal Provisions</p>
-              <ul className="space-y-1 text-slate-600">
-                {result.legalProvisions?.map((p: string, i: number) => (
-                  <li key={i}>§ {p}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="font-bold text-[#081a33] mb-1">Key Facts & Arguments</p>
-              <ul className="space-y-1 text-slate-600">
-                {result.factsAndArguments?.map((f: string, i: number) => (
-                  <li key={i}>• {f}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {result._id && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2 text-xs">
-              <p className="font-bold text-amber-900">Advocate Annotation / Strategy Note</p>
-              <div className="flex gap-2">
-                <input
-                  className="input text-xs flex-1 bg-white"
-                  placeholder="Add private chamber annotation for this document..."
-                  value={annotationText || result.advocateAnnotation || ""}
-                  onChange={(e) => setAnnotationText(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await saveAnnotation({
-                      analysisId: result._id,
-                      annotation: annotationText || result.advocateAnnotation || "",
-                    });
-                    setResult({ ...result, advocateAnnotation: annotationText });
-                  }}
-                  className="btn-outline text-xs px-3"
-                >
-                  Save Note
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {analyses.length > 0 && (
+      {analyses.length >= 2 && (
         <div className="kanoon-card space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-[#081a33]">Saved Case Document Analyses ({analyses.length})</h3>
-            {analyses.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => setShowCompare((v) => !v)}
-                className="btn-outline py-1 px-2.5 text-xs"
-              >
-                {showCompare ? "Hide Side-by-Side Compare" : "Compare Two Documents"}
-              </button>
-            )}
+            <h3 className="text-sm font-black text-[#081a33]">
+              Quick Side-by-Side Document Comparison
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowCompare((v) => !v)}
+              className="btn-outline py-1 px-2.5 text-xs"
+            >
+              {showCompare ? "Hide Side-by-Side Compare" : "Compare Two Documents"}
+            </button>
           </div>
 
-          {showCompare && analyses.length >= 2 && (
+          {showCompare && (
             <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-3 space-y-3">
               <div className="grid gap-2 sm:grid-cols-2">
                 <select className="input text-xs" value={compareA} onChange={(e) => setCompareA(e.target.value)}>
@@ -1457,31 +1196,11 @@ function LawyerSummarizerPanel({ analyses }: { analyses: any[] }) {
               )}
             </div>
           )}
-
-          <div className="divide-y divide-slate-100">
-            {analyses.map((a: any) => (
-              <div key={a._id} className="flex items-center justify-between py-2.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResult(a);
-                    setAnnotationText(a.advocateAnnotation || "");
-                  }}
-                  className="text-left font-bold text-slate-800 hover:text-blue-600"
-                >
-                  {a.title} <span className="text-[10px] font-normal text-slate-400">({new Date(a.createdAt).toLocaleDateString("en-IN")})</span>
-                </button>
-                <button type="button" onClick={() => void deleteAnalysis({ analysisId: a._id })} className="text-slate-400 hover:text-red-600">
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
       {/* Phase 6: Judgment Analysis, Contract Clause Risk, NER, Timeline & Multi-Document Studio */}
-      <LegalIntelWorkspace analyses={analyses} activeDoc={result} />
+      <LegalIntelWorkspace analyses={analyses} activeDoc={activeDoc} />
     </div>
   );
 }

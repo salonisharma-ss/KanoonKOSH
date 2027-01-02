@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { complete } from "./lib/llm";
+import { redactPii } from "./lib/pii";
 import {
   analyzeContractDeterministic,
   extractLegalNer,
@@ -59,18 +60,19 @@ export const patchAnalysisIntelInternal = internalMutation({
 });
 
 async function resolveFullDocText(ctx: any, doc: any): Promise<string> {
+  let raw = doc.extractedText || "";
   if (doc.extractedTextStorageId) {
     try {
       const blob = await ctx.storage.get(doc.extractedTextStorageId);
       if (blob) {
         const txt = (await blob.text()).trim();
-        if (txt) return txt;
+        if (txt) raw = txt;
       }
     } catch {
       // Fallback to inline extractedText
     }
   }
-  return doc.extractedText || "";
+  return doc.role === "citizen" ? redactPii(raw).text : raw;
 }
 
 // 1. Advanced Legal Judgment Analysis + Legal NER + Timeline
@@ -84,6 +86,7 @@ export const analyzeJudgmentDocument = action({
   handler: async (ctx, args): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Sign in required for Advanced Legal Judgment Analysis.");
+    const accountType = await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
 
     let rawText = (args.text ?? "").trim();
     let title = args.title?.trim() || "Judgment Analysis";
@@ -99,6 +102,12 @@ export const analyzeJudgmentDocument = action({
       }
     }
     if (!rawText) throw new Error("No judgment text provided.");
+
+    // Always redact citizen PII server-side before NLP or external AI calls (including direct args.text)
+    if (accountType === "citizen") {
+      rawText = redactPii(rawText).text;
+      title = redactPii(title).text;
+    }
 
     const ner = extractLegalNer(rawText);
     const timeline = extractTimelineIntelligence(rawText);
@@ -229,6 +238,7 @@ export const analyzeContractDocument = action({
   handler: async (ctx, args): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Sign in required for Contract Intelligence.");
+    const accountType = await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
 
     let rawText = (args.text ?? "").trim();
     if (args.analysisId) {
@@ -239,6 +249,10 @@ export const analyzeContractDocument = action({
       if (docs[0]) rawText = await resolveFullDocText(ctx, docs[0]);
     }
     if (!rawText) throw new Error("No contract/agreement text provided.");
+
+    if (accountType === "citizen") {
+      rawText = redactPii(rawText).text;
+    }
 
     const det = analyzeContractDeterministic(rawText);
     const ner = extractLegalNer(rawText);
@@ -265,6 +279,7 @@ export const compareJudgmentsEngine = action({
   handler: async (ctx, args): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Sign in required.");
+    await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
     if (args.analysisIds.length < 2) throw new Error("Select at least 2 judgments/documents to compare.");
 
     const docs = await ctx.runQuery(internal.legalIntel.getAnalysesForIntelInternal, {
@@ -358,6 +373,7 @@ export const analyzeMultipleDocuments = action({
   handler: async (ctx, args): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Sign in required.");
+    await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
     if (args.analysisIds.length < 2) {
       throw new Error("Select at least 2 documents (judgments, agreements, petitions, notices) to analyze together.");
     }

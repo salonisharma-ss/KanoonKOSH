@@ -5,6 +5,12 @@ import { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { complete } from "./lib/llm";
 import {
+  buildExtractedFacts,
+  buildTypeSpecificSummary,
+  classifyLegalDocument,
+  detectCategoryFactGaps,
+} from "./lib/docClassifier";
+import {
   analyzeContractDeterministic,
   extractLegalNer,
   extractTimelineIntelligence,
@@ -16,17 +22,71 @@ import {
   hasExpectedScriptCharacters,
   normalizeLanguageCode,
 } from "../lib/indianLanguages";
-import { currentUserId, getUserProfile, requireUser } from "./model/access";
+import {
+  DocumentCategory,
+  getDocumentCategoryMeta,
+  TYPE_SPECIFIC_TEMPLATES,
+} from "../lib/summarizerTypes";
+import {
+  currentUserId,
+  getUserProfile,
+  requireOnboardedUser,
+  requireUser,
+} from "./model/access";
+
+const documentCategoryValidator = v.union(
+  v.literal("legal_notice"),
+  v.literal("court_judgment"),
+  v.literal("court_order"),
+  v.literal("agreement_contract"),
+  v.literal("petition"),
+  v.literal("act_regulation"),
+  v.literal("other_legal"),
+);
+
+const extractedFactsValidator = v.object({
+  parties: v.array(v.string()),
+  datesAndDeadlines: v.array(v.string()),
+  monetaryAmounts: v.array(v.string()),
+  caseAndReferenceNumbers: v.array(v.string()),
+  courtsAndForums: v.array(v.string()),
+  judgesOrAuthorities: v.array(v.string()),
+  statutesAndSections: v.array(v.string()),
+  citations: v.array(v.string()),
+  locations: v.array(v.string()),
+  verbatimClauseRefs: v.array(
+    v.object({
+      label: v.string(),
+      paraRef: v.string(),
+      excerpt: v.string(),
+    }),
+  ),
+});
+
+const typeSpecificSummaryValidator = v.object({
+  category: v.string(),
+  headingEn: v.string(),
+  headingHi: v.string(),
+  blocks: v.array(
+    v.object({
+      key: v.string(),
+      labelEn: v.string(),
+      labelHi: v.string(),
+      text: v.optional(v.string()),
+      bullets: v.optional(v.array(v.string())),
+    }),
+  ),
+});
 
 const CITIZEN_SYS = `You are KanoonKOSH's Intelligent Document & Legal Summarizer for everyday users (clients).
-Read the provided document carefully — whether it is a legal notice, agreement, court judgment, petition, OR a general book/guide/report — and produce an accurate, transparent intelligence report.
+Read the provided document carefully — whether it is a legal notice, court judgment, court order, agreement/contract, petition, act/regulation, or other legal document — and produce an accurate, grounded report.
 
-RULES:
+CRITICAL GROUNDING RULES:
+- Strictly SEPARATE verified extracted facts from AI-generated plain-language explanations.
+- NEVER invent, guess, or extrapolate dates, currency amounts, party names, case numbers, section numbers, or citations missing from the document text.
+- Preserve exact names, dates, currency amounts, and paragraph references ([Para X]) verbatim from the source text.
 - NEVER copy-paste copyright disclaimers, ISBNs, publisher blurbs, or raw alphabetical index entries as your summary.
-- NEVER invent names, dates, section numbers, monetary values, or facts missing from the text. Preserve exact names, dates, sections, and currency amounts verbatim.
-- Cite paragraph references like [Para 1] or [Excerpt 2] when explaining key facts where possible.
-- Automatically identify documentType, named parties/authorities, dates/periods, statutory provisions, financial amounts, rights, obligations, conditions/risks, required practical actions, and explain any hard legal jargon simply in legalGlossary.
-- If dates, signatures, or pages appear unclear or missing from the document, list that explicitly in unclearOrMissingNotes.
+- If dates, amounts, signatures, authorities, or pages appear unclear or absent from the text, explicitly report that in unclearOrMissingNotes instead of guessing.
 
 Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
 {
@@ -35,52 +95,83 @@ Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
   "summary": "2 clear paragraphs (6-9 sentences total) explaining core purpose, facts, scope, and takeaways in the requested output language",
   "summaryEn": "Clear English version of the summary when a non-English regional language is requested (for term verification)",
   "summaryHi": "Optional concise Hindi translation when bilingual side-by-side output is requested",
-  "extractedParties": ["Named party, court, company, or authority 1", "Party 2"],
-  "extractedDates": ["Important date or statutory window 1", "Date 2"],
-  "legalProvisions": ["Applicable Indian Act / Section (or 'General document — no statutory citation in text')"],
-  "financialAmounts": ["Exact currency/fee/damages/rent mentioned, or 'None specified'"],
-  "importantPoints": ["detailed takeaway 1", "detailed takeaway 2", "detailed takeaway 3", "detailed takeaway 4", "detailed takeaway 5", "detailed takeaway 6"],
+  "extractedFacts": {
+    "parties": ["Verbatim party or authority name from text"],
+    "dates": ["Verbatim date or time period from text"],
+    "amounts": ["Verbatim currency/fee/claim amount from text"],
+    "caseNumbers": ["Verbatim case/writ/FIR/cheque/reference number"],
+    "courts": ["Verbatim court/commission/tribunal name"],
+    "judges": ["Verbatim judge/bench/authority name"],
+    "statutes": ["Verbatim Indian Act/Section/Rule cited"],
+    "citations": ["Verbatim precedent citation if any"]
+  },
+  "typeSpecific": {},
+  "importantPoints": ["detailed takeaway 1", "detailed takeaway 2", "detailed takeaway 3", "detailed takeaway 4", "detailed takeaway 5"],
   "rightsAndProtections": ["Party right or legal protection found in document"],
   "obligationsAndResponsibilities": ["Obligation, duty, or compliance step stated"],
-  "keyClauses": ["major topic, rule, or operative clause explained 1", "clause 2", "clause 3", "clause 4"],
+  "keyClauses": ["major topic, rule, or operative clause explained with [Para X] reference"],
   "risksAndConditions": ["Noticeable risk, penalty, forfeiture, or condition"],
   "requiredActions": ["Practical step or document verification next step"],
   "legalGlossary": [{"term": "Legal term in document", "explanation": "Easy everyday meaning"}],
-  "unclearOrMissingNotes": ["Any missing date, signature, or unreadable scan detail"],
-  "deadlinesAndObligations": "Clear summary of any dates, notice periods, or practical action items (or state clearly if this is a reference/book without legal deadlines)",
+  "unclearOrMissingNotes": ["Any missing date, signature, amount, or unreadable scan detail"],
+  "deadlinesAndObligations": "Clear summary of stated dates/windows in the text (or state explicitly if none appear)",
   "riskLevel": "Informational / Low | Moderate | High (with concise reason)"
 }`;
 
 const ADVOCATE_SYS = `You are KanoonKOSH's Advocate Statutory & Case Document Summarizer for Indian legal practice.
-Analyze the provided case filing, judgment, petition, pleading, notice, or reference text thoroughly and produce an authoritative practitioner brief without fabricating citations or facts.
+Analyze the provided legal notice, court judgment, court order, agreement, petition, statute/regulation, or other legal document thoroughly without fabricating citations or facts.
 
-RULES:
-- NEVER copy-paste raw copyright lines, publisher metadata, or raw alphabetical back-of-book index entries.
-- NEVER invent sections, citations, party names, dates, or monetary claims absent from the source text. Preserve exact [Para X] citations where helpful.
-- For legal instruments/cases: cite exact Indian Acts, Sections, Articles, CPC Orders/Rules, BNS/BNSS/BSA 2023 (and IPC/CrPC/IEA cross-references), Limitation Act windows, maintainability/jurisdiction points, financial stakes, rights/obligations, and material facts/arguments.
+CRITICAL GROUNDING RULES:
+- Strictly SEPARATE verified extracted facts from AI-generated practitioner commentary.
+- NEVER invent sections, citations, party names, bench names, dates, or monetary claims absent from the source text. Preserve exact [Para X] citations verbatim.
+- NEVER copy-paste raw copyright lines, publisher metadata, or back-of-book index entries.
+- If expected procedural facts (e.g. next hearing date, coram, execution date, prayer) are missing from the excerpt, list them explicitly under unclearOrMissingNotes.
 
 Return STRICT VALID JSON ONLY (no markdown fences, no commentary outside JSON):
 {
   "documentType": "Instrument / Case Category",
   "purpose": "1-2 sentence litigation or transactional object",
-  "summary": "Comprehensive practitioner overview covering instrument/work nature, core legal issues, operative conclusions/reliefs, and governing statutory framework",
+  "summary": "Comprehensive practitioner overview covering instrument nature, core legal issues, operative conclusions/reliefs, and governing statutory framework",
   "summaryHi": "Optional concise Hindi translation when bilingual side-by-side output is requested",
-  "extractedParties": ["Petitioner/Claimant", "Respondent/Noticee"],
-  "extractedDates": ["Exact hearing, execution, or limitation dates found"],
-  "financialAmounts": ["Claim, decree, penalty, deposit, or cheque amount"],
+  "extractedFacts": {
+    "parties": ["Verbatim Petitioner/Claimant/Party"],
+    "dates": ["Verbatim hearing, execution, notice, or filing date"],
+    "amounts": ["Verbatim claim, decree, penalty, deposit, or cheque amount"],
+    "caseNumbers": ["Verbatim case/writ/SLP/FIR/CNR/cheque number"],
+    "courts": ["Verbatim Court/Tribunal name"],
+    "judges": ["Verbatim Hon'ble Judge / Coram"],
+    "statutes": ["Exact Act, Section, Article, Order/Rule cited"],
+    "citations": ["Verbatim precedent citation from text"]
+  },
+  "typeSpecific": {},
   "importantPoints": ["key takeaway 1", "takeaway 2", "takeaway 3", "takeaway 4", "takeaway 5"],
   "rightsAndProtections": ["Statutory or contractual right/remedy available"],
   "obligationsAndResponsibilities": ["Statutory or contractual duty imposed"],
-  "keyClauses": ["operative pleading, prayer, jurisdiction, or core clause 1", "clause 2", "clause 3", "clause 4"],
-  "legalProvisions": ["Exact Act, Section, Article, Order/Rule"],
-  "factsAndArguments": ["material chronological fact, contention, or thesis 1", "argument/thesis 2", "argument/thesis 3"],
+  "keyClauses": ["operative pleading, holding, jurisdiction, or core clause with [Para X] ref"],
+  "factsAndArguments": ["material chronological fact or contention with [Para X] ref"],
   "risksAndConditions": ["Jurisdictional objection, limitation bar, penalty, or adverse inference risk"],
   "requiredActions": ["Filing step, statutory reply window, or evidentiary checklist action"],
   "legalGlossary": [{"term": "Statutory doctrine or term", "explanation": "Concise doctrinal meaning"}],
-  "unclearOrMissingNotes": ["Unstated dates, unverified annexure references, or illegible text flags"],
-  "deadlinesAndObligations": "Limitation periods (Limitation Act, 1963), notice windows, or procedural compliance requirements",
+  "unclearOrMissingNotes": ["Unstated dates, missing prayer/coram details, or illegible text flags"],
+  "deadlinesAndObligations": "Limitation periods (Limitation Act, 1963), notice windows, or compliance requirements grounded in text",
   "riskLevel": "Procedural / Maintainability / Exposure Assessment"
 }`;
+
+function buildCategoryPromptExtension(category: DocumentCategory): string {
+  const meta = getDocumentCategoryMeta(category);
+  const template = TYPE_SPECIFIC_TEMPLATES[category];
+  const keyDescriptions = template.blocks
+    .map(
+      (b) =>
+        `  "${b.key}": ${b.mode === "bullets" ? `["${b.labelEn} item (with [Para X] ref where present)"]` : `"${b.labelEn} (write 'Not specified in uploaded text' if absent)"`}`,
+    )
+    .join(",\n");
+  return `ACTIVE DOCUMENT CATEGORY: ${meta.labelEn} (${category}).
+Populate the nested JSON object "typeSpecific" tailored strictly to this category using these EXACT keys:
+{
+${keyDescriptions}
+}`;
+}
 
 export type ExplanationLanguage = string;
 export type ExplanationLevel = "very_simple" | "simple" | "detailed" | "professional";
@@ -482,7 +573,7 @@ export function deterministicFallbackAnalysis(
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireUser(ctx);
+    await requireOnboardedUser(ctx);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -495,6 +586,23 @@ export const getCallerRole = internalQuery({
       throw new Error("Account setup incomplete. Please complete registration first.");
     }
     return profile.accountType;
+  },
+});
+
+export const assertAuthorizedCaseAccessInternal = internalQuery({
+  args: {
+    userId: v.id("users"),
+    caseId: v.id("citizenCases"),
+  },
+  handler: async (ctx, { userId, caseId }) => {
+    const caseItem = await ctx.db.get(caseId);
+    if (
+      !caseItem ||
+      (caseItem.citizenUserId !== userId && caseItem.lawyerUserId !== userId)
+    ) {
+      throw new Error("Case not found or unauthorized.");
+    }
+    return true;
   },
 });
 
@@ -584,6 +692,24 @@ export const saveAnalysis = internalMutation({
       }),
     ),
     unclearOrMissingNotes: v.optional(v.array(v.string())),
+    documentCategory: v.optional(documentCategoryValidator),
+    detectedDocumentCategory: v.optional(documentCategoryValidator),
+    classificationSource: v.optional(v.union(v.literal("auto"), v.literal("user_override"))),
+    classificationConfidence: v.optional(v.union(v.literal("high"), v.literal("medium"), v.literal("low"))),
+    classificationSignals: v.optional(v.array(v.string())),
+    classificationHistory: v.optional(
+      v.array(
+        v.object({
+          fromCategory: v.string(),
+          toCategory: v.string(),
+          source: v.union(v.literal("auto"), v.literal("user_override")),
+          changedAt: v.number(),
+        }),
+      ),
+    ),
+    extractedFacts: v.optional(extractedFactsValidator),
+    typeSpecificSummary: v.optional(typeSpecificSummaryValidator),
+    factGaps: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args): Promise<Id<"documentAnalyses">> => {
     return ctx.db.insert("documentAnalyses", {
@@ -609,6 +735,28 @@ export const patchReexplainedAnalysis = internalMutation({
   args: {
     analysisId: v.id("documentAnalyses"),
     userId: v.id("users"),
+    documentType: v.optional(v.string()),
+    documentCategory: v.optional(documentCategoryValidator),
+    detectedDocumentCategory: v.optional(documentCategoryValidator),
+    classificationSource: v.optional(v.union(v.literal("auto"), v.literal("user_override"))),
+    classificationConfidence: v.optional(v.union(v.literal("high"), v.literal("medium"), v.literal("low"))),
+    classificationSignals: v.optional(v.array(v.string())),
+    classificationHistory: v.optional(
+      v.array(
+        v.object({
+          fromCategory: v.string(),
+          toCategory: v.string(),
+          source: v.union(v.literal("auto"), v.literal("user_override")),
+          changedAt: v.number(),
+        }),
+      ),
+    ),
+    extractedFacts: v.optional(extractedFactsValidator),
+    typeSpecificSummary: v.optional(typeSpecificSummaryValidator),
+    factGaps: v.optional(v.array(v.string())),
+    contractIntelligence: v.optional(v.any()),
+    extractedDates: v.optional(v.array(v.string())),
+    extractedParties: v.optional(v.array(v.string())),
     explanationLanguage: v.string(),
     requestedLanguageName: v.optional(v.string()),
     sourceLanguage: v.string(),
@@ -663,14 +811,15 @@ async function runCoreSummarySynthesis(params: {
   mode: "citizen" | "advocate";
   explanationLanguage: ExplanationLanguage;
   explanationLevel: ExplanationLevel;
+  category: DocumentCategory;
 }) {
-  const { title, inputText, pageCount, mode, explanationLanguage, explanationLevel } = params;
+  const { title, inputText, pageCount, mode, explanationLanguage, explanationLevel, category } = params;
   const langCode = normalizeLanguageCode(explanationLanguage);
   const langMeta = getLanguageMeta(langCode);
   const requestedLanguageName = langMeta?.name ?? (langCode || "English");
   const sensitivity = mode === "advocate" ? "privileged" : "general";
   const baseSys = mode === "advocate" ? ADVOCATE_SYS : CITIZEN_SYS;
-  const sysPrompt = `${baseSys}\n\n${buildLevelInstruction(explanationLevel, mode)}\n${buildExplanationLangInstruction(langCode)}`;
+  const sysPrompt = `${baseSys}\n\n${buildCategoryPromptExtension(category)}\n\n${buildLevelInstruction(explanationLevel, mode)}\n${buildExplanationLangInstruction(langCode)}`;
 
   const digest = buildSmartDocumentDigest(inputText, 13500);
   const totalWords = inputText.trim().split(/\s+/).length;
@@ -715,6 +864,24 @@ async function runCoreSummarySynthesis(params: {
     return clean.length > 0 ? clean : fb;
   };
 
+  const timelineInfo = extractTimelineIntelligence(inputText);
+  const extractedFacts = buildExtractedFacts(inputText, parsed?.extractedFacts);
+  const factGaps = detectCategoryFactGaps(
+    category,
+    inputText,
+    extractedFacts,
+    timelineInfo.missingDateWarnings,
+    langCode,
+  );
+  const typeSpecificSummary = buildTypeSpecificSummary({
+    category,
+    rawText: inputText,
+    facts: extractedFacts,
+    parsedBlocks: parsed?.typeSpecific && typeof parsed.typeSpecific === "object" ? parsed.typeSpecific : null,
+    langCode,
+    mode,
+  });
+
   const summary =
     typeof parsed?.summary === "string" && parsed.summary.trim()
       ? parsed.summary.trim()
@@ -729,11 +896,23 @@ async function runCoreSummarySynthesis(params: {
       : fallback.summaryHi;
   const importantPoints = strArr(parsed?.importantPoints, fallback.importantPoints);
   const keyClauses = strArr(parsed?.keyClauses, fallback.keyClauses);
-  const legalProvisions = strArr(parsed?.legalProvisions, fallback.legalProvisions);
+  const legalProvisions =
+    extractedFacts.statutesAndSections.length > 0
+      ? extractedFacts.statutesAndSections
+      : fallback.legalProvisions;
   const factsAndArguments = strArr(parsed?.factsAndArguments, fallback.factsAndArguments);
-  const extractedDates = strArr(parsed?.extractedDates, fallback.extractedDates);
-  const extractedParties = strArr(parsed?.extractedParties, fallback.extractedParties);
-  const financialAmounts = strArr(parsed?.financialAmounts, fallback.financialAmounts);
+  const extractedDates =
+    extractedFacts.datesAndDeadlines.length > 0
+      ? extractedFacts.datesAndDeadlines
+      : fallback.extractedDates;
+  const extractedParties =
+    extractedFacts.parties.length > 0
+      ? extractedFacts.parties
+      : fallback.extractedParties;
+  const financialAmounts =
+    extractedFacts.monetaryAmounts.length > 0
+      ? extractedFacts.monetaryAmounts
+      : fallback.financialAmounts;
   const rightsAndProtections = strArr(parsed?.rightsAndProtections, fallback.rightsAndProtections);
   const obligationsAndResponsibilities = strArr(
     parsed?.obligationsAndResponsibilities,
@@ -742,16 +921,18 @@ async function runCoreSummarySynthesis(params: {
   const risksAndConditions = strArr(parsed?.risksAndConditions, fallback.risksAndConditions);
   const requiredActions = strArr(parsed?.requiredActions, fallback.requiredActions);
   const legalGlossary = glossaryArr(parsed?.legalGlossary, fallback.legalGlossary);
-  const unclearOrMissingNotes = strArr(parsed?.unclearOrMissingNotes, fallback.unclearOrMissingNotes);
+  const aiUnclear = Array.isArray(parsed?.unclearOrMissingNotes)
+    ? parsed.unclearOrMissingNotes.map(String).filter(Boolean)
+    : [];
+  const unclearOrMissingNotes = Array.from(new Set([...factGaps, ...aiUnclear])).slice(0, 8);
 
   const deadlinesAndObligations =
     typeof parsed?.deadlinesAndObligations === "string" && parsed.deadlinesAndObligations.trim()
       ? parsed.deadlinesAndObligations.trim()
       : fallback.deadlinesAndObligations;
+  const catMeta = getDocumentCategoryMeta(category);
   const documentType =
-    typeof parsed?.documentType === "string" && parsed.documentType.trim()
-      ? parsed.documentType.trim()
-      : fallback.documentType;
+    langCode === "hi" ? `${catMeta.labelEn} (${catMeta.labelHi})` : catMeta.labelEn;
   const purpose =
     typeof parsed?.purpose === "string" && parsed.purpose.trim()
       ? parsed.purpose.trim()
@@ -809,6 +990,11 @@ async function runCoreSummarySynthesis(params: {
 
   return {
     documentType,
+    documentCategory: category,
+    extractedFacts,
+    typeSpecificSummary,
+    factGaps,
+    missingDateWarnings: timelineInfo.missingDateWarnings,
     sourceLanguage: fallback.sourceLanguage,
     requestedLanguageName,
     translationStatus,
@@ -858,6 +1044,7 @@ export const analyzeDocument = action({
         v.literal("professional"),
       ),
     ),
+    documentCategoryOverride: v.optional(documentCategoryValidator),
   },
   handler: async (
     ctx,
@@ -871,6 +1058,13 @@ export const analyzeDocument = action({
     const accountType = await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
     const effectiveMode: "citizen" | "advocate" =
       accountType === "advocate" ? "advocate" : accountType === "citizen" ? "citizen" : (args.mode ?? "citizen");
+
+    if (args.caseId) {
+      await ctx.runQuery(internal.summarizer.assertAuthorizedCaseAccessInternal, {
+        userId,
+        caseId: args.caseId,
+      });
+    }
 
     let rawFullText = (args.text ?? "").trim();
     if (args.extractedTextStorageId) {
@@ -903,6 +1097,27 @@ export const analyzeDocument = action({
     const inputText =
       effectiveMode === "citizen" ? redactPii(rawFullText).text : rawFullText;
 
+    const classification = classifyLegalDocument(inputText, args.title || args.fileName);
+    const detectedDocumentCategory: DocumentCategory = classification.category;
+    const documentCategory: DocumentCategory =
+      args.documentCategoryOverride ?? detectedDocumentCategory;
+    const classificationSource =
+      args.documentCategoryOverride &&
+      args.documentCategoryOverride !== detectedDocumentCategory
+        ? ("user_override" as const)
+        : ("auto" as const);
+    const classificationHistory =
+      classificationSource === "user_override"
+        ? [
+            {
+              fromCategory: detectedDocumentCategory,
+              toCategory: documentCategory,
+              source: "user_override" as const,
+              changedAt: Date.now(),
+            },
+          ]
+        : [];
+
     const explanationLanguage: ExplanationLanguage = normalizeLanguageCode(
       args.explanationLanguage ?? (args.language || "en"),
     );
@@ -916,14 +1131,15 @@ export const analyzeDocument = action({
       mode: effectiveMode,
       explanationLanguage,
       explanationLevel,
+      category: documentCategory,
     });
 
     const nerEntities = extractLegalNer(inputText);
     const timeline = extractTimelineIntelligence(inputText);
-    const isContract = /agreement|contract|lease|tenancy|nda|vendor|employment/i.test(
-      `${core.documentType} ${inputText.slice(0, 8000)}`,
-    );
-    const contractIntelligence = isContract ? analyzeContractDeterministic(inputText) : undefined;
+    const contractIntelligence =
+      documentCategory === "agreement_contract"
+        ? analyzeContractDeterministic(inputText)
+        : undefined;
     const paras = splitIntoNumberedParagraphs(inputText);
     const sectionWiseSummary = paras.slice(0, 8).map((p, idx) => ({
       section: `Section / Paragraph ${idx + 1}`,
@@ -949,6 +1165,15 @@ export const analyzeDocument = action({
       title: args.title.trim() || args.fileName || "Legal Document Summary",
       fileName: args.fileName,
       documentType: core.documentType,
+      documentCategory,
+      detectedDocumentCategory,
+      classificationSource,
+      classificationConfidence: classification.confidence,
+      classificationSignals: classification.signals,
+      classificationHistory,
+      extractedFacts: core.extractedFacts,
+      typeSpecificSummary: core.typeSpecificSummary,
+      factGaps: core.factGaps,
       storageId: args.storageId,
       extractedTextStorageId: storedTextId,
       pageCount: args.pageCount,
@@ -992,6 +1217,11 @@ export const analyzeDocument = action({
       mode: effectiveMode,
       explanationLanguage,
       explanationLevel,
+      detectedDocumentCategory,
+      classificationSource,
+      classificationConfidence: classification.confidence,
+      classificationSignals: classification.signals,
+      classificationHistory,
       ...core,
       extractedDates: finalDates,
       extractedParties: finalParties,
@@ -1005,7 +1235,7 @@ export const analyzeDocument = action({
 });
 
 /**
- * Allows switching explanation language (EN / HI / BOTH) or explanation simplicity
+ * Allows switching explanation language, complexity level, or overriding document category
  * on an already uploaded document without requiring re-upload.
  */
 export const reexplainSavedAnalysis = action({
@@ -1018,6 +1248,7 @@ export const reexplainSavedAnalysis = action({
       v.literal("detailed"),
       v.literal("professional"),
     ),
+    documentCategoryOverride: v.optional(documentCategoryValidator),
   },
   handler: async (ctx, args): Promise<any> => {
     const userId = await getAuthUserId(ctx);
@@ -1042,6 +1273,44 @@ export const reexplainSavedAnalysis = action({
       inputText = redactPii(inputText).text;
     }
 
+    const fallbackClassification = classifyLegalDocument(inputText, existing.title || existing.fileName);
+    const originalDetectedCategory: DocumentCategory =
+      (existing.detectedDocumentCategory as DocumentCategory | undefined) ??
+      (existing.documentCategory as DocumentCategory | undefined) ??
+      fallbackClassification.category;
+    const confidence =
+      existing.classificationConfidence ?? fallbackClassification.confidence;
+    const signals =
+      existing.classificationSignals && existing.classificationSignals.length > 0
+        ? existing.classificationSignals
+        : fallbackClassification.signals;
+
+    const currentCategory: DocumentCategory =
+      (existing.documentCategory as DocumentCategory | undefined) ?? originalDetectedCategory;
+    const nextCategory: DocumentCategory = args.documentCategoryOverride ?? currentCategory;
+
+    const existingHistory = Array.isArray(existing.classificationHistory)
+      ? existing.classificationHistory
+      : [];
+    const nextHistory =
+      args.documentCategoryOverride && args.documentCategoryOverride !== currentCategory
+        ? [
+            ...existingHistory,
+            {
+              fromCategory: currentCategory,
+              toCategory: nextCategory,
+              source: "user_override" as const,
+              changedAt: Date.now(),
+            },
+          ]
+        : existingHistory;
+    const nextSource =
+      args.documentCategoryOverride !== undefined
+        ? nextCategory === originalDetectedCategory && existingHistory.length === 0
+          ? ("auto" as const)
+          : ("user_override" as const)
+        : (existing.classificationSource ?? ("auto" as const));
+
     const explanationLanguage = normalizeLanguageCode(args.explanationLanguage);
     const core = await runCoreSummarySynthesis({
       title: existing.title,
@@ -1050,11 +1319,30 @@ export const reexplainSavedAnalysis = action({
       mode: existing.role,
       explanationLanguage,
       explanationLevel: args.explanationLevel,
+      category: nextCategory,
     });
+
+    const contractIntelligence =
+      nextCategory === "agreement_contract"
+        ? analyzeContractDeterministic(inputText)
+        : existing.contractIntelligence;
 
     const updated = await ctx.runMutation(internal.summarizer.patchReexplainedAnalysis, {
       analysisId: args.analysisId,
       userId,
+      documentType: core.documentType,
+      documentCategory: nextCategory,
+      detectedDocumentCategory: originalDetectedCategory,
+      classificationSource: nextSource,
+      classificationConfidence: confidence,
+      classificationSignals: signals,
+      classificationHistory: nextHistory,
+      extractedFacts: core.extractedFacts,
+      typeSpecificSummary: core.typeSpecificSummary,
+      factGaps: core.factGaps,
+      contractIntelligence,
+      extractedDates: core.extractedDates,
+      extractedParties: core.extractedParties,
       explanationLanguage,
       requestedLanguageName: core.requestedLanguageName,
       sourceLanguage: core.sourceLanguage,
@@ -1193,13 +1481,15 @@ export const askDocumentFollowUp = action({
     const expLevel = args.explanationLevel ?? existing.explanationLevel ?? "simple";
     const sensitivity = existing.role === "advocate" ? "privileged" : "general";
 
+    const safeQuestion = existing.role === "citizen" ? redactPii(q).text : q;
+
     const res = await complete(
       sensitivity,
       `You answer user questions strictly from the provided legal document paragraphs. Never invent dates, names, amounts, or provisions absent from the text. Cite paragraph numbers like [Para X]. ${buildLevelInstruction(
         expLevel,
         existing.role,
       )} ${buildExplanationLangInstruction(expLang)} Always note clearly that this is informational, not legal advice.`,
-      `DOCUMENT: "${existing.title}"\nSUMMARY: ${existing.summary}\n\nRELEVANT PARAGRAPHS:\n${contextSnippets.slice(0, 11000)}\n\nUSER QUESTION: ${q}`,
+      `DOCUMENT: "${existing.title}"\nSUMMARY: ${existing.summary}\n\nRELEVANT PARAGRAPHS:\n${contextSnippets.slice(0, 11000)}\n\nUSER QUESTION: ${safeQuestion}`,
       { maxTokens: 1200 },
     );
 
@@ -1253,6 +1543,7 @@ export const compareDocuments = action({
   }> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Please sign in to compare documents.");
+    await ctx.runQuery(internal.summarizer.getCallerRole, { userId });
 
     const { left, right } = await ctx.runQuery(
       internal.summarizer.getAnalysisComparisonPairInternal,
@@ -1346,6 +1637,10 @@ export const deleteAnalysis = mutation({
   args: { analysisId: v.id("documentAnalyses") },
   handler: async (ctx, { analysisId }) => {
     const userId = await requireUser(ctx);
+    const profile = await getUserProfile(ctx, userId);
+    if (!profile || !profile.onboardingComplete) {
+      throw new Error("Unauthorized: Account setup incomplete. Please complete registration first.");
+    }
     const doc = await ctx.db.get(analysisId);
     if (!doc || doc.userId !== userId) {
       throw new Error("Document summary not found or unauthorized.");

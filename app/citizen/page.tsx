@@ -1,41 +1,33 @@
 "use client";
 
-import { useAction, useConvexAuth, useMutation, useQuery, AuthLoading, Authenticated, Unauthenticated } from "convex/react";
+import { useAction, useConvexAuth, useQuery, AuthLoading, Authenticated, Unauthenticated } from "convex/react";
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
-import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
 import Nav from "@/components/Nav";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import AuthLoadingState from "@/components/ui/AuthLoadingState";
 import TypingMessage from "@/components/TypingMessage";
 import ChatHistorySidebar from "@/components/ChatHistorySidebar";
 import VoiceMicButton from "@/components/VoiceMicButton";
+import UnifiedSummarizerWorkspace from "@/components/summarizer/UnifiedSummarizerWorkspace";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getAdvocateWorkspaceNav, getCitizenWorkspaceNav } from "@/lib/workspaceNav";
 import { exportFormattedPdf } from "@/lib/pdfExport";
-import { exportSummaryDocx } from "@/lib/wordExport";
 import {
   Scale,
   ShieldCheck,
   Send,
   FileSearch,
   MessageSquare,
-  Sparkles,
   Phone,
   ExternalLink,
   MapPin,
   CheckCircle2,
-  Clock,
-  ArrowRight,
-  Lock,
-  UserCheck,
-  Upload,
   Download,
-  Plus,
   Paperclip,
   Copy,
   Check,
@@ -112,8 +104,6 @@ function CitizenPortalContent() {
   const respond = useAction(api.chat.respond);
   const findAdvocates = useAction(api.advocates.findAdvocates);
   const grantConsent = useAction(api.chat.grantConsent);
-  const generateUploadUrl = useMutation(api.summarizer.generateUploadUrl);
-  const analyzeDocument = useAction(api.summarizer.analyzeDocument);
 
   const [activeTab, setActiveTab] = useState<"chat" | "document">("chat");
 
@@ -147,18 +137,6 @@ function CitizenPortalContent() {
   const [consenting, setConsenting] = useState(false);
   const [consentDone, setConsentDone] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Document Summarizer State (extracted text remains private in encrypted vault)
-  const [selectedSampleDoc, setSelectedSampleDoc] = useState<number | null>(null);
-  const [docTitle, setDocTitle] = useState("");
-  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
-  const [showManualPaste, setShowManualPaste] = useState(false);
-  const [pastedDocText, setPastedDocText] = useState("");
-  const [docBusy, setDocBusy] = useState(false);
-  const [docExtracting, setDocExtracting] = useState(false);
-  const [docError, setDocError] = useState<string | null>(null);
-  const [docExtractNotice, setDocExtractNotice] = useState<string | null>(null);
-  const [customDocAnalysis, setCustomDocAnalysis] = useState<any | null>(null);
 
   useEffect(() => {
     const dest = initialQuery ? `/citizen?q=${encodeURIComponent(initialQuery)}` : "/citizen";
@@ -367,98 +345,6 @@ function CitizenPortalContent() {
     } finally {
       setFindingAdv(false);
     }
-  }
-
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setDocError(null);
-    setDocExtracting(true);
-    setPreparedDoc(null);
-    setDocExtractNotice(
-      lang === "HI" ? `${file.name} प्रोसेस हो रहा है...` : `Reading ${file.name}...`,
-    );
-    setSelectedSampleDoc(null);
-    if (!docTitle.trim()) setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
-
-    try {
-      const prepared = await prepareDocumentForBackend(file, {
-        ocrLang: "eng",
-        onStatus: (msg) => setDocExtractNotice(msg),
-        generateUploadUrl,
-      });
-      setPreparedDoc(prepared);
-      setShowManualPaste(false);
-      setPastedDocText("");
-      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
-      setDocExtractNotice(
-        `${prepared.fileName} (${pagesLabel}encrypted in private vault) — ready to summarize.`,
-      );
-    } catch (err) {
-      setPreparedDoc(null);
-      setDocExtractNotice(null);
-      setDocError(
-        err instanceof Error
-          ? err.message
-          : "Could not read file. You can paste the document text manually or try a clearer PDF (up to 1,000 pages).",
-      );
-    } finally {
-      setDocExtracting(false);
-      e.target.value = "";
-    }
-  }
-
-  async function analyzeCustomDocument() {
-    if (!preparedDoc && !pastedDocText.trim()) {
-      setDocError(
-        lang === "HI"
-          ? "कृपया पहले PDF/DOCX/फोटो अपलोड करें या टेक्स्ट पेस्ट करें।"
-          : "Please upload a document (up to 1,000 pages) or paste notice text first.",
-      );
-      return;
-    }
-    setDocBusy(true);
-    setDocError(null);
-
-    try {
-      const resolvedTitle = docTitle.trim() || preparedDoc?.title || "Legal Notice Summary";
-      const res = await analyzeDocument({
-        title: resolvedTitle,
-        fileName: preparedDoc?.fileName,
-        storageId: preparedDoc?.storageId,
-        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
-        pageCount: preparedDoc?.pageCount,
-        text: preparedDoc ? preparedDoc.inlineText : pastedDocText.trim(),
-        mode: "citizen",
-        language: lang,
-      });
-      setCustomDocAnalysis({
-        title: resolvedTitle,
-        summary: res.summary,
-        importantPoints: res.importantPoints,
-        keyClauses: res.keyClauses,
-        deadlinesAndObligations: res.deadlinesAndObligations,
-        riskLevel: res.riskLevel,
-      });
-    } catch (err) {
-      setDocError(err instanceof Error ? err.message : "Failed to summarize document.");
-    } finally {
-      setDocBusy(false);
-    }
-  }
-
-  function downloadSummaryWord(item: any) {
-    exportSummaryDocx({
-      title: item.title || "Legal Notice Summary",
-      badge: item.riskLevel,
-      subtitle: "Client Plain-Language Summary",
-      sections: [
-        { heading: "Summary", body: item.summary },
-        { heading: "Important Points", items: item.importantPoints },
-        { heading: "Key Clauses", items: item.keyClauses },
-        { heading: "Deadlines & Obligations", body: item.deadlinesAndObligations },
-      ],
-    });
   }
 
   return (
@@ -972,252 +858,19 @@ function CitizenPortalContent() {
             </div>
           )}
 
-          {/* TAB 2: REAL CONVEX DOCUMENT & NOTICE SUMMARIZER */}
+          {/* TAB 2: UNIFIED CONVEX DOCUMENT & NOTICE SUMMARIZER */}
           {activeTab === "document" && (
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-5">
-                <div className="kanoon-card">
-                  <div className="flex items-center gap-2">
-                    <FileSearch size={18} className="text-amber-600" />
-                    <h3 className="text-sm font-black text-[#081a33]">Sample Legal Notices</h3>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Select a sample notice or upload your own PDF/TXT document below:
-                  </p>
-
-                  <div className="mt-3 space-y-2">
-                    {SAMPLE_DOCS.map((doc, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSampleDoc(idx);
-                          setPreparedDoc(null);
-                          setDocExtractNotice(null);
-                          setShowManualPaste(true);
-                          setDocTitle(doc.title);
-                          setPastedDocText(doc.snippet);
-                          setCustomDocAnalysis(null);
-                        }}
-                        className={`w-full text-left rounded-2xl p-3 border text-xs font-semibold transition ${
-                          selectedSampleDoc === idx
-                            ? "border-[#3157d5] bg-blue-50/70 text-[#081a33]"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span>{doc.title}</span>
-                          <span className="badge text-[10px]">{doc.badge}</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="kanoon-card space-y-3">
-                  <h3 className="text-sm font-black text-[#081a33]">Upload Legal Document</h3>
-                  <p className="text-[11px] text-slate-500">
-                    Supports PDFs up to 1,000 pages, DOCX, TXT &amp; photos. Extracted text stays private and encrypted in KanoonKOSH Secure Vault.
-                  </p>
-
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-xs font-bold text-slate-700 hover:border-blue-400">
-                    {docExtracting ? (
-                      <Loader2 size={16} className="animate-spin text-blue-600" />
-                    ) : (
-                      <Upload size={16} className="text-blue-600" />
-                    )}
-                    <span>
-                      {docExtracting
-                        ? "Processing securely..."
-                        : preparedDoc
-                          ? `Ready: ${preparedDoc.fileName}`
-                          : "Upload .pdf (up to 1,000 pages), .docx, .txt, or photo"}
-                    </span>
-                    <input
-                      type="file"
-                      accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
-                      className="hidden"
-                      disabled={docExtracting}
-                      onChange={(e) => void handleFileUpload(e)}
-                    />
-                  </label>
-
-                  {preparedDoc && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                      <span className="truncate font-semibold">
-                        {preparedDoc.fileName}
-                        {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Secured in Vault
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreparedDoc(null);
-                          setDocExtractNotice(null);
-                        }}
-                        className="text-emerald-700 hover:text-red-600 shrink-0"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  )}
-
-                  {docExtractNotice && !preparedDoc && (
-                    <p className="text-[11px] font-medium text-blue-700">{docExtractNotice}</p>
-                  )}
-
-                  <input
-                    className="input text-xs"
-                    placeholder="Document Title"
-                    value={docTitle}
-                    onChange={(e) => setDocTitle(e.target.value)}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowManualPaste((v) => !v)}
-                    className="text-[11px] font-bold text-blue-600 hover:underline"
-                  >
-                    {showManualPaste ? "Hide manual text box" : "Or paste notice text manually"}
-                  </button>
-
-                  {showManualPaste && (
-                    <textarea
-                      className="input min-h-[120px] text-xs leading-5"
-                      placeholder="Paste document text manually..."
-                      value={pastedDocText}
-                      onChange={(e) => {
-                        setPreparedDoc(null);
-                        setPastedDocText(e.target.value);
-                        setSelectedSampleDoc(null);
-                      }}
-                    />
-                  )}
-
-                  {docError && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-                      {docError}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    className="btn w-full text-xs py-2.5"
-                    disabled={docBusy || docExtracting}
-                    onClick={() => void analyzeCustomDocument()}
-                  >
-                    <Sparkles size={14} className="mr-1.5" />
-                    <span>
-                      {docExtracting
-                        ? "Reading Document..."
-                        : docBusy
-                          ? "Analyzing & Saving..."
-                          : "Summarize Document with AI"}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-4 lg:col-span-7">
-                {!customDocAnalysis ? (
-                  <div className="kanoon-card text-center py-16">
-                    <FileSearch size={36} className="mx-auto text-slate-300" />
-                    <h4 className="mt-3 text-sm font-bold text-slate-700">
-                      Click &ldquo;Summarize Document with AI&rdquo;
-                    </h4>
-                    <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-                      Your uploaded file and structured summary will be saved securely in your KanoonKOSH Vault for download.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="kanoon-card border-blue-200 bg-gradient-to-br from-white to-blue-50/40">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="badge text-[10px] font-bold">Plain-Language Breakdown</span>
-                        <div className="flex items-center gap-2">
-                          <span className="badge-gold text-[10px] font-bold">
-                            {customDocAnalysis.riskLevel}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => downloadSummaryWord(customDocAnalysis)}
-                            className="btn-outline py-1 px-2.5 text-[11px]"
-                          >
-                            <Download size={12} />
-                            <span>Word (.docx)</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              exportFormattedPdf({
-                                title: customDocAnalysis.title || "Legal Notice Summary",
-                                badge: customDocAnalysis.riskLevel,
-                                sections: [
-                                  { heading: "Summary", body: customDocAnalysis.summary },
-                                  { heading: "Important Points", items: customDocAnalysis.importantPoints },
-                                  { heading: "Key Clauses", items: customDocAnalysis.keyClauses },
-                                  { heading: "Deadlines & Obligations", body: customDocAnalysis.deadlinesAndObligations },
-                                ],
-                              })
-                            }
-                            className="btn-primary py-1 px-2.5 text-[11px]"
-                          >
-                            <Download size={12} />
-                            <span>Export PDF</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <h3 className="mt-3 text-base font-black text-[#081a33]">
-                        {customDocAnalysis.title}
-                      </h3>
-                      <p className="mt-2 whitespace-pre-line text-xs sm:text-sm leading-relaxed text-slate-700">
-                        {customDocAnalysis.summary}
-                      </p>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="kanoon-card">
-                        <div className="flex items-center gap-2 text-xs font-bold text-[#081a33]">
-                          <CheckCircle2 size={16} className="text-[#3157d5]" />
-                          <span>Important Points</span>
-                        </div>
-                        <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                          {customDocAnalysis.importantPoints?.map((item: string, i: number) => (
-                            <li key={i} className="flex items-start gap-1.5">
-                              <span className="font-bold text-[#3157d5]">•</span>
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="kanoon-card">
-                        <div className="flex items-center gap-2 text-xs font-bold text-[#081a33]">
-                          <Clock size={16} className="text-amber-600" />
-                          <span>Dates & Obligations</span>
-                        </div>
-                        <p className="mt-3 text-xs leading-relaxed text-slate-700 font-semibold">
-                          {customDocAnalysis.deadlinesAndObligations}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="kanoon-card">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Key Clauses
-                      </p>
-                      <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
-                        {customDocAnalysis.keyClauses?.map((c: string, i: number) => (
-                          <li key={i} className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
-                            {c}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            <UnifiedSummarizerWorkspace
+              mode="citizen"
+              samples={SAMPLE_DOCS.map((d) => ({
+                title: d.title,
+                badge: d.badge,
+                text: d.snippet,
+              }))}
+              showHistory
+              compactHeader
+              fullStudioHref="/summarizer"
+            />
           )}
         </div>
         </WorkspaceShell>

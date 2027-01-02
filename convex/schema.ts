@@ -950,6 +950,78 @@ export default defineSchema({
       }),
     ),
     unclearOrMissingNotes: v.optional(v.array(v.string())),
+    documentCategory: v.optional(
+      v.union(
+        v.literal("legal_notice"),
+        v.literal("court_judgment"),
+        v.literal("court_order"),
+        v.literal("agreement_contract"),
+        v.literal("petition"),
+        v.literal("act_regulation"),
+        v.literal("other_legal"),
+      ),
+    ),
+    detectedDocumentCategory: v.optional(
+      v.union(
+        v.literal("legal_notice"),
+        v.literal("court_judgment"),
+        v.literal("court_order"),
+        v.literal("agreement_contract"),
+        v.literal("petition"),
+        v.literal("act_regulation"),
+        v.literal("other_legal"),
+      ),
+    ),
+    classificationSource: v.optional(v.union(v.literal("auto"), v.literal("user_override"))),
+    classificationConfidence: v.optional(v.union(v.literal("high"), v.literal("medium"), v.literal("low"))),
+    classificationSignals: v.optional(v.array(v.string())),
+    classificationHistory: v.optional(
+      v.array(
+        v.object({
+          fromCategory: v.string(),
+          toCategory: v.string(),
+          source: v.union(v.literal("auto"), v.literal("user_override")),
+          changedAt: v.number(),
+        }),
+      ),
+    ),
+    extractedFacts: v.optional(
+      v.object({
+        parties: v.array(v.string()),
+        datesAndDeadlines: v.array(v.string()),
+        monetaryAmounts: v.array(v.string()),
+        caseAndReferenceNumbers: v.array(v.string()),
+        courtsAndForums: v.array(v.string()),
+        judgesOrAuthorities: v.array(v.string()),
+        statutesAndSections: v.array(v.string()),
+        citations: v.array(v.string()),
+        locations: v.array(v.string()),
+        verbatimClauseRefs: v.array(
+          v.object({
+            label: v.string(),
+            paraRef: v.string(),
+            excerpt: v.string(),
+          }),
+        ),
+      }),
+    ),
+    typeSpecificSummary: v.optional(
+      v.object({
+        category: v.string(),
+        headingEn: v.string(),
+        headingHi: v.string(),
+        blocks: v.array(
+          v.object({
+            key: v.string(),
+            labelEn: v.string(),
+            labelHi: v.string(),
+            text: v.optional(v.string()),
+            bullets: v.optional(v.array(v.string())),
+          }),
+        ),
+      }),
+    ),
+    factGaps: v.optional(v.array(v.string())),
     advocateAnnotation: v.optional(v.string()),
     createdAt: v.number(),
   })

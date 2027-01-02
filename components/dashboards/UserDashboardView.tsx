@@ -42,7 +42,7 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { extractTextFromFile } from "@/lib/extractText";
-import { prepareDocumentForBackend, type PreparedBackendDoc } from "@/lib/uploadForSummary";
+import UnifiedSummarizerWorkspace from "@/components/summarizer/UnifiedSummarizerWorkspace";
 import TypingMessage from "@/components/TypingMessage";
 import ChatHistorySidebar from "@/components/ChatHistorySidebar";
 import VoiceMicButton from "@/components/VoiceMicButton";
@@ -1061,19 +1061,7 @@ function ClientAssistantPanel({
 
 function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: any[] }) {
   const { lang } = useLanguage();
-  const generateUploadUrl = useMutation(api.summarizer.generateUploadUrl);
-  const analyzeDocument = useAction(api.summarizer.analyzeDocument);
   const compareDocsAction = useAction(api.summarizer.compareDocuments);
-
-  const [title, setTitle] = useState("");
-  const [selectedCaseId, setSelectedCaseId] = useState("");
-  const [preparedDoc, setPreparedDoc] = useState<PreparedBackendDoc | null>(null);
-  const [showManualPaste, setShowManualPaste] = useState(false);
-  const [manualText, setManualText] = useState("");
-  const [extracting, setExtracting] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<any | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Side-by-side comparison state
@@ -1082,276 +1070,17 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
   const [compareBusy, setCompareBusy] = useState(false);
   const [compareResult, setCompareResult] = useState<any | null>(null);
 
-  async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setErrorMsg(null);
-    setExtracting(true);
-    setPreparedDoc(null);
-    setStatusMsg(`Reading ${file.name}...`);
-    if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ""));
-    try {
-      const prepared = await prepareDocumentForBackend(file, {
-        ocrLang: "eng",
-        onStatus: setStatusMsg,
-        generateUploadUrl,
-      });
-      setPreparedDoc(prepared);
-      setShowManualPaste(false);
-      setManualText("");
-      const pagesLabel = prepared.pageCount ? `${prepared.pageCount} pages · ` : "";
-      setStatusMsg(
-        `${prepared.fileName} (${pagesLabel}encrypted in private vault) — ready to summarize.`,
-      );
-    } catch (err) {
-      setPreparedDoc(null);
-      setStatusMsg(null);
-      setErrorMsg(toUserFriendlyError(err, "Could not read uploaded file.", lang));
-    } finally {
-      setExtracting(false);
-      e.target.value = "";
-    }
-  }
-
-  async function runSummary(e: React.FormEvent) {
-    e.preventDefault();
-    if (!preparedDoc && !manualText.trim()) {
-      setErrorMsg("Please upload a document (up to 1,000 pages) or paste text manually first.");
-      return;
-    }
-    setBusy(true);
-    setErrorMsg(null);
-    try {
-      const resolvedTitle = title.trim() || preparedDoc?.title || "Legal Document";
-      const res = await analyzeDocument({
-        title: resolvedTitle,
-        fileName: preparedDoc?.fileName,
-        caseId: selectedCaseId ? (selectedCaseId as any) : undefined,
-        storageId: preparedDoc?.storageId,
-        extractedTextStorageId: preparedDoc?.extractedTextStorageId,
-        pageCount: preparedDoc?.pageCount,
-        text: preparedDoc ? preparedDoc.inlineText : manualText.trim(),
-        mode: "citizen",
-        language: lang,
-      });
-      setResult({ ...res, title: resolvedTitle });
-    } catch (err) {
-      setErrorMsg(toUserFriendlyError(err, "Could not summarize document right now.", lang));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function downloadWord(item: any) {
-    exportSummaryDocx({
-      title: item.title || "Legal Document Summary",
-      badge: item.riskLevel,
-      subtitle: "Client Plain-Language Summary",
-      sections: [
-        { heading: "Summary", body: item.summary },
-        { heading: "Important Points", items: item.importantPoints },
-        { heading: "Key Clauses", items: item.keyClauses },
-        { heading: "Deadlines & Obligations", body: item.deadlinesAndObligations },
-      ],
-    });
-  }
-
   return (
     <div className="space-y-6">
-      <div className="kanoon-card space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-black text-[#081a33]">
-              Legal Document Summarizer (Up to 1,000 Pages)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Upload any PDF, DOCX, or photo. Original document text stays confidential; download summary as Word (.docx) or PDF.
-            </p>
-          </div>
-          <Link href="/summarizer" className="text-xs font-bold text-blue-600 hover:underline">
-            Open Full Summarizer →
-          </Link>
-        </div>
-
-        <form onSubmit={runSummary} className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <input
-              className="input text-xs"
-              placeholder="Document Title (e.g. Tenancy Notice)"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <select
-              className="input text-xs"
-              value={selectedCaseId}
-              onChange={(e) => setSelectedCaseId(e.target.value)}
-            >
-              <option value="">Organize under Case (Optional)</option>
-              {cases.map((c: any) => (
-                <option key={c._id} value={c._id}>
-                  Case: {c.title}
-                </option>
-              ))}
-            </select>
-            <input
-              type="file"
-              accept=".pdf,.docx,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
-              className="input text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-blue-700"
-              disabled={extracting}
-              onChange={(e) => void onFileSelect(e)}
-            />
-          </div>
-          {preparedDoc && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-              <span className="truncate font-semibold">
-                {preparedDoc.fileName}
-                {preparedDoc.pageCount ? ` (${preparedDoc.pageCount} pages)` : ""} · Encrypted in Private Vault
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreparedDoc(null);
-                  setStatusMsg(null);
-                }}
-                className="text-emerald-700 hover:text-red-600 shrink-0"
-              >
-                <X size={13} />
-              </button>
-            </div>
-          )}
-          {statusMsg && !preparedDoc && <p className="text-[11px] font-medium text-blue-700">{statusMsg}</p>}
-          {errorMsg && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-              {errorMsg}
-            </div>
-          )}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowManualPaste((v) => !v)}
-              className="text-[11px] font-bold text-blue-600 hover:underline"
-            >
-              {showManualPaste ? "Hide manual text box" : "Or paste text manually"}
-            </button>
-            {showManualPaste && (
-              <textarea
-                rows={4}
-                className="input mt-2 text-xs"
-                placeholder="Paste legal document text manually..."
-                value={manualText}
-                onChange={(e) => {
-                  setPreparedDoc(null);
-                  setManualText(e.target.value);
-                }}
-              />
-            )}
-          </div>
-          <button type="submit" disabled={busy || extracting} className="btn-primary text-xs">
-            {extracting ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-            <span>
-              {extracting
-                ? "Processing Document..."
-                : busy
-                  ? "Summarizing..."
-                  : "Summarize Document"}
-            </span>
-          </button>
-        </form>
-      </div>
-
-      {(result || analyses[0]) && (
-        <div className="kanoon-card space-y-3 border-blue-200">
-          {(() => {
-            const active = result || analyses[0];
-            return (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-black text-[#081a33]">{active.title}</h3>
-                    {active.documentType && (
-                      <span className="badge text-[10px]">{active.documentType}</span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="badge-gold text-[10px]">{active.riskLevel}</span>
-                    <button
-                      type="button"
-                      onClick={() => downloadWord(active)}
-                      className="btn-outline py-1 px-2.5 text-[11px]"
-                    >
-                      <Download size={12} />
-                      <span>Word (.docx)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        exportFormattedPdf({
-                          title: active.title || "Legal Document Summary",
-                          badge: active.riskLevel,
-                          sections: [
-                            { heading: "Summary", body: active.summary },
-                            { heading: "Important Points", items: active.importantPoints },
-                            { heading: "Key Clauses", items: active.keyClauses },
-                            { heading: "Deadlines & Obligations", body: active.deadlinesAndObligations },
-                          ],
-                        })
-                      }
-                      className="btn-primary py-1 px-2.5 text-[11px]"
-                    >
-                      <FileText size={12} />
-                      <span>Export PDF</span>
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{active.summary}</p>
-                {(active.extractedParties?.length > 0 ||
-                  active.extractedDates?.length > 0 ||
-                  active.legalProvisions?.length > 0) && (
-                  <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
-                    {active.extractedParties?.slice(0, 4).map((p: string, i: number) => (
-                      <span key={`p-${i}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-800">
-                        Party: {p}
-                      </span>
-                    ))}
-                    {active.extractedDates?.slice(0, 4).map((d: string, i: number) => (
-                      <span key={`d-${i}`} className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
-                        Date: {d}
-                      </span>
-                    ))}
-                    {active.legalProvisions?.slice(0, 4).map((s: string, i: number) => (
-                      <span key={`l-${i}`} className="rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="grid gap-3 sm:grid-cols-3 pt-2">
-                  <div className="rounded-xl bg-slate-50 p-3 text-xs">
-                    <p className="font-bold text-[#081a33] mb-1">Important Points</p>
-                    <ul className="space-y-1 text-slate-600">
-                      {active.importantPoints?.map((pt: string, i: number) => (
-                        <li key={i}>• {pt}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3 text-xs">
-                    <p className="font-bold text-[#081a33] mb-1">Important Clauses</p>
-                    <ul className="space-y-1 text-slate-600">
-                      {active.keyClauses?.map((cl: string, i: number) => (
-                        <li key={i}>• {cl}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3 text-xs">
-                    <p className="font-bold text-[#081a33] mb-1">Deadlines &amp; Obligations</p>
-                    <p className="text-slate-600">{active.deadlinesAndObligations}</p>
-                  </div>
-                </div>
-              </>
-            );
-          })()}
-        </div>
-      )}
+      <UnifiedSummarizerWorkspace
+        mode="citizen"
+        cases={cases}
+        analysesOverride={analyses}
+        showHistory={false}
+        initialDisplayFirstAnalysis
+        compactHeader
+        fullStudioHref="/summarizer"
+      />
 
       {/* Side-by-Side Document Comparison */}
       {analyses.length >= 2 && (
@@ -1367,6 +1096,11 @@ function ClientSummarizerPanel({ analyses, cases }: { analyses: any[]; cases: an
               </p>
             </div>
           </div>
+          {errorMsg && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+              {errorMsg}
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-3">
             <select
               className="input text-xs"
