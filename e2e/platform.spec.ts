@@ -1,4 +1,41 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const hasLiveConvexBackend = !/placeholder\.convex\.cloud/i.test(
+  process.env.NEXT_PUBLIC_CONVEX_URL || "",
+);
+
+async function expectLegalUpdatesTicker(page: Page) {
+  const tickerRegion = page.getByRole("region", { name: /Legal Updates|कानूनी अपडेट/i });
+  await expect(tickerRegion).toBeVisible();
+  const expectedTickerText = hasLiveConvexBackend
+    ? /No new verified updates today|Judgment|Legislation|Notice|निर्णय|अधिनियम|सूचना/i
+    : /Checking indexed legal updates\.\.\.|No new verified updates today|Judgment|Legislation|Notice|नवीनतम कानूनी अपडेट देखे जा रहे हैं|निर्णय|अधिनियम|सूचना/i;
+  await expect(tickerRegion).toContainText(expectedTickerText, { timeout: 15_000 });
+  await expect(
+    tickerRegion.getByRole("link", { name: /View All Updates|सभी अपडेट देखें|All|सभी/i }),
+  ).toBeVisible();
+}
+
+function collectConvexErrors(page: Page) {
+  const errors: string[] = [];
+  const isExpectedPlaceholderSocketError = (text: string) =>
+    !hasLiveConvexBackend && /wss?:\/\/placeholder\.convex\.cloud/i.test(text);
+  const record = (text: string) => {
+    if (
+      /Could not find public function|CONVEX/i.test(text) &&
+      !isExpectedPlaceholderSocketError(text)
+    ) {
+      errors.push(text);
+    }
+  };
+  page.on("console", (msg) => {
+    if (msg.type() === "error") record(msg.text());
+  });
+  page.on("pageerror", (err) => {
+    record(err.message);
+  });
+  return errors;
+}
 
 test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
   test("Public routes render cleanly, enforce HTTP security headers, and support EN ↔ HI live switch", async ({
@@ -30,27 +67,12 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
       "max-age=31536000; includeSubDomains",
     );
 
-    const convexErrors: string[] = [];
-    page.on("console", (msg) => {
-      if (msg.type() === "error" && /Could not find public function|CONVEX/i.test(msg.text())) {
-        convexErrors.push(msg.text());
-      }
-    });
-    page.on("pageerror", (err) => {
-      if (/Could not find public function|CONVEX/i.test(err.message)) {
-        convexErrors.push(err.message);
-      }
-    });
+    const convexErrors = collectConvexErrors(page);
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("body")).toContainText(/KanoonKOSH/i);
     // Verify Legal Updates ticker loads cleanly without missing Convex function errors
-    const tickerRegion = page.getByRole("region", { name: /Legal Updates|कानूनी अपडेट/i });
-    await expect(tickerRegion).toBeVisible();
-    await expect(tickerRegion).toContainText(
-      /No new verified updates today|Judgment|Legislation|Notice|निर्णय|अधिनियम|सूचना/i,
-      { timeout: 15_000 },
-    );
+    await expectLegalUpdatesTicker(page);
     expect(convexErrors).toEqual([]);
     // Ensure developer/backend branding does not leak on public UI
     const bodyText = await page.locator("body").innerText();
@@ -126,29 +148,14 @@ test.describe("Digital KANOONKOSH E2E Verification Suite", () => {
     await page.getByRole("button", { name: /Law Students & Researchers/i }).first().click();
     await expect(page.locator("#auth-institution")).toBeVisible();
 
-    const loginConvexErrors: string[] = [];
-    page.on("console", (msg) => {
-      if (msg.type() === "error" && /Could not find public function|CONVEX/i.test(msg.text())) {
-        loginConvexErrors.push(msg.text());
-      }
-    });
-    page.on("pageerror", (err) => {
-      if (/Could not find public function|CONVEX/i.test(err.message)) {
-        loginConvexErrors.push(err.message);
-      }
-    });
+    const loginConvexErrors = collectConvexErrors(page);
 
     await page.goto("/login", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
     await expect(page.locator("input[type='email']").first()).toBeVisible();
     await expect(page.locator("input[type='password']").first()).toBeVisible();
     await expect(page.getByRole("link", { name: /Forgot password/i })).toBeVisible();
-    const loginTicker = page.getByRole("region", { name: /Legal Updates|कानूनी अपडेट/i });
-    await expect(loginTicker).toBeVisible();
-    await expect(loginTicker).toContainText(
-      /No new verified updates today|Judgment|Legislation|Notice|निर्णय|अधिनियम|सूचना/i,
-      { timeout: 15_000 },
-    );
+    await expectLegalUpdatesTicker(page);
     expect(loginConvexErrors).toEqual([]);
 
     const googleBtn = page.getByRole("button", { name: /Continue with Google/i });

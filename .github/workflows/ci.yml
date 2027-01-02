@@ -49,5 +49,5 @@ jobs:
           NEXT_PUBLIC_CONVEX_URL: ${{ vars.NEXT_PUBLIC_CONVEX_URL || 'https://placeholder.convex.cloud' }}
           NEXT_PUBLIC_CONVEX_SITE_URL: ${{ vars.NEXT_PUBLIC_CONVEX_SITE_URL || 'https://placeholder.convex.site' }}
         run: |
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           npm run test:e2e

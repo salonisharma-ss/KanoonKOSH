@@ -8,11 +8,13 @@ import {
 } from "../lib/stagingIsolation.mjs";
 
 // Load optional isolated E2E test env file (.env.e2e) without exposing secrets
+const skipDotenvE2e = process.env.E2E_PUBLIC_ONLY === "1";
 const envE2ePath = path.resolve(process.cwd(), ".env.e2e");
 const envLocalPath = path.resolve(process.cwd(), ".env.local");
-const extraEnv = fs.existsSync(envE2ePath)
-  ? parseEnvFileContent(fs.readFileSync(envE2ePath, "utf8"))
-  : {};
+const extraEnv =
+  !skipDotenvE2e && fs.existsSync(envE2ePath)
+    ? parseEnvFileContent(fs.readFileSync(envE2ePath, "utf8"))
+    : {};
 const localEnv = fs.existsSync(envLocalPath)
   ? parseEnvFileContent(fs.readFileSync(envLocalPath, "utf8"))
   : {};
