@@ -9,7 +9,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Convex](https://img.shields.io/badge/Convex-73%20Tables-EE342F?style=for-the-badge)](https://convex.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Vitest](https://img.shields.io/badge/Vitest-110%20Tests-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![Vitest](https://img.shields.io/badge/Vitest-134%20Tests-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
 [![Playwright](https://img.shields.io/badge/Playwright-E2E%20Verified-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
 
 </div>
@@ -64,7 +64,7 @@ KanoonKOSH unifies citizen legal literacy and advocate practice management insid
 
 ### 🧠 Legal AI & Document Intelligence (`/summarizer`, `convex/legalIntel.ts`)
 - 📄 **Hybrid Extraction up to 1,000 Pages:** Browser `pdfjs-dist` parsing + OOXML `.docx` XML reader + Node API route `/api/extract-document` fallback + `tesseract.js` OCR and durable `ocrJobs` queue for scanned PDFs.
-- 🎛️ **Configurable Bilingual Output:** Independent **Explanation Language** (`Simple Hindi`, `Simple English`, `Hindi + English Side-by-Side`) and **Complexity Level** (`Very Simple`, `Simple`, `Detailed`, `Professional`), plus instant re-explanation without re-uploading (`reexplainSavedAnalysis`), `[Para X]` original excerpt viewer, follow-up document Q&A, 12-category Legal NER, chronological timeline, contract risk review, judgment comparison, and Word (`.docx`) / Print-PDF export.
+- 🎛️ **Unified 7-Category Intelligence & Configurable Output:** Auto-classifies legal notices, court judgments, court orders, agreements/contracts, petitions, acts/regulations, and other legal documents with manual category override without re-uploading, strict separation between **Extracted Document Facts** (`[Para X]`) and **AI-Generated Explanations**, independent **Explanation Language** (`15` registry entries in `lib/indianLanguages.ts` with honest fallback disclosures) and **Complexity Level**, follow-up document Q&A, 12-category Legal NER, chronological timeline, contract risk review, judgment comparison, and unified TXT / Word (`.docx`) / Print-PDF exports.
 
 ---
 
@@ -155,7 +155,7 @@ KanoonKOSH/
 | `npm run typecheck` | 🔍 Runs strict TypeScript checks on Next.js app, components, and libs |
 | `npm run typecheck:convex` | 🔍 Runs strict TypeScript checks on `convex/` backend code |
 | `npm run lint` | 🧹 Runs ESLint across all workspace source files (`eslint .`) |
-| `npm run test` | ✅ Executes all 30 Vitest unit, security, billing, and integration test suites |
+| `npm run test` | ✅ Executes all 34 Vitest unit, security, billing, and integration test suites |
 | `npm run benchmark` | 📊 Executes the 50-judgment SC/HC AI & NLP benchmark suite (`benchmarks/`) |
 | `npm run build` | 🏗️ Builds the production Next.js App Router bundle |
 | `npm run test:e2e` | 🌐 Runs the Playwright browser verification suite against a local production build |
@@ -183,7 +183,7 @@ KanoonKOSH/
 
 ## 📊 10. Current Project Status & Known Limitations
 
-- ✅ **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript, ESLint, Vitest (`32` suites / `116` tests), production `next build`, and Playwright (`11/11` E2E specs: `7` public/platform + `4` isolated authenticated staging specs).
+- ✅ **Active Engineering State:** Core Citizen, Advocate, Law Firm, Admin, Unified Legal Summarizer, Bilingual `EN ↔ HI` switcher, Error Handling, Google OAuth, PBKDF2 authentication, and Billing/OCR backend workflows pass TypeScript (`typecheck` & `typecheck:convex`), ESLint, Vitest (`34` suites / `134` tests), production `next build`, and Playwright (`17` defined specs in `e2e/`: `8` public/platform specs + `9` isolated authenticated specs that run against a configured non-production test deployment).
 - ⚠️ **Known Limitations & External Dependencies:**
   - 🔑 **External Service Credentials:** Live Razorpay payments, high-quota Groq/Gemini inference, Sentry error forwarding, and external Resend/Twilio notifications require operator-provided API keys in Convex/Vercel environment settings. When LLM keys are absent, AI features gracefully use deterministic offline extraction/fallback logic.
   - 🏛️ **Bar Council Verification Scope:** Automated checks cross-reference the application's seeded `barCouncilRolls` registry and uploaded KYC evidence; direct automated querying of external State Bar Council websites is not active where official public APIs are unavailable.

@@ -1,63 +1,85 @@
-# dependencies
+# Dependencies
 node_modules/
 .pnp
 .pnp.js
 
-# next
+# Next.js / Build Outputs
 .next/
 out/
 build/
+dist/
+.turbo/
 next-env.d.ts
 
-# convex local backend & temp state
+# Convex local state & overrides
 .convex/
-# convex/_generated is committed so the repo typechecks/tests/builds on a fresh clone.
-# `npx convex dev` / `npx convex deploy` regenerates these with fully-typed function references.
+convex/*.local.*
+# Note: convex/_generated/ IS intentionally tracked so fresh clones typecheck, test, and build cleanly.
+# `npx convex dev` / `npx convex deploy` regenerates these typed function references.
 
-# env & secrets
+# Environment files & private credentials / certificates
 .env
+*.env
 .env.*
+.env.*.local
 !.env.example
 *.pem
 *.key
 *.p12
 *.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
 
-# deployment tools
+# Deployment tools
 .vercel/
 
-# misc
+# Logs, OS files & IDE local settings
 .DS_Store
 Thumbs.db
+Desktop.ini
+logs/
 *.log
+*.log.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-coverage/
-.vitest/
-test-results/
-playwright-report/
-/data/
 .vscode/*
 !.vscode/extensions.json
 .idea/
 
-# TS incremental build info
-*.tsbuildinfo
-
-# Phase 6 local database backup artifacts
-/backups/
-
-# Temporary, cache & Playwright artifacts
+# Test, coverage & lint caches
+coverage/
+.vitest/
+.eslintcache
+test-results/
+playwright-report/
 blob-report/
 playwright/.cache/
+
+# TypeScript incremental build artifacts
+*.tsbuildinfo
+
+# Local database backups, dumps & temporary artifacts
+/backups/
+/data/
+*.dump
+*.sql
+*.sqlite
+*.sqlite3
+*.db
 tmp/
 *.tmp
 *.bak
-Desktop.ini
+*.orig
+*.rej
+*.pid
+*.seed
 
-# Local / private project notes, showcase drafts, and environment-specific blueprints
+# Internal/private docs & drafts (public engineering docs under docs/ remain tracked)
 /NYAYASETU_PROJECT_BLUEPRINT.md
 /PRD.md
 /docs/MASTER_PROJECT_DOCUMENTATION.md
